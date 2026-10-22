@@ -1,0 +1,2198 @@
+import React, { useState, useEffect } from 'react';
+import {
+  LayoutDashboard, Package, ShoppingCart, Truck, Users,
+  Settings, FileText, Plus, Search, AlertTriangle, ArrowUpDown,
+  CheckCircle, RefreshCw, Download, Upload, Barcode, Printer,
+  Eye, DollarSign, ShieldAlert, ArrowLeft, Save, Edit3, X
+} from 'lucide-react';
+import { useApp } from '../../context/AppContext.tsx';
+import {
+  Product, Category, Order, Supplier, Customer, PurchaseOrder,
+  InventoryMovement, OverviewStats, AuditLog, Inquiry, Role
+} from '../../types/index.ts';
+import { formatRWF, formatDate } from '../../utils/formatters.ts';
+
+interface AdminDashboardProps {
+  onBackToStore: () => void;
+}
+
+type AdminTab = 'overview' | 'products' | 'pos' | 'orders' | 'purchases' | 'suppliers' | 'customers' | 'inquiries' | 'marketing' | 'reports' | 'settings';
+
+export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore }) => {
+  const {
+    currentUser,
+    authToken,
+    categories,
+    settings,
+    refreshData,
+    setCompletedOrder
+  } = useApp();
+
+  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [stats, setStats] = useState<OverviewStats | null>(null);
+  const [productsList, setProductsList] = useState<Product[]>([]);
+  const [ordersList, setOrdersList] = useState<Order[]>([]);
+  const [suppliersList, setSuppliersList] = useState<Supplier[]>([]);
+  const [purchasesList, setPurchasesList] = useState<PurchaseOrder[]>([]);
+  const [customersList, setCustomersList] = useState<Customer[]>([]);
+  const [inquiriesList, setInquiriesList] = useState<Inquiry[]>([]);
+  const [movementsList, setMovementsList] = useState<InventoryMovement[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
+
+  // Modals state
+  const [isAddProductOpen, setIsAddProductOpen] = useState(false);
+  const [isAdjustStockOpen, setIsAdjustStockOpen] = useState(false);
+  const [adjustTargetProduct, setAdjustTargetProduct] = useState<Product | null>(null);
+  const [isAddSupplierOpen, setIsAddSupplierOpen] = useState(false);
+  const [isCreatePOOpen, setIsCreatePOOpen] = useState(false);
+  const [isPaySupplierOpen, setIsPaySupplierOpen] = useState(false);
+  const [payTargetSupplier, setPayTargetSupplier] = useState<Supplier | null>(null);
+  const [barcodePrintProduct, setBarcodePrintProduct] = useState<Product | null>(null);
+
+  // Forms state
+  const [searchProd, setSearchProd] = useState('');
+  const [filterCategory, setFilterCategory] = useState('all');
+
+  // Load Dashboard Data
+  const loadDashboardData = async () => {
+    try {
+      setLoading(true);
+      const headers = {
+        'Content-Type': 'application/json',
+        Authorization: authToken ? `Bearer ${authToken}` : '',
+        'x-staff-role': currentUser?.role || 'admin'
+      };
+
+      const [statsRes, prodsRes, ordRes, suppRes, purRes, custRes, inqRes, movRes, audRes] = await Promise.all([
+        fetch('/api/reports/overview', { headers }),
+        fetch('/api/products?activeOnly=false', { headers }),
+        fetch('/api/orders', { headers }),
+        fetch('/api/suppliers', { headers }),
+        fetch('/api/purchases', { headers }),
+        fetch('/api/customers', { headers }),
+        fetch('/api/inquiries', { headers }),
+        fetch('/api/inventory/movements', { headers }),
+        fetch('/api/reports/audit-logs', { headers })
+      ]);
+
+      if (statsRes.ok) setStats(await statsRes.json());
+      if (prodsRes.ok) setProductsList(await prodsRes.json());
+      if (ordRes.ok) setOrdersList(await ordRes.json());
+      if (suppRes.ok) setSuppliersList(await suppRes.json());
+      if (purRes.ok) setPurchasesList(await purRes.json());
+      if (custRes.ok) setCustomersList(await custRes.json());
+      if (inqRes.ok) setInquiriesList(await inqRes.json());
+      if (movRes.ok) setMovementsList(await movRes.json());
+      if (audRes.ok) setAuditLogs(await audRes.json());
+    } catch (err) {
+      console.error('Error fetching admin data:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadDashboardData();
+  }, [authToken, currentUser]);
+
+  // Handle Return Order (Transactional Restock)
+  const handleReturnOrder = async (orderId: string, orderNumber: string) => {
+    const reason = prompt(`Enter return reason for Order ${orderNumber} (Restocks items to inventory):`);
+    if (!reason) return;
+
+    try {
+      const res = await fetch(`/api/orders/${orderId}/return`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: authToken ? `Bearer ${authToken}` : '',
+          'x-staff-role': currentUser?.role || 'admin'
+        },
+        body: JSON.stringify({ reason })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+
+      setSuccessMsg(`Order ${orderNumber} returned and items restocked successfully!`);
+      await loadDashboardData();
+      await refreshData();
+    } catch (e: any) {
+      setErrorMsg(e.message || 'Failed to process return');
+    }
+  };
+
+  // Handle Receive PO Goods (Transactional Restock)
+  const handleReceivePO = async (poId: string, poNumber: string) => {
+    if (!confirm(`Confirm receipt of all goods for ${poNumber}? This will immediately increment active inventory and log warehouse intake.`)) {
+      return;
+    }
+
+    try {
+      const res = await fetch(`/api/purchases/${poId}/receive`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: authToken ? `Bearer ${authToken}` : '',
+          'x-staff-role': currentUser?.role || 'admin'
+        }
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+
+      setSuccessMsg(`Goods for ${poNumber} received and stock updated!`);
+      await loadDashboardData();
+      await refreshData();
+    } catch (e: any) {
+      setErrorMsg(e.message || 'Failed to receive goods');
+    }
+  };
+
+  // Export CSV
+  const handleExportCSV = () => {
+    window.location.href = '/api/reports/export-inventory-csv';
+  };
+
+  // Filtered Products
+  const displayedProducts = productsList.filter((p) => {
+    const matchesSearch =
+      p.name.toLowerCase().includes(searchProd.toLowerCase()) ||
+      p.sku.toLowerCase().includes(searchProd.toLowerCase()) ||
+      p.brand.toLowerCase().includes(searchProd.toLowerCase());
+    const matchesCat = filterCategory === 'all' || p.category_id === filterCategory;
+    return matchesSearch && matchesCat;
+  });
+
+  return (
+    <div className="min-h-screen bg-[#070D18] text-slate-100 flex flex-col">
+      {/* Top Bar for Admin */}
+      <div className="bg-[#0B1320] border-b border-[#1E2E48] px-4 sm:px-6 py-3 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <button
+            onClick={onBackToStore}
+            className="p-1.5 rounded-lg bg-[#142033] hover:bg-[#1E2E48] text-slate-300 hover:text-white transition-colors flex items-center gap-1.5 text-xs font-semibold"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            <span>Storefront</span>
+          </button>
+          <span className="text-slate-500 font-light">/</span>
+          <span className="font-bold text-white text-sm tracking-tight flex items-center gap-2">
+            <span>Atlas Store Management</span>
+            <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-[#E5890A]/10 text-[#E5890A] border border-[#E5890A]/30 font-bold uppercase">
+              {currentUser?.role || 'admin'}
+            </span>
+          </span>
+        </div>
+
+        <div className="flex items-center gap-3 text-xs">
+          <button
+            onClick={() => loadDashboardData()}
+            className="p-1.5 rounded-lg bg-[#142033] hover:bg-[#1E2E48] text-slate-300 hover:text-white transition-colors flex items-center gap-1"
+            title="Refresh All Records"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span className="hidden sm:inline">Refresh</span>
+          </button>
+          <span className="text-slate-400 hidden sm:inline">
+            Logged in: <strong className="text-white">{currentUser?.fullName}</strong>
+          </span>
+        </div>
+      </div>
+
+      {/* Main Body with Sidebar Navigation */}
+      <div className="flex-1 flex flex-col md:flex-row">
+        {/* Sidebar Nav */}
+        <div className="w-full md:w-64 bg-[#091120] border-r border-[#1E2E48] p-3 space-y-1 shrink-0">
+          <button
+            onClick={() => setActiveTab('overview')}
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+              activeTab === 'overview' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
+            }`}
+          >
+            <LayoutDashboard className="w-4 h-4" />
+            <span>Overview & Analytics</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('products')}
+            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+              activeTab === 'products' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <Package className="w-4 h-4" />
+              <span>Products & Stock</span>
+            </div>
+            {stats && stats.low_stock_count > 0 && (
+              <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded font-bold ${
+                activeTab === 'products' ? 'bg-slate-950 text-white' : 'bg-amber-950 text-amber-300 border border-amber-800'
+              }`}>
+                {stats.low_stock_count} low
+              </span>
+            )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab('pos')}
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+              activeTab === 'pos' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
+            }`}
+          >
+            <ShoppingCart className="w-4 h-4" />
+            <span>Point of Sale (POS)</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('orders')}
+            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+              activeTab === 'orders' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <FileText className="w-4 h-4" />
+              <span>Sales & Orders</span>
+            </div>
+            {stats && stats.pending_orders > 0 && (
+              <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 font-bold">
+                {stats.pending_orders} new
+              </span>
+            )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab('purchases')}
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+              activeTab === 'purchases' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
+            }`}
+          >
+            <Truck className="w-4 h-4" />
+            <span>Purchases & Restock</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('suppliers')}
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+              activeTab === 'suppliers' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            <span>Suppliers Directory</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('customers')}
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+              activeTab === 'customers' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
+            }`}
+          >
+            <Users className="w-4 h-4" />
+            <span>Customers CRM</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('inquiries')}
+            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+              activeTab === 'inquiries' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <FileText className="w-4 h-4" />
+              <span>Customer Inquiries</span>
+            </div>
+            {inquiriesList.filter((i) => i.status === 'new').length > 0 && (
+              <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-amber-950 text-amber-300 font-bold">
+                {inquiriesList.filter((i) => i.status === 'new').length}
+              </span>
+            )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab('reports')}
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+              activeTab === 'reports' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
+            }`}
+          >
+            <DollarSign className="w-4 h-4" />
+            <span>Financials & Audit</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('settings')}
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+              activeTab === 'settings' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
+            }`}
+          >
+            <Settings className="w-4 h-4" />
+            <span>Business Settings</span>
+          </button>
+        </div>
+
+        {/* Content Pane */}
+        <div className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto space-y-6">
+          {/* Notifications */}
+          {errorMsg && (
+            <div className="p-3.5 rounded-xl bg-rose-950/80 border border-rose-800 text-rose-200 text-xs flex items-center justify-between">
+              <span>{errorMsg}</span>
+              <button onClick={() => setErrorMsg('')}><X className="w-4 h-4" /></button>
+            </div>
+          )}
+
+          {successMsg && (
+            <div className="p-3.5 rounded-xl bg-emerald-950/80 border border-emerald-800 text-emerald-200 text-xs flex items-center justify-between">
+              <span>{successMsg}</span>
+              <button onClick={() => setSuccessMsg('')}><X className="w-4 h-4" /></button>
+            </div>
+          )}
+
+          {/* TAB 1: OVERVIEW & ANALYTICS */}
+          {activeTab === 'overview' && stats && (
+            <div className="space-y-6">
+              {/* Stat Cards Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-2">
+                  <div className="text-xs text-slate-400 uppercase tracking-wider font-medium">Total Sales Revenue</div>
+                  <div className="text-2xl font-extrabold text-white font-mono tabular-nums">
+                    {formatRWF(stats.revenue)}
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    From {stats.total_orders} completed sales
+                  </div>
+                </div>
+
+                <div className="p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-2">
+                  <div className="text-xs text-slate-400 uppercase tracking-wider font-medium">Est. Gross Profit</div>
+                  <div className="text-2xl font-extrabold text-emerald-400 font-mono tabular-nums">
+                    {formatRWF(stats.gross_profit)}
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    Revenue minus stock purchase cost
+                  </div>
+                </div>
+
+                <div className="p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-2">
+                  <div className="text-xs text-slate-400 uppercase tracking-wider font-medium">Warehouse Inventory Value</div>
+                  <div className="text-2xl font-extrabold text-[#E5890A] font-mono tabular-nums">
+                    {formatRWF(stats.inventory_asset_value)}
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    {stats.total_units} total physical units in stock
+                  </div>
+                </div>
+
+                <div className="p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-2">
+                  <div className="text-xs text-slate-400 uppercase tracking-wider font-medium">Supplier Balance Owed</div>
+                  <div className="text-2xl font-extrabold text-rose-400 font-mono tabular-nums">
+                    {formatRWF(stats.total_supplier_owed)}
+                  </div>
+                  <div className="text-[11px] text-slate-400">
+                    Across registered distributors
+                  </div>
+                </div>
+              </div>
+
+              {/* Low Stock Alerts + Recent Orders Split */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                {/* Low Stock Watch */}
+                <div className="lg:col-span-5 p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-4">
+                  <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                      <AlertTriangle className="w-4 h-4 text-amber-400" />
+                      <span>Low Stock Alert ({stats.low_stock_products.length})</span>
+                    </h3>
+                    <button
+                      onClick={() => setActiveTab('products')}
+                      className="text-xs text-[#E5890A] hover:underline"
+                    >
+                      Manage All →
+                    </button>
+                  </div>
+
+                  {stats.low_stock_products.length === 0 ? (
+                    <div className="py-8 text-center text-xs text-slate-400">
+                      All products are currently above minimum threshold.
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {stats.low_stock_products.map((p) => (
+                        <div key={p.id} className="p-3 rounded-xl bg-[#080E1A] border border-[#19273D] flex items-center justify-between text-xs">
+                          <div>
+                            <div className="font-semibold text-white">{p.name}</div>
+                            <div className="text-[11px] text-slate-400 font-mono">SKU: {p.sku}</div>
+                          </div>
+                          <div className="text-right">
+                            <span className="font-mono font-bold text-rose-400 text-sm block">
+                              {p.stock_quantity} left
+                            </span>
+                            <span className="text-[10px] text-slate-400">Min: {p.min_stock_level}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Recent Sales Stream */}
+                <div className="lg:col-span-7 p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-4">
+                  <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                      <ShoppingCart className="w-4 h-4 text-emerald-400" />
+                      <span>Recent Sales Transactions</span>
+                    </h3>
+                    <button
+                      onClick={() => setActiveTab('orders')}
+                      className="text-xs text-[#E5890A] hover:underline"
+                    >
+                      View All Orders →
+                    </button>
+                  </div>
+
+                  <div className="space-y-2">
+                    {stats.recent_sales.map((order) => (
+                      <div key={order.id} className="p-3 rounded-xl bg-[#080E1A] border border-[#19273D] flex items-center justify-between text-xs">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-bold text-white">{order.order_number}</span>
+                            <span className="text-slate-400">· {order.customer_name}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-400">
+                            {formatDate(order.created_at)}
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3">
+                          <span className="font-mono font-bold text-[#E5890A]">
+                            {formatRWF(order.total_amount)}
+                          </span>
+                          <button
+                            onClick={async () => {
+                              const r = await fetch(`/api/orders/${order.id}`);
+                              if (r.ok) setCompletedOrder(await r.json());
+                            }}
+                            className="p-1 rounded bg-[#16233B] hover:bg-[#1E2E48] text-slate-300 hover:text-white"
+                            title="Print / View Receipt"
+                          >
+                            <Printer className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2: PRODUCTS & STOCK MANAGEMENT */}
+          {activeTab === 'products' && (
+            <div className="space-y-6">
+              {/* Action Bar */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+                <div className="flex items-center gap-3 flex-1 max-w-lg">
+                  <div className="relative flex-1">
+                    <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+                    <input
+                      type="text"
+                      value={searchProd}
+                      onChange={(e) => setSearchProd(e.target.value)}
+                      placeholder="Search by name, SKU, or brand..."
+                      className="w-full pl-9 pr-3 py-2 bg-[#0F1A2C] border border-[#233554] rounded-xl text-xs text-white placeholder-slate-400 focus:outline-none focus:border-[#E5890A]"
+                    />
+                  </div>
+
+                  <select
+                    value={filterCategory}
+                    onChange={(e) => setFilterCategory(e.target.value)}
+                    className="px-3 py-2 bg-[#0F1A2C] border border-[#233554] rounded-xl text-xs text-white focus:outline-none focus:border-[#E5890A]"
+                  >
+                    <option value="all">All Categories</option>
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={handleExportCSV}
+                    className="px-3 py-2 rounded-xl bg-[#142033] hover:bg-[#1E2E48] text-slate-200 text-xs font-medium flex items-center gap-1.5 transition-colors border border-[#233554]"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Export CSV</span>
+                  </button>
+
+                  {['admin', 'manager'].includes(currentUser?.role || '') && (
+                    <button
+                      onClick={() => setIsAddProductOpen(true)}
+                      className="px-4 py-2 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>New Product</span>
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* Products Table */}
+              <div className="rounded-2xl bg-[#0D1524] border border-[#1E2E48] overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-[#080E1A] text-slate-400 uppercase tracking-wider font-semibold border-b border-[#1E2E48]">
+                      <tr>
+                        <th className="py-3 px-4">Product & SKU</th>
+                        <th className="py-3 px-4">Category</th>
+                        <th className="py-3 px-4 text-right">Purchase Cost</th>
+                        <th className="py-3 px-4 text-right">Selling Price</th>
+                        <th className="py-3 px-4 text-center">Stock Level</th>
+                        <th className="py-3 px-4 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#19273D]">
+                      {displayedProducts.map((p) => {
+                        const isLow = p.stock_quantity <= p.min_stock_level;
+                        return (
+                          <tr key={p.id} className="hover:bg-[#111C2E] transition-colors">
+                            <td className="py-3 px-4">
+                              <div className="flex items-center gap-3">
+                                <img
+                                  src={p.image_url}
+                                  alt=""
+                                  className="w-10 h-10 rounded-lg object-cover bg-[#050A14] border border-[#1E2E48] shrink-0"
+                                />
+                                <div>
+                                  <div className="font-semibold text-white">{p.name}</div>
+                                  <div className="text-[11px] text-slate-400 font-mono">
+                                    {p.brand} · SKU: {p.sku} {p.barcode ? `· ${p.barcode}` : ''}
+                                  </div>
+                                </div>
+                              </div>
+                            </td>
+                            <td className="py-3 px-4 text-slate-300">
+                              {p.category_name}
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono tabular-nums text-slate-300">
+                              {formatRWF(p.purchase_cost)}
+                            </td>
+                            <td className="py-3 px-4 text-right font-mono tabular-nums font-semibold text-white">
+                              {formatRWF(p.selling_price)}
+                            </td>
+                            <td className="py-3 px-4 text-center">
+                              <span className={`inline-block font-mono font-bold px-2 py-0.5 rounded text-xs ${
+                                isLow
+                                  ? 'bg-rose-950/80 text-rose-300 border border-rose-800'
+                                  : 'bg-emerald-950/80 text-emerald-300 border border-emerald-800'
+                              }`}>
+                                {p.stock_quantity} units
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 text-right">
+                              <div className="flex items-center justify-end gap-1.5">
+                                <button
+                                  onClick={() => {
+                                    setAdjustTargetProduct(p);
+                                    setIsAdjustStockOpen(true);
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-[#142033] hover:bg-[#1E2E48] text-slate-200 text-[11px] font-medium border border-[#233554] transition-colors"
+                                  title="Audited stock adjustment"
+                                >
+                                  Adjust Stock
+                                </button>
+                                <button
+                                  onClick={() => setBarcodePrintProduct(p)}
+                                  className="p-1 rounded-lg bg-[#142033] hover:bg-[#1E2E48] text-slate-300 hover:text-white border border-[#233554]"
+                                  title="Print Barcode Label"
+                                >
+                                  <Barcode className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 3: POINT OF SALE (POS) CASHIER */}
+          {activeTab === 'pos' && (
+            <POSModule
+              products={productsList}
+              customers={customersList}
+              onOrderCompleted={async (ord) => {
+                setCompletedOrder(ord);
+                await loadDashboardData();
+                await refreshData();
+              }}
+            />
+          )}
+
+          {/* TAB 4: ORDERS & SALES LIST */}
+          {activeTab === 'orders' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+                <h3 className="text-base font-bold text-white">Sales & Customer Orders ({ordersList.length})</h3>
+                <span className="text-xs text-slate-400">Strictly recorded in database with stock deduction</span>
+              </div>
+
+              <div className="rounded-2xl bg-[#0D1524] border border-[#1E2E48] overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-[#080E1A] text-slate-400 uppercase tracking-wider font-semibold border-b border-[#1E2E48]">
+                      <tr>
+                        <th className="py-3 px-4">Order Reference</th>
+                        <th className="py-3 px-4">Customer & Phone</th>
+                        <th className="py-3 px-4">Channel / Type</th>
+                        <th className="py-3 px-4">Payment</th>
+                        <th className="py-3 px-4 text-right">Total Amount</th>
+                        <th className="py-3 px-4 text-center">Status</th>
+                        <th className="py-3 px-4 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#19273D]">
+                      {ordersList.map((ord) => (
+                        <tr key={ord.id} className="hover:bg-[#111C2E] transition-colors">
+                          <td className="py-3 px-4">
+                            <span className="font-mono font-bold text-white">{ord.order_number}</span>
+                            <div className="text-[11px] text-slate-400">{formatDate(ord.created_at)}</div>
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="font-semibold text-white">{ord.customer_name}</div>
+                            <div className="text-slate-400 font-mono text-[11px]">{ord.customer_phone}</div>
+                          </td>
+                          <td className="py-3 px-4">
+                            <span className="capitalize text-slate-300">
+                              {ord.order_type === 'in_store' ? 'In-Store POS' : `Online (${ord.district})`}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4">
+                            <div className="uppercase font-medium text-slate-300">{ord.payment_method}</div>
+                            <span className={`text-[10px] font-semibold uppercase ${
+                              ord.payment_status === 'paid' ? 'text-emerald-400' : 'text-amber-400'
+                            }`}>
+                              {ord.payment_status}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-[#E5890A]">
+                            {formatRWF(ord.total_amount)}
+                          </td>
+                          <td className="py-3 px-4 text-center">
+                            <span className={`px-2 py-0.5 rounded text-[11px] font-medium capitalize ${
+                              ord.order_status === 'completed' ? 'bg-emerald-950 text-emerald-300 border border-emerald-800' :
+                              ord.order_status === 'returned' ? 'bg-rose-950 text-rose-300 border border-rose-800' :
+                              'bg-amber-950 text-amber-300 border border-amber-800'
+                            }`}>
+                              {ord.order_status}
+                            </span>
+                          </td>
+                          <td className="py-3 px-4 text-right">
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                onClick={async () => {
+                                  const r = await fetch(`/api/orders/${ord.id}`);
+                                  if (r.ok) setCompletedOrder(await r.json());
+                                }}
+                                className="p-1.5 rounded-lg bg-[#142033] hover:bg-[#1E2E48] text-slate-300 hover:text-white border border-[#233554]"
+                                title="Print Receipt"
+                              >
+                                <Printer className="w-3.5 h-3.5" />
+                              </button>
+
+                              {ord.order_status !== 'returned' && ['admin', 'manager'].includes(currentUser?.role || '') && (
+                                <button
+                                  onClick={() => handleReturnOrder(ord.id, ord.order_number)}
+                                  className="px-2 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-200 border border-rose-800 text-[11px]"
+                                  title="Return items and restock inventory"
+                                >
+                                  Return & Restock
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 5: PURCHASES & RESTOCKING */}
+          {activeTab === 'purchases' && (
+            <div className="space-y-6">
+              <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+                <div>
+                  <h3 className="text-base font-bold text-white">Purchase Orders & Warehouse Receiving</h3>
+                  <p className="text-xs text-slate-400">Restock products directly from registered suppliers</p>
+                </div>
+                {['admin', 'manager', 'stockkeeper'].includes(currentUser?.role || '') && (
+                  <button
+                    onClick={() => setIsCreatePOOpen(true)}
+                    className="px-4 py-2 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 text-xs font-semibold flex items-center gap-1.5 shadow-sm"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Create Purchase Order</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="rounded-2xl bg-[#0D1524] border border-[#1E2E48] overflow-hidden">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-[#080E1A] text-slate-400 uppercase tracking-wider font-semibold border-b border-[#1E2E48]">
+                    <tr>
+                      <th className="py-3 px-4">PO Number</th>
+                      <th className="py-3 px-4">Supplier</th>
+                      <th className="py-3 px-4 text-right">Total Cost</th>
+                      <th className="py-3 px-4 text-center">Status</th>
+                      <th className="py-3 px-4">Created Date</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#19273D]">
+                    {purchasesList.map((po) => (
+                      <tr key={po.id} className="hover:bg-[#111C2E] transition-colors">
+                        <td className="py-3 px-4 font-mono font-bold text-white">{po.po_number}</td>
+                        <td className="py-3 px-4">
+                          <div className="font-semibold text-white">{po.supplier_name}</div>
+                          <div className="text-[11px] text-slate-400 font-mono">{po.supplier_phone}</div>
+                        </td>
+                        <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-slate-200">
+                          {formatRWF(po.total_amount)}
+                        </td>
+                        <td className="py-3 px-4 text-center">
+                          <span className={`px-2 py-0.5 rounded text-[11px] font-medium capitalize ${
+                            po.status === 'received' ? 'bg-emerald-950 text-emerald-300 border border-emerald-800' :
+                            'bg-amber-950 text-amber-300 border border-amber-800'
+                          }`}>
+                            {po.status}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-slate-400">
+                          {formatDate(po.created_at)}
+                        </td>
+                        <td className="py-3 px-4 text-right">
+                          {po.status !== 'received' && (
+                            <button
+                              onClick={() => handleReceivePO(po.id, po.po_number)}
+                              className="px-3 py-1 rounded-lg bg-emerald-950 hover:bg-emerald-900 text-emerald-300 border border-emerald-800 font-semibold"
+                            >
+                              Receive Goods
+                            </button>
+                          )}
+                          {po.status === 'received' && (
+                            <span className="text-slate-400 text-[11px]">Stock incremented</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 6: SUPPLIERS DIRECTORY */}
+          {activeTab === 'suppliers' && (
+            <div className="space-y-6">
+              <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+                <div>
+                  <h3 className="text-base font-bold text-white">Suppliers & Creditors ({suppliersList.length})</h3>
+                  <p className="text-xs text-slate-400">Manage hardware distributors, contacts, and balances owed</p>
+                </div>
+                {['admin', 'manager'].includes(currentUser?.role || '') && (
+                  <button
+                    onClick={() => setIsAddSupplierOpen(true)}
+                    className="px-4 py-2 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 text-xs font-semibold flex items-center gap-1.5 shadow-sm"
+                  >
+                    <Plus className="w-4 h-4" />
+                    <span>Register Supplier</span>
+                  </button>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                {suppliersList.map((sup) => (
+                  <div key={sup.id} className="p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-3">
+                    <div className="flex items-start justify-between">
+                      <h4 className="font-bold text-white text-sm leading-snug">{sup.name}</h4>
+                      <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-[#101C30] text-slate-300">
+                        {sup.contact_person}
+                      </span>
+                    </div>
+
+                    <div className="space-y-1 text-xs text-slate-300">
+                      <div>Phone: <span className="font-mono text-white">{sup.phone}</span></div>
+                      <div>Email: <span className="text-slate-400">{sup.email}</span></div>
+                      <div>Address: <span className="text-slate-400">{sup.address}</span></div>
+                    </div>
+
+                    <div className="pt-3 border-t border-[#1C2C45] flex items-center justify-between">
+                      <div>
+                        <div className="text-[10px] text-slate-400 uppercase">Balance Owed</div>
+                        <div className={`font-mono font-bold text-sm ${sup.balance_owed > 0 ? 'text-rose-400' : 'text-emerald-400'}`}>
+                          {formatRWF(sup.balance_owed)}
+                        </div>
+                      </div>
+
+                      {sup.balance_owed > 0 && ['admin', 'manager'].includes(currentUser?.role || '') && (
+                        <button
+                          onClick={() => {
+                            setPayTargetSupplier(sup);
+                            setIsPaySupplierOpen(true);
+                          }}
+                          className="px-3 py-1.5 rounded-lg bg-[#142033] hover:bg-[#1E2E48] text-white text-xs border border-[#233554]"
+                        >
+                          Record Payment
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 7: CUSTOMERS CRM */}
+          {activeTab === 'customers' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+                <h3 className="text-base font-bold text-white">Customer Database ({customersList.length})</h3>
+                <span className="text-xs text-slate-400">Tracks order history and loyalty points</span>
+              </div>
+
+              <div className="rounded-2xl bg-[#0D1524] border border-[#1E2E48] overflow-hidden">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-[#080E1A] text-slate-400 uppercase tracking-wider font-semibold border-b border-[#1E2E48]">
+                    <tr>
+                      <th className="py-3 px-4">Customer Name</th>
+                      <th className="py-3 px-4">Phone (MTN/Airtel)</th>
+                      <th className="py-3 px-4">District</th>
+                      <th className="py-3 px-4 text-center">Orders</th>
+                      <th className="py-3 px-4 text-right">Total Spent</th>
+                      <th className="py-3 px-4 text-center">Loyalty Points</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#19273D]">
+                    {customersList.map((c) => (
+                      <tr key={c.id} className="hover:bg-[#111C2E] transition-colors">
+                        <td className="py-3 px-4 font-semibold text-white">{c.name}</td>
+                        <td className="py-3 px-4 font-mono text-slate-300">{c.phone}</td>
+                        <td className="py-3 px-4 text-slate-300">{c.district || 'Kigali'}</td>
+                        <td className="py-3 px-4 text-center font-mono">{c.order_count}</td>
+                        <td className="py-3 px-4 text-right font-mono font-bold text-[#E5890A]">
+                          {formatRWF(c.total_spent)}
+                        </td>
+                        <td className="py-3 px-4 text-center">
+                          <span className="font-mono text-emerald-400 font-semibold">{c.loyalty_points} pts</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 8: CUSTOMER INQUIRIES */}
+          {activeTab === 'inquiries' && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+                <h3 className="text-base font-bold text-white">Customer Inquiries & Leads ({inquiriesList.length})</h3>
+                <span className="text-xs text-slate-400">Captured through public contact form</span>
+              </div>
+
+              <div className="space-y-3">
+                {inquiriesList.map((inq) => (
+                  <div key={inq.id} className="p-4 rounded-xl bg-[#0D1524] border border-[#1E2E48] space-y-2 text-xs">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-white text-sm">{inq.name}</span>
+                        <span className="text-slate-400 font-mono">({inq.email} {inq.phone ? `· ${inq.phone}` : ''})</span>
+                      </div>
+                      <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
+                        inq.status === 'new' ? 'bg-amber-950 text-amber-300 border border-amber-800' : 'bg-emerald-950 text-emerald-300'
+                      }`}>
+                        {inq.status}
+                      </span>
+                    </div>
+
+                    <div className="font-medium text-[#E5890A]">{inq.subject}</div>
+                    <p className="text-slate-300 leading-relaxed bg-[#080E1A] p-3 rounded-lg border border-[#19273D]">
+                      {inq.message}
+                    </p>
+
+                    <div className="flex items-center justify-between text-slate-400 text-[11px] pt-1">
+                      <span>Submitted: {formatDate(inq.created_at)}</span>
+                      {inq.status === 'new' && (
+                        <button
+                          onClick={async () => {
+                            await fetch(`/api/inquiries/${inq.id}/status`, {
+                              method: 'PUT',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({ status: 'resolved' })
+                            });
+                            loadDashboardData();
+                          }}
+                          className="px-2.5 py-1 rounded bg-[#16233B] hover:bg-[#1E2E48] text-emerald-300"
+                        >
+                          Mark as Resolved
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* TAB 9: FINANCIALS & AUDIT LOGS */}
+          {activeTab === 'reports' && (
+            <div className="space-y-6">
+              <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+                <h3 className="text-base font-bold text-white">System Audit Trail & Stock Movement Ledger</h3>
+                <span className="text-xs text-slate-400">Strict transactional audit history</span>
+              </div>
+
+              {/* Inventory Movement Ledger */}
+              <div className="space-y-3">
+                <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider">Recent Stock Movements (Audit Records)</h4>
+                <div className="rounded-2xl bg-[#0D1524] border border-[#1E2E48] overflow-hidden">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-xs text-left">
+                      <thead className="bg-[#080E1A] text-slate-400 uppercase tracking-wider font-semibold border-b border-[#1E2E48]">
+                        <tr>
+                          <th className="py-3 px-4">Timestamp</th>
+                          <th className="py-3 px-4">Product SKU</th>
+                          <th className="py-3 px-4">Movement Type</th>
+                          <th className="py-3 px-4 text-center">Change</th>
+                          <th className="py-3 px-4 text-center">Prev → Next</th>
+                          <th className="py-3 px-4">Reason / Reference</th>
+                          <th className="py-3 px-4">Authorized By</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#19273D]">
+                        {movementsList.slice(0, 20).map((m) => (
+                          <tr key={m.id} className="hover:bg-[#111C2E] transition-colors">
+                            <td className="py-3 px-4 font-mono text-slate-400">{formatDate(m.created_at)}</td>
+                            <td className="py-3 px-4 font-mono font-semibold text-white">{m.product_sku}</td>
+                            <td className="py-3 px-4">
+                              <span className="capitalize text-slate-300 font-mono text-[11px]">{m.movement_type.replace('_', ' ')}</span>
+                            </td>
+                            <td className="py-3 px-4 text-center font-mono font-bold">
+                              <span className={m.quantity_delta > 0 ? 'text-emerald-400' : 'text-rose-400'}>
+                                {m.quantity_delta > 0 ? `+${m.quantity_delta}` : m.quantity_delta}
+                              </span>
+                            </td>
+                            <td className="py-3 px-4 text-center font-mono text-slate-400">
+                              {m.previous_quantity} → {m.new_quantity}
+                            </td>
+                            <td className="py-3 px-4 text-slate-300 max-w-xs truncate">{m.reason || m.reference_id}</td>
+                            <td className="py-3 px-4 text-slate-400">{m.user_name || 'System'}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+
+              {/* Security Audit Logs */}
+              {['admin', 'manager'].includes(currentUser?.role || '') && (
+                <div className="space-y-3 pt-4 border-t border-[#1E2E48]">
+                  <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider">Administrative Security Logs</h4>
+                  <div className="space-y-2">
+                    {auditLogs.slice(0, 10).map((log) => (
+                      <div key={log.id} className="p-3 rounded-xl bg-[#080E1A] border border-[#19273D] flex items-center justify-between text-xs">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-mono font-bold text-[#E5890A]">{log.action}</span>
+                            <span className="text-slate-300">· {log.user_name}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-400">{log.details}</div>
+                        </div>
+                        <span className="text-slate-500 font-mono text-[11px]">{formatDate(log.created_at)}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* TAB 10: BUSINESS SETTINGS */}
+          {activeTab === 'settings' && (
+            <BusinessSettingsModule
+              settings={settings}
+              onSaved={async () => {
+                setSuccessMsg('Business settings updated successfully!');
+                await refreshData();
+              }}
+            />
+          )}
+        </div>
+      </div>
+
+      {/* MODAL 1: ADD NEW PRODUCT */}
+      {isAddProductOpen && (
+        <AddProductModal
+          categories={categories}
+          onClose={() => setIsAddProductOpen(false)}
+          onAdded={async () => {
+            setIsAddProductOpen(false);
+            setSuccessMsg('Product registered successfully!');
+            await loadDashboardData();
+            await refreshData();
+          }}
+        />
+      )}
+
+      {/* MODAL 2: ADJUST STOCK WITH REASON */}
+      {isAdjustStockOpen && adjustTargetProduct && (
+        <AdjustStockModal
+          product={adjustTargetProduct}
+          onClose={() => {
+            setIsAdjustStockOpen(false);
+            setAdjustTargetProduct(null);
+          }}
+          onAdjusted={async () => {
+            setIsAdjustStockOpen(false);
+            setAdjustTargetProduct(null);
+            setSuccessMsg('Stock adjusted and recorded in movement ledger!');
+            await loadDashboardData();
+            await refreshData();
+          }}
+        />
+      )}
+
+      {/* MODAL 3: CREATE PURCHASE ORDER */}
+      {isCreatePOOpen && (
+        <CreatePOModal
+          suppliers={suppliersList}
+          products={productsList}
+          onClose={() => setIsCreatePOOpen(false)}
+          onCreated={async () => {
+            setIsCreatePOOpen(false);
+            setSuccessMsg('Purchase order generated successfully!');
+            await loadDashboardData();
+          }}
+        />
+      )}
+
+      {/* MODAL 4: ADD SUPPLIER */}
+      {isAddSupplierOpen && (
+        <AddSupplierModal
+          onClose={() => setIsAddSupplierOpen(false)}
+          onAdded={async () => {
+            setIsAddSupplierOpen(false);
+            setSuccessMsg('Supplier registered successfully!');
+            await loadDashboardData();
+          }}
+        />
+      )}
+
+      {/* MODAL 5: PAY SUPPLIER */}
+      {isPaySupplierOpen && payTargetSupplier && (
+        <PaySupplierModal
+          supplier={payTargetSupplier}
+          onClose={() => {
+            setIsPaySupplierOpen(false);
+            setPayTargetSupplier(null);
+          }}
+          onPaid={async () => {
+            setIsPaySupplierOpen(false);
+            setPayTargetSupplier(null);
+            setSuccessMsg('Supplier payment recorded!');
+            await loadDashboardData();
+          }}
+        />
+      )}
+
+      {/* MODAL 6: PRINT BARCODE LABEL */}
+      {barcodePrintProduct && (
+        <BarcodeLabelModal
+          product={barcodePrintProduct}
+          onClose={() => setBarcodePrintProduct(null)}
+        />
+      )}
+    </div>
+  );
+};
+
+// ----------------------------------------------------------------------
+// SUB-COMPONENT: CASHIER POINT OF SALE (POS)
+// ----------------------------------------------------------------------
+const POSModule: React.FC<{
+  products: Product[];
+  customers: Customer[];
+  onOrderCompleted: (order: Order) => void;
+}> = ({ products, customers, onOrderCompleted }) => {
+  const [cart, setCart] = useState<{ product: Product; quantity: number }[]>([]);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedCustName, setSelectedCustName] = useState('Walk-in Customer');
+  const [selectedCustPhone, setSelectedCustPhone] = useState('0788000000');
+  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'momo' | 'card'>('cash');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [posError, setPosError] = useState('');
+
+  const filtered = products.filter(
+    (p) =>
+      p.is_active === 1 &&
+      p.stock_quantity > 0 &&
+      (p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        p.sku.toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (p.barcode && p.barcode.includes(searchTerm)))
+  );
+
+  const addToPOS = (product: Product) => {
+    setCart((prev) => {
+      const ex = prev.find((i) => i.product.id === product.id);
+      if (ex) {
+        if (ex.quantity >= product.stock_quantity) return prev;
+        return prev.map((i) => (i.product.id === product.id ? { ...i, quantity: i.quantity + 1 } : i));
+      }
+      return [...prev, { product, quantity: 1 }];
+    });
+  };
+
+  const updateQty = (id: string, qty: number) => {
+    if (qty <= 0) {
+      setCart((prev) => prev.filter((i) => i.product.id !== id));
+      return;
+    }
+    setCart((prev) =>
+      prev.map((i) => (i.product.id === id ? { ...i, quantity: Math.min(i.product.stock_quantity, qty) } : i))
+    );
+  };
+
+  const total = cart.reduce((sum, i) => sum + i.product.selling_price * i.quantity, 0);
+
+  const handleCompleteSale = async () => {
+    if (cart.length === 0) return;
+    setPosError('');
+    setIsSubmitting(true);
+
+    try {
+      const res = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customer_name: selectedCustName.trim(),
+          customer_phone: selectedCustPhone.trim(),
+          order_type: 'in_store',
+          payment_method: paymentMethod,
+          items: cart.map((i) => ({
+            product_id: i.product.id,
+            product_name: i.product.name,
+            quantity: i.quantity
+          })),
+          notes: 'In-store point of sale transaction'
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+
+      const ordRes = await fetch(`/api/orders/${data.order.id}`);
+      if (ordRes.ok) {
+        onOrderCompleted(await ordRes.json());
+      }
+      setCart([]);
+    } catch (err: any) {
+      setPosError(err.message || 'Sale failed');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      {/* Product Selector Left */}
+      <div className="lg:col-span-7 space-y-4">
+        <div className="relative">
+          <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
+          <input
+            type="text"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Scan barcode or type product name/SKU..."
+            className="w-full pl-9 pr-3 py-2.5 bg-[#0D1524] border border-[#233554] rounded-xl text-xs text-white placeholder-slate-400 focus:outline-none focus:border-[#E5890A]"
+          />
+        </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 max-h-[600px] overflow-y-auto pr-1">
+          {filtered.map((p) => (
+            <div
+              key={p.id}
+              onClick={() => addToPOS(p)}
+              className="p-3 rounded-xl bg-[#0D1524] border border-[#1E2E48] hover:border-[#E5890A] cursor-pointer transition-all flex flex-col justify-between"
+            >
+              <div>
+                <div className="text-[10px] text-slate-400 uppercase font-mono">{p.sku}</div>
+                <h4 className="font-semibold text-xs text-white line-clamp-2 mt-0.5">{p.name}</h4>
+              </div>
+              <div className="mt-2 pt-2 border-t border-[#1C2C45] flex items-center justify-between">
+                <span className="font-mono font-bold text-xs text-[#E5890A] tabular-nums">
+                  {formatRWF(p.selling_price)}
+                </span>
+                <span className="text-[10px] text-slate-400 font-mono">{p.stock_quantity} left</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* POS Cart & Checkout Right */}
+      <div className="lg:col-span-5 p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] flex flex-col justify-between space-y-4">
+        <div className="space-y-4">
+          <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+            <h3 className="font-bold text-sm text-white">Current POS Ticket</h3>
+            <span className="text-xs font-mono text-slate-400">{cart.length} items</span>
+          </div>
+
+          {posError && (
+            <div className="p-2.5 rounded-lg bg-rose-950/80 border border-rose-800 text-rose-200 text-xs">
+              {posError}
+            </div>
+          )}
+
+          {/* Customer select */}
+          <div className="grid grid-cols-2 gap-2 text-xs">
+            <div>
+              <label className="block text-slate-400 text-[10px] mb-1">Customer Name</label>
+              <input
+                type="text"
+                value={selectedCustName}
+                onChange={(e) => setSelectedCustName(e.target.value)}
+                className="w-full px-2.5 py-1.5 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-400 text-[10px] mb-1">Phone Number</label>
+              <input
+                type="text"
+                value={selectedCustPhone}
+                onChange={(e) => setSelectedCustPhone(e.target.value)}
+                className="w-full px-2.5 py-1.5 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+              />
+            </div>
+          </div>
+
+          {/* Cart items list */}
+          <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
+            {cart.map((item) => (
+              <div key={item.product.id} className="p-2.5 rounded-xl bg-[#080E1A] border border-[#19273D] flex items-center justify-between text-xs">
+                <div className="min-w-0 flex-1 mr-2">
+                  <div className="font-semibold text-white truncate">{item.product.name}</div>
+                  <div className="text-[11px] font-mono text-[#E5890A]">{formatRWF(item.product.selling_price)}</div>
+                </div>
+
+                <div className="flex items-center border border-[#233554] rounded-md bg-[#0D1524]">
+                  <button onClick={() => updateQty(item.product.id, item.quantity - 1)} className="px-2 py-0.5 text-slate-400 hover:text-white">-</button>
+                  <span className="px-2 font-mono font-bold text-white">{item.quantity}</span>
+                  <button onClick={() => updateQty(item.product.id, item.quantity + 1)} className="px-2 py-0.5 text-slate-400 hover:text-white">+</button>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Payment Method */}
+          <div className="space-y-1.5 text-xs">
+            <span className="text-slate-400 text-[10px] uppercase font-semibold">Payment Option</span>
+            <div className="grid grid-cols-3 gap-2">
+              {(['cash', 'momo', 'card'] as const).map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setPaymentMethod(m)}
+                  className={`py-2 rounded-lg font-semibold uppercase text-xs border transition-colors ${
+                    paymentMethod === m ? 'border-[#E5890A] bg-[#16233B] text-white' : 'border-[#1E2E48] bg-[#080E1A] text-slate-400'
+                  }`}
+                >
+                  {m}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Total & Checkout */}
+        <div className="pt-3 border-t border-[#1E2E48] space-y-3">
+          <div className="flex items-center justify-between text-sm font-bold text-white">
+            <span>Ticket Total</span>
+            <span className="font-mono text-lg text-[#E5890A] tabular-nums">{formatRWF(total)}</span>
+          </div>
+
+          <button
+            type="button"
+            disabled={cart.length === 0 || isSubmitting}
+            onClick={handleCompleteSale}
+            className="w-full py-3 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 font-bold text-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 shadow-sm"
+          >
+            <CheckCircle className="w-4 h-4" />
+            <span>{isSubmitting ? 'Recording Sale...' : `Charge ${formatRWF(total)}`}</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ----------------------------------------------------------------------
+// SUB-COMPONENT: ADD PRODUCT MODAL
+// ----------------------------------------------------------------------
+const AddProductModal: React.FC<{
+  categories: Category[];
+  onClose: () => void;
+  onAdded: () => void;
+}> = ({ categories, onClose, onAdded }) => {
+  const [name, setName] = useState('');
+  const [sku, setSku] = useState(`ATL-${Math.floor(100 + Math.random() * 900)}`);
+  const [barcode, setBarcode] = useState(`6009800${Math.floor(10000 + Math.random() * 90000)}`);
+  const [categoryId, setCategoryId] = useState(categories[0]?.id || '');
+  const [brand, setBrand] = useState('Atlas');
+  const [description, setDescription] = useState('');
+  const [purchaseCost, setPurchaseCost] = useState('');
+  const [sellingPrice, setSellingPrice] = useState('');
+  const [initialStock, setInitialStock] = useState('10');
+  const [minStock, setMinStock] = useState('5');
+  const [imageUrl, setImageUrl] = useState('/src/assets/images/product_flagship_phone_1792661875230.jpg');
+  const [isFeatured, setIsFeatured] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  const sampleImages = [
+    { label: 'Smartphone', url: '/src/assets/images/product_flagship_phone_1792661875230.jpg' },
+    { label: 'Laptop', url: '/src/assets/images/product_ultrabook_laptop_1792661874874.jpg' },
+    { label: 'Headphones', url: '/src/assets/images/product_anc_headphones_1792661891604.jpg' },
+    { label: 'Smartwatch', url: '/src/assets/images/product_smartwatch_1792661890196.jpg' },
+  ];
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setSubmitting(true);
+
+    try {
+      const res = await fetch('/api/products', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: name.trim(),
+          sku: sku.trim(),
+          barcode: barcode.trim(),
+          category_id: categoryId,
+          brand: brand.trim(),
+          description: description.trim(),
+          purchase_cost: Number(purchaseCost),
+          selling_price: Number(sellingPrice),
+          initial_stock: Number(initialStock),
+          min_stock_level: Number(minStock),
+          is_featured: isFeatured,
+          image_url: imageUrl
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      onAdded();
+    } catch (err: any) {
+      setError(err.message || 'Failed to add product');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+      <div className="relative w-full max-w-2xl bg-[#0D1524] border border-[#233554] rounded-2xl shadow-2xl p-6 text-white space-y-4 my-8">
+        <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+          <h3 className="font-bold text-base">Register New Product</h3>
+          <button onClick={onClose}><X className="w-5 h-5 text-slate-400 hover:text-white" /></button>
+        </div>
+
+        {error && <div className="p-3 rounded-lg bg-rose-950/80 border border-rose-800 text-rose-200 text-xs">{error}</div>}
+
+        <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-slate-300 font-medium mb-1">Product Name *</label>
+              <input
+                type="text"
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="e.g. Apex UltraBook Pro 15"
+                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-slate-300 font-medium mb-1">Brand</label>
+              <input
+                type="text"
+                required
+                value={brand}
+                onChange={(e) => setBrand(e.target.value)}
+                placeholder="e.g. Apex"
+                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-slate-300 font-medium mb-1">SKU Code *</label>
+              <input
+                type="text"
+                required
+                value={sku}
+                onChange={(e) => setSku(e.target.value)}
+                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="block text-slate-300 font-medium mb-1">Barcode</label>
+              <input
+                type="text"
+                value={barcode}
+                onChange={(e) => setBarcode(e.target.value)}
+                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="block text-slate-300 font-medium mb-1">Category *</label>
+              <select
+                value={categoryId}
+                onChange={(e) => setCategoryId(e.target.value)}
+                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+              >
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>{c.name}</option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
+            <div>
+              <label className="block text-slate-300 font-medium mb-1">Cost Price (RWF) *</label>
+              <input
+                type="number"
+                required
+                value={purchaseCost}
+                onChange={(e) => setPurchaseCost(e.target.value)}
+                placeholder="250000"
+                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="block text-slate-300 font-medium mb-1">Selling Price (RWF) *</label>
+              <input
+                type="number"
+                required
+                value={sellingPrice}
+                onChange={(e) => setSellingPrice(e.target.value)}
+                placeholder="320000"
+                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono font-bold text-[#E5890A]"
+              />
+            </div>
+
+            <div>
+              <label className="block text-slate-300 font-medium mb-1">Initial Stock *</label>
+              <input
+                type="number"
+                required
+                value={initialStock}
+                onChange={(e) => setInitialStock(e.target.value)}
+                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="block text-slate-300 font-medium mb-1">Min Threshold *</label>
+              <input
+                type="number"
+                required
+                value={minStock}
+                onChange={(e) => setMinStock(e.target.value)}
+                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-slate-300 font-medium mb-1">Description & Specs *</label>
+            <textarea
+              required
+              rows={3}
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="Full technical specifications and packaging details..."
+              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+            />
+          </div>
+
+          <div>
+            <label className="block text-slate-300 font-medium mb-1">Choose Product Image</label>
+            <div className="grid grid-cols-4 gap-2 mb-2">
+              {sampleImages.map((img) => (
+                <button
+                  type="button"
+                  key={img.label}
+                  onClick={() => setImageUrl(img.url)}
+                  className={`p-1.5 rounded-lg border text-left transition-all ${
+                    imageUrl === img.url ? 'border-[#E5890A] bg-[#16233B]' : 'border-[#1E2E48] bg-[#080E1A]'
+                  }`}
+                >
+                  <img src={img.url} alt="" className="w-full aspect-[4/3] object-cover rounded" />
+                  <div className="text-[10px] text-center mt-1 text-slate-300 font-medium">{img.label}</div>
+                </button>
+              ))}
+            </div>
+            <input
+              type="text"
+              value={imageUrl}
+              onChange={(e) => setImageUrl(e.target.value)}
+              className="w-full px-3 py-1.5 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono text-[11px]"
+            />
+          </div>
+
+          <div className="flex items-center gap-2 pt-2">
+            <input
+              type="checkbox"
+              id="isFeatured"
+              checked={isFeatured}
+              onChange={(e) => setIsFeatured(e.target.checked)}
+              className="rounded text-[#E5890A]"
+            />
+            <label htmlFor="isFeatured" className="text-slate-300 cursor-pointer">
+              Feature on Homepage Marketing Showcase
+            </label>
+          </div>
+
+          <div className="pt-3 border-t border-[#1E2E48] flex justify-end gap-3">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-xl bg-[#16233B] text-slate-300 hover:text-white"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="px-5 py-2 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 font-bold"
+            >
+              {submitting ? 'Registering...' : 'Save Product'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+// ----------------------------------------------------------------------
+// SUB-COMPONENT: ADJUST STOCK MODAL
+// ----------------------------------------------------------------------
+const AdjustStockModal: React.FC<{
+  product: Product;
+  onClose: () => void;
+  onAdjusted: () => void;
+}> = ({ product, onClose, onAdjusted }) => {
+  const [delta, setDelta] = useState('1');
+  const [type, setType] = useState<'purchase_received' | 'damage_writeoff' | 'expired_writeoff' | 'manual_adjustment'>('manual_adjustment');
+  const [reason, setReason] = useState('Monthly physical inventory count audit');
+  const [notes, setNotes] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+
+  const numDelta = Number(delta);
+  const newStock = product.stock_quantity + (type.includes('writeoff') ? -Math.abs(numDelta) : numDelta);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setSubmitting(true);
+
+    const actualDelta = type.includes('writeoff') ? -Math.abs(numDelta) : numDelta;
+
+    try {
+      const res = await fetch('/api/inventory/adjust', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          product_id: product.id,
+          quantity_delta: actualDelta,
+          movement_type: type,
+          reason,
+          notes
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      onAdjusted();
+    } catch (err: any) {
+      setError(err.message || 'Adjustment failed');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+      <div className="relative w-full max-w-md bg-[#0D1524] border border-[#233554] rounded-2xl p-6 text-white space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+          <h3 className="font-bold text-sm">Audited Inventory Adjustment</h3>
+          <button onClick={onClose}><X className="w-5 h-5 text-slate-400 hover:text-white" /></button>
+        </div>
+
+        <div className="p-3 rounded-xl bg-[#080E1A] border border-[#19273D] text-xs space-y-1">
+          <div className="font-semibold text-white">{product.name}</div>
+          <div className="text-slate-400 font-mono">Current Recorded Stock: <strong className="text-emerald-400">{product.stock_quantity} units</strong></div>
+        </div>
+
+        {error && <div className="p-2.5 rounded-lg bg-rose-950/80 border border-rose-800 text-rose-200 text-xs">{error}</div>}
+
+        <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+          <div>
+            <label className="block text-slate-300 font-medium mb-1">Adjustment Type *</label>
+            <select
+              value={type}
+              onChange={(e) => setType(e.target.value as any)}
+              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+            >
+              <option value="manual_adjustment">Physical Audit Correction (+ / -)</option>
+              <option value="damage_writeoff">Damaged Goods Deduction (-)</option>
+              <option value="expired_writeoff">Expired / Obsolescence Write-off (-)</option>
+              <option value="purchase_received">Emergency Supplier Restock (+)</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-slate-300 font-medium mb-1">Quantity *</label>
+            <input
+              type="number"
+              required
+              value={delta}
+              onChange={(e) => setDelta(e.target.value)}
+              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono font-bold text-sm"
+            />
+            <div className="text-[11px] text-slate-400 mt-1">
+              Resulting Stock Level: <strong className={newStock < 0 ? 'text-rose-400' : 'text-[#E5890A]'}>{newStock} units</strong>
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-slate-300 font-medium mb-1">Reason for Audit Log *</label>
+            <input
+              type="text"
+              required
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="e.g. End of month shelf audit / damaged in transit"
+              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+            />
+          </div>
+
+          <div>
+            <label className="block text-slate-300 font-medium mb-1">Additional Notes</label>
+            <textarea
+              rows={2}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Inspector remarks..."
+              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+            />
+          </div>
+
+          <div className="pt-3 border-t border-[#1E2E48] flex justify-end gap-3">
+            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-[#16233B] text-slate-300">
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting || newStock < 0}
+              className="px-5 py-2 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 font-bold disabled:opacity-50"
+            >
+              {submitting ? 'Updating...' : 'Commit Adjustment'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+// ----------------------------------------------------------------------
+// SUB-COMPONENT: CREATE PURCHASE ORDER
+// ----------------------------------------------------------------------
+const CreatePOModal: React.FC<{
+  suppliers: Supplier[];
+  products: Product[];
+  onClose: () => void;
+  onCreated: () => void;
+}> = ({ suppliers, products, onClose, onCreated }) => {
+  const [supplierId, setSupplierId] = useState(suppliers[0]?.id || '');
+  const [selectedProdId, setSelectedProdId] = useState(products[0]?.id || '');
+  const [qty, setQty] = useState('10');
+  const [cost, setCost] = useState(String(products[0]?.purchase_cost || '100000'));
+  const [notes, setNotes] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      const res = await fetch('/api/purchases', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          supplier_id: supplierId,
+          notes,
+          items: [
+            {
+              product_id: selectedProdId,
+              quantity: Number(qty),
+              unit_cost: Number(cost)
+            }
+          ]
+        })
+      });
+      if (res.ok) onCreated();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+      <div className="relative w-full max-w-md bg-[#0D1524] border border-[#233554] rounded-2xl p-6 text-white space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+          <h3 className="font-bold text-sm">Create Supplier Purchase Order</h3>
+          <button onClick={onClose}><X className="w-5 h-5 text-slate-400 hover:text-white" /></button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+          <div>
+            <label className="block text-slate-300 mb-1">Select Supplier *</label>
+            <select
+              value={supplierId}
+              onChange={(e) => setSupplierId(e.target.value)}
+              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+            >
+              {suppliers.map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-slate-300 mb-1">Product to Order *</label>
+            <select
+              value={selectedProdId}
+              onChange={(e) => {
+                setSelectedProdId(e.target.value);
+                const p = products.find((x) => x.id === e.target.value);
+                if (p) setCost(String(p.purchase_cost));
+              }}
+              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+            >
+              {products.map((p) => (
+                <option key={p.id} value={p.id}>{p.name} ({p.sku})</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-slate-300 mb-1">Quantity *</label>
+              <input
+                type="number"
+                required
+                value={qty}
+                onChange={(e) => setQty(e.target.value)}
+                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-300 mb-1">Unit Cost (RWF) *</label>
+              <input
+                type="number"
+                required
+                value={cost}
+                onChange={(e) => setCost(e.target.value)}
+                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="block text-slate-300 mb-1">Notes / Terms</label>
+            <input
+              type="text"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Delivery schedule..."
+              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+            />
+          </div>
+
+          <div className="pt-3 border-t border-[#1E2E48] flex justify-end gap-3">
+            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-[#16233B]">Cancel</button>
+            <button type="submit" disabled={submitting} className="px-5 py-2 rounded-xl bg-[#E5890A] text-slate-950 font-bold">
+              {submitting ? 'Generating...' : 'Issue PO'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+// ----------------------------------------------------------------------
+// SUB-COMPONENT: ADD SUPPLIER MODAL
+// ----------------------------------------------------------------------
+const AddSupplierModal: React.FC<{
+  onClose: () => void;
+  onAdded: () => void;
+}> = ({ onClose, onAdded }) => {
+  const [name, setName] = useState('');
+  const [contact, setContact] = useState('');
+  const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
+  const [address, setAddress] = useState('');
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await fetch('/api/suppliers', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, contact_person: contact, phone, email, address })
+    });
+    if (res.ok) onAdded();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+      <div className="relative w-full max-w-md bg-[#0D1524] border border-[#233554] rounded-2xl p-6 text-white space-y-4 text-xs">
+        <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+          <h3 className="font-bold text-sm">Register Hardware Supplier</h3>
+          <button onClick={onClose}><X className="w-5 h-5 text-slate-400 hover:text-white" /></button>
+        </div>
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div>
+            <label className="block text-slate-300 mb-1">Company / Supplier Name *</label>
+            <input type="text" required value={name} onChange={(e) => setName(e.target.value)} className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white" />
+          </div>
+          <div>
+            <label className="block text-slate-300 mb-1">Contact Person</label>
+            <input type="text" value={contact} onChange={(e) => setContact(e.target.value)} className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white" />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-slate-300 mb-1">Phone *</label>
+              <input type="text" required value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white" />
+            </div>
+            <div>
+              <label className="block text-slate-300 mb-1">Email</label>
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white" />
+            </div>
+          </div>
+          <div>
+            <label className="block text-slate-300 mb-1">Address / Warehouse Location</label>
+            <input type="text" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="e.g. Gikondo Industrial Zone" className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white" />
+          </div>
+          <div className="pt-3 border-t border-[#1E2E48] flex justify-end gap-3">
+            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-[#16233B]">Cancel</button>
+            <button type="submit" className="px-5 py-2 rounded-xl bg-[#E5890A] text-slate-950 font-bold">Register</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+// ----------------------------------------------------------------------
+// SUB-COMPONENT: RECORD SUPPLIER PAYMENT
+// ----------------------------------------------------------------------
+const PaySupplierModal: React.FC<{
+  supplier: Supplier;
+  onClose: () => void;
+  onPaid: () => void;
+}> = ({ supplier, onClose, onPaid }) => {
+  const [amount, setAmount] = useState(String(supplier.balance_owed));
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const res = await fetch(`/api/suppliers/${supplier.id}/pay`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ amount: Number(amount) })
+    });
+    if (res.ok) onPaid();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+      <div className="relative w-full max-w-sm bg-[#0D1524] border border-[#233554] rounded-2xl p-6 text-white space-y-4 text-xs">
+        <h3 className="font-bold text-sm">Record Payment to {supplier.name}</h3>
+        <p className="text-slate-400">Current Balance Owed: <strong className="text-rose-400 font-mono">{formatRWF(supplier.balance_owed)}</strong></p>
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-slate-300 mb-1">Payment Amount (RWF) *</label>
+            <input type="number" required value={amount} onChange={(e) => setAmount(e.target.value)} className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono font-bold" />
+          </div>
+          <div className="flex justify-end gap-3">
+            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-[#16233B]">Cancel</button>
+            <button type="submit" className="px-5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold">Confirm Payment</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+};
+
+// ----------------------------------------------------------------------
+// SUB-COMPONENT: PRINTABLE BARCODE LABEL MODAL
+// ----------------------------------------------------------------------
+const BarcodeLabelModal: React.FC<{
+  product: Product;
+  onClose: () => void;
+}> = ({ product, onClose }) => {
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+      <div className="relative w-full max-w-sm bg-white text-black p-6 rounded-2xl space-y-4 text-center">
+        <div className="flex justify-between items-center no-print">
+          <span className="text-xs font-bold text-slate-500">Official Shelf Barcode</span>
+          <button onClick={onClose}><X className="w-5 h-5 text-slate-500" /></button>
+        </div>
+
+        <div className="border-2 border-dashed border-slate-300 p-6 rounded-xl space-y-2">
+          <div className="text-xs font-bold uppercase tracking-wider text-slate-700">ATLAS STORE RWANDA</div>
+          <div className="font-bold text-sm line-clamp-1">{product.name}</div>
+          <div className="font-mono text-xs text-slate-600">SKU: {product.sku}</div>
+
+          {/* SVG Barcode Representation */}
+          <div className="py-2 flex justify-center">
+            <div className="flex items-center gap-0.5 h-12 bg-black px-4 py-2 rounded">
+              {[1, 2, 1, 3, 1, 2, 4, 1, 3, 2, 1, 3, 1, 2, 1, 4, 2].map((w, i) => (
+                <div key={i} className="bg-white h-full" style={{ width: `${w * 2}px` }} />
+              ))}
+            </div>
+          </div>
+          <div className="font-mono text-xs tracking-widest">{product.barcode || product.sku}</div>
+          <div className="text-base font-extrabold font-mono pt-1">{formatRWF(product.selling_price)}</div>
+        </div>
+
+        <div className="no-print pt-2 flex gap-2">
+          <button onClick={() => window.print()} className="flex-1 py-2 bg-slate-900 text-white rounded-lg text-xs font-bold">
+            Print Label
+          </button>
+          <button onClick={onClose} className="px-4 py-2 border rounded-lg text-xs">
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// ----------------------------------------------------------------------
+// SUB-COMPONENT: BUSINESS SETTINGS MODULE
+// ----------------------------------------------------------------------
+const BusinessSettingsModule: React.FC<{
+  settings: any;
+  onSaved: () => void;
+}> = ({ settings, onSaved }) => {
+  const [formData, setFormData] = useState<Record<string, string>>({
+    business_name: settings.business_name || '',
+    tagline: settings.tagline || '',
+    phone: settings.phone || '',
+    whatsapp: settings.whatsapp || '',
+    email: settings.email || '',
+    address: settings.address || '',
+    opening_hours: settings.opening_hours || '',
+    momo_merchant_code: settings.momo_merchant_code || '',
+    bank_account_info: settings.bank_account_info || '',
+    delivery_fee_kigali: settings.delivery_fee_kigali || '2500',
+    delivery_fee_upcountry: settings.delivery_fee_upcountry || '6000',
+    logo_text: settings.logo_text || 'ATLAS STORE'
+  });
+  const [saving, setSaving] = useState(false);
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await fetch('/api/settings', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(formData)
+      });
+      if (res.ok) onSaved();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="p-6 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-6">
+      <div className="pb-4 border-b border-[#1E2E48]">
+        <h3 className="text-base font-bold text-white">Store Identity & Commercial Parameters</h3>
+        <p className="text-xs text-slate-400">Configure business information, branding, and local Rwandan payment details without touching code</p>
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-slate-300 font-medium mb-1">Business Name</label>
+            <input
+              type="text"
+              value={formData.business_name}
+              onChange={(e) => setFormData({ ...formData, business_name: e.target.value })}
+              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+            />
+          </div>
+
+          <div>
+            <label className="block text-slate-300 font-medium mb-1">Header Wordmark / Logo Text</label>
+            <input
+              type="text"
+              value={formData.logo_text}
+              onChange={(e) => setFormData({ ...formData, logo_text: e.target.value })}
+              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-bold"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label className="block text-slate-300 font-medium mb-1">Marketing Tagline</label>
+          <input
+            type="text"
+            value={formData.tagline}
+            onChange={(e) => setFormData({ ...formData, tagline: e.target.value })}
+            className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div>
+            <label className="block text-slate-300 font-medium mb-1">Phone Number</label>
+            <input
+              type="text"
+              value={formData.phone}
+              onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+            />
+          </div>
+
+          <div>
+            <label className="block text-slate-300 font-medium mb-1">WhatsApp Direct Number</label>
+            <input
+              type="text"
+              value={formData.whatsapp}
+              onChange={(e) => setFormData({ ...formData, whatsapp: e.target.value })}
+              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+            />
+          </div>
+
+          <div>
+            <label className="block text-slate-300 font-medium mb-1">Email</label>
+            <input
+              type="email"
+              value={formData.email}
+              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-slate-300 font-medium mb-1">Physical Address (Rwanda)</label>
+            <input
+              type="text"
+              value={formData.address}
+              onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+            />
+          </div>
+
+          <div>
+            <label className="block text-slate-300 font-medium mb-1">Showroom Opening Hours</label>
+            <input
+              type="text"
+              value={formData.opening_hours}
+              onChange={(e) => setFormData({ ...formData, opening_hours: e.target.value })}
+              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-slate-300 font-medium mb-1">MTN MoMo Merchant Dial Code</label>
+            <input
+              type="text"
+              value={formData.momo_merchant_code}
+              onChange={(e) => setFormData({ ...formData, momo_merchant_code: e.target.value })}
+              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+            />
+          </div>
+
+          <div>
+            <label className="block text-slate-300 font-medium mb-1">Bank of Kigali (BK) Account Details</label>
+            <input
+              type="text"
+              value={formData.bank_account_info}
+              onChange={(e) => setFormData({ ...formData, bank_account_info: e.target.value })}
+              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label className="block text-slate-300 font-medium mb-1">Kigali Delivery Fee (RWF)</label>
+            <input
+              type="number"
+              value={formData.delivery_fee_kigali}
+              onChange={(e) => setFormData({ ...formData, delivery_fee_kigali: e.target.value })}
+              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+            />
+          </div>
+
+          <div>
+            <label className="block text-slate-300 font-medium mb-1">Upcountry Delivery Fee (RWF)</label>
+            <input
+              type="number"
+              value={formData.delivery_fee_upcountry}
+              onChange={(e) => setFormData({ ...formData, delivery_fee_upcountry: e.target.value })}
+              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+            />
+          </div>
+        </div>
+
+        <div className="pt-4 border-t border-[#1E2E48] flex justify-end">
+          <button
+            type="submit"
+            disabled={saving}
+            className="px-6 py-2.5 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 font-bold flex items-center gap-2 shadow-sm"
+          >
+            <Save className="w-4 h-4" />
+            <span>{saving ? 'Saving...' : 'Save Business Settings'}</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+};

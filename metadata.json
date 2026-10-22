@@ -1,0 +1,6 @@
+{
+  "name": "Atlas Store — Premium Retail & Stock Management",
+  "description": "Atlas Store combines a modern Rwanda retail showroom and marketing storefront in Rwandan Francs (RWF) with an enterprise stock, inventory, POS sales, supplier, and business reporting platform.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

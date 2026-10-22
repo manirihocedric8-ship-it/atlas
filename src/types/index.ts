@@ -1,0 +1,229 @@
+export type Role = 'admin' | 'manager' | 'salesperson' | 'stockkeeper';
+
+export interface User {
+  id: string;
+  username: string;
+  email: string;
+  fullName: string;
+  role: Role;
+  phone?: string;
+  isActive?: boolean;
+}
+
+export interface Category {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  product_count?: number;
+}
+
+export interface Product {
+  id: string;
+  name: string;
+  sku: string;
+  barcode?: string;
+  category_id: string;
+  category_name?: string;
+  brand: string;
+  description: string;
+  purchase_cost: number;
+  selling_price: number;
+  stock_quantity: number;
+  min_stock_level: number;
+  is_featured: number;
+  is_active: number;
+  image_url: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface InventoryMovement {
+  id: string;
+  product_id: string;
+  product_name?: string;
+  product_sku?: string;
+  movement_type: 'purchase_received' | 'sale_deduction' | 'return_restock' | 'manual_adjustment' | 'damage_writeoff' | 'expired_writeoff';
+  quantity_delta: number;
+  previous_quantity: number;
+  new_quantity: number;
+  unit_cost?: number;
+  reference_id?: string;
+  reason?: string;
+  notes?: string;
+  user_id?: string;
+  user_name?: string;
+  created_at: string;
+}
+
+export interface CartItem {
+  product: Product;
+  quantity: number;
+}
+
+export interface OrderItem {
+  id: string;
+  order_id: string;
+  product_id: string;
+  product_name: string;
+  product_sku: string;
+  quantity: number;
+  unit_price: number;
+  unit_cost: number;
+  total_price: number;
+}
+
+export interface Order {
+  id: string;
+  order_number: string;
+  customer_id?: string;
+  customer_name: string;
+  customer_phone: string;
+  customer_email?: string;
+  delivery_address: string;
+  district: string;
+  order_type: 'in_store' | 'online_delivery';
+  payment_method: 'cash' | 'momo' | 'airtel' | 'bank_transfer' | 'card';
+  payment_status: 'pending' | 'partial' | 'paid' | 'refunded';
+  order_status: 'pending' | 'processing' | 'completed' | 'cancelled' | 'returned';
+  subtotal: number;
+  discount_amount: number;
+  delivery_fee: number;
+  tax_amount: number;
+  total_amount: number;
+  amount_paid: number;
+  notes?: string;
+  created_by?: string;
+  created_at: string;
+  items?: OrderItem[];
+}
+
+export interface Supplier {
+  id: string;
+  name: string;
+  contact_person: string;
+  phone: string;
+  email: string;
+  address: string;
+  balance_owed: number;
+  notes?: string;
+  created_at: string;
+}
+
+export interface PurchaseOrderItem {
+  id: string;
+  purchase_order_id: string;
+  product_id: string;
+  product_name?: string;
+  product_sku?: string;
+  quantity: number;
+  unit_cost: number;
+  total_cost: number;
+  quantity_received: number;
+}
+
+export interface PurchaseOrder {
+  id: string;
+  po_number: string;
+  supplier_id: string;
+  supplier_name?: string;
+  supplier_phone?: string;
+  supplier_email?: string;
+  status: 'draft' | 'ordered' | 'received' | 'cancelled';
+  total_amount: number;
+  amount_paid: number;
+  payment_status: 'unpaid' | 'partial' | 'paid';
+  notes?: string;
+  created_by: string;
+  created_at: string;
+  received_at?: string;
+  items?: PurchaseOrderItem[];
+}
+
+export interface Customer {
+  id: string;
+  name: string;
+  phone: string;
+  email?: string;
+  address?: string;
+  district?: string;
+  total_spent: number;
+  order_count: number;
+  loyalty_points: number;
+  notes?: string;
+  created_at: string;
+}
+
+export interface Promotion {
+  id: string;
+  title: string;
+  subtitle?: string;
+  promo_code?: string;
+  discount_percent: number;
+  badge_text?: string;
+  banner_image?: string;
+  is_active: number;
+  start_date?: string;
+  end_date?: string;
+  created_at: string;
+}
+
+export interface Inquiry {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  subject: string;
+  message: string;
+  status: 'new' | 'in_progress' | 'resolved';
+  notes?: string;
+  created_at: string;
+}
+
+export interface BusinessSettings {
+  business_name?: string;
+  tagline?: string;
+  phone?: string;
+  whatsapp?: string;
+  email?: string;
+  address?: string;
+  opening_hours?: string;
+  currency?: string;
+  tax_rate_percent?: string;
+  delivery_fee_kigali?: string;
+  delivery_fee_upcountry?: string;
+  logo_text?: string;
+  momo_merchant_code?: string;
+  bank_account_info?: string;
+  allow_negative_stock?: string;
+  low_stock_threshold_default?: string;
+  about_mission?: string;
+  about_founded?: string;
+  [key: string]: string | undefined;
+}
+
+export interface OverviewStats {
+  revenue: number;
+  gross_profit: number;
+  total_orders: number;
+  pending_orders: number;
+  total_products: number;
+  total_units: number;
+  inventory_asset_value: number;
+  inventory_retail_value: number;
+  low_stock_count: number;
+  total_supplier_owed: number;
+  recent_sales: Order[];
+  low_stock_products: Product[];
+}
+
+export interface AuditLog {
+  id: string;
+  user_id?: string;
+  user_name?: string;
+  action: string;
+  entity_type: string;
+  entity_id?: string;
+  details?: string;
+  created_at: string;
+}

@@ -1,0 +1,166 @@
+export type Language = 'en' | 'rw' | 'fr';
+
+export function formatRWF(amount: number | string | undefined | null): string {
+  const num = Number(amount) || 0;
+  return new Intl.NumberFormat('en-RW', {
+    maximumFractionDigits: 0,
+  }).format(num) + ' RWF';
+}
+
+export function formatDate(dateStr: string | undefined | null): string {
+  if (!dateStr) return '-';
+  try {
+    const d = new Date(dateStr);
+    return new Intl.DateTimeFormat('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(d);
+  } catch {
+    return dateStr;
+  }
+}
+
+export function validateRwandaPhone(phone: string): boolean {
+  const clean = phone.replace(/\s+/g, '').replace(/-/g, '');
+  // Matches +25078..., 078..., +25079..., +25072..., +25073...
+  const rwRegex = /^(\+?250|0)?7[2389][0-9]{7}$/;
+  return rwRegex.test(clean);
+}
+
+export const translations = {
+  en: {
+    storeName: 'Atlas Store',
+    tagline: 'Leading Retail & Technology Hub in Kigali',
+    catalog: 'Products',
+    featured: 'Featured Gear',
+    about: 'About Us',
+    contact: 'Contact',
+    cart: 'Shopping Cart',
+    staffPortal: 'Staff Portal',
+    searchPlaceholder: 'Search gas cylinders, electric cookers, scales, blenders, irons, fridges...',
+    allCategories: 'All Categories',
+    addToCart: 'Add to Cart',
+    buyNow: 'Buy Now',
+    orderWhatsApp: 'Order via WhatsApp',
+    inStock: 'In Stock',
+    unitsLeft: 'units left',
+    lowStock: 'Low Stock Alert',
+    outOfStock: 'Out of Stock',
+    warrantyNotice: '1-Year Official Warranty in Rwanda',
+    freeDeliveryThreshold: 'Free Kigali delivery on orders over 100,000 RWF',
+    checkoutTitle: 'Complete Your Order',
+    fullName: 'Full Name',
+    phoneNumber: 'Phone Number (MTN / Airtel)',
+    deliveryAddress: 'Delivery Street / Landmark',
+    selectDistrict: 'Select District',
+    paymentMethod: 'Payment Method',
+    momoPayment: 'MTN Mobile Money',
+    airtelPayment: 'Airtel Money',
+    bankPayment: 'Bank Transfer (BK)',
+    cashPayment: 'Cash on Delivery',
+    placeOrder: 'Confirm & Place Order',
+    subtotal: 'Subtotal',
+    deliveryFee: 'Delivery Fee',
+    total: 'Total Amount',
+    orderSuccess: 'Order Placed Successfully!',
+    orderNumber: 'Order Reference',
+    viewReceipt: 'View Receipt',
+    printReceipt: 'Print Receipt',
+    whyChooseTitle: 'Why Choose Atlas Store',
+    whyChooseSubtitle: 'Genuine technology, direct warranty support, and rapid distribution across Rwanda.',
+    reviewsTitle: 'Customer Experiences',
+    rwandaAddress: 'CHIC Building, Ground Floor, KN 2 St, Nyarugenge, Kigali',
+    openingHours: 'Mon - Sat: 8:00 AM - 8:30 PM | Sun: 10:00 AM - 5:00 PM',
+  },
+  rw: {
+    storeName: 'Atlas Store',
+    tagline: 'Isoko Rikuru ry’Ibyuma by’Ikoranabuhanga i Kigali',
+    catalog: 'Ibicuruzwa',
+    featured: 'Ibyatoranyijwe',
+    about: 'Abo Turi Bo',
+    contact: 'Twandikire',
+    cart: 'Icyangombwa cyo Kugura',
+    staffPortal: 'Ubuyobozi',
+    searchPlaceholder: 'Shakisha gaze, amapfulo, amapesi, imashini z’ikawa, fer a repasser, firigo...',
+    allCategories: 'Ibyiciro Byose',
+    addToCart: 'Shyira mu Gasanduku',
+    buyNow: 'Gura Ubu',
+    orderWhatsApp: 'Tumiza kuri WhatsApp',
+    inStock: 'Bihari',
+    unitsLeft: 'bisigaye',
+    lowStock: 'Biri Gushira',
+    outOfStock: 'Byashize',
+    warrantyNotice: 'Garanti y’Umwaka 1 mu Rwanda',
+    freeDeliveryThreshold: 'Kugezwaho ku buntu i Kigali ku bicuruzwa birenze 100,000 RWF',
+    checkoutTitle: 'Rangiza Itumiza Ryawe',
+    fullName: 'Amazina Yombi',
+    phoneNumber: 'Numero ya Telefone (MTN / Airtel)',
+    deliveryAddress: 'Aho Bikugezwaho / Inyubako',
+    selectDistrict: 'Hitamo Akarere',
+    paymentMethod: 'Uburyo bwo Kwishyura',
+    momoPayment: 'MTN Mobile Money',
+    airtelPayment: 'Airtel Money',
+    bankPayment: 'Kwishyura kuri Konti ya Banki (BK)',
+    cashPayment: 'Kwishyura mu Ntoki Iyo Ubigejejweho',
+    placeOrder: 'Emeza Itumiza',
+    subtotal: 'Igiteranyo Cyibanze',
+    deliveryFee: 'Amafaranga yo Kugezwaho',
+    total: 'Amafaranga Yose Hamwe',
+    orderSuccess: 'Itumiza Ryatunganye!',
+    orderNumber: 'Numero y’Itumiza',
+    viewReceipt: 'Reba Inyemezabwishyu',
+    printReceipt: 'Koporora Inyemezabwishyu',
+    whyChooseTitle: 'Kuki Uhitamo Atlas Store',
+    whyChooseSubtitle: 'Ibyuma by’umwimerere bifite garanti n’umuvuduko wo kubikugezaho mu Rwanda hose.',
+    reviewsTitle: 'Ibyo Abakiriya Bacu Batuvugaho',
+    rwandaAddress: 'Inyubako ya CHIC, Hasi, KN 2 St, Nyarugenge, Kigali',
+    openingHours: 'Kuwa Mbere - Kuwa Gatandatu: 8:00 - 20:30 | Ku Cyumweru: 10:00 - 17:00',
+  },
+  fr: {
+    storeName: 'Atlas Store',
+    tagline: 'Électroménager, gaz, balances & équipement pour la maison à Kigali',
+    catalog: 'Produits',
+    featured: 'En Vedette',
+    about: 'À Propos',
+    contact: 'Contact',
+    cart: 'Panier',
+    staffPortal: 'Portail Équipe',
+    searchPlaceholder: 'Rechercher bouteilles de gaz, cuisinières, balances, fers, mixeurs, frigos...',
+    allCategories: 'Toutes Catégories',
+    addToCart: 'Ajouter au Panier',
+    buyNow: 'Acheter Maintenant',
+    orderWhatsApp: 'Commander via WhatsApp',
+    inStock: 'En Stock',
+    unitsLeft: 'restants',
+    lowStock: 'Stock Faible',
+    outOfStock: 'Rupture de Stock',
+    warrantyNotice: 'Garantie Officielle 1 An au Rwanda',
+    freeDeliveryThreshold: 'Livraison gratuite à Kigali dès 100 000 RWF',
+    checkoutTitle: 'Finaliser Votre Commande',
+    fullName: 'Nom Complet',
+    phoneNumber: 'Numéro de Téléphone (MTN / Airtel)',
+    deliveryAddress: 'Adresse de Livraison / Repère',
+    selectDistrict: 'Sélectionner le District',
+    paymentMethod: 'Mode de Paiement',
+    momoPayment: 'MTN Mobile Money',
+    airtelPayment: 'Airtel Money',
+    bankPayment: 'Virement Bancaire (BK)',
+    cashPayment: 'Paiement à la Livraison (Espèces)',
+    placeOrder: 'Confirmer la Commande',
+    subtotal: 'Sous-total',
+    deliveryFee: 'Frais de Livraison',
+    total: 'Montant Total',
+    orderSuccess: 'Commande Enregistrée avec Succès !',
+    orderNumber: 'Référence Commande',
+    viewReceipt: 'Voir le Reçu',
+    printReceipt: 'Imprimer le Reçu',
+    whyChooseTitle: 'Pourquoi Choisir Atlas Store',
+    whyChooseSubtitle: 'Électronique authentique avec garantie fabricant et livraison express partout au Rwanda.',
+    reviewsTitle: 'Témoignages Clients',
+    rwandaAddress: 'Bâtiment CHIC, Rez-de-chaussée, KN 2 St, Nyarugenge, Kigali',
+    openingHours: 'Lun - Sam : 08h00 - 20h30 | Dim : 10h00 - 17h00',
+  }
+};
