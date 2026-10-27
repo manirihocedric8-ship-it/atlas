@@ -8,25 +8,25 @@
   
   body {
     font-family: var(--font-sans);
-    background-color: #070D18;
-    color: #F1F5F9;
+    background-color: #F8FAFC;
+    color: #0F172A;
   }
 }
 
-/* Custom scrollbars for clean UI */
+/* Custom scrollbars for clean e-commerce UI */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #0B1320;
+  background: #F1F5F9;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1E2E48;
+  background: #CBD5E1;
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #2D4368;
+  background: #94A3B8;
 }
 
 @media print {

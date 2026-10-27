@@ -1359,16 +1359,20 @@ const AddProductModal: React.FC<{
   const [sellingPrice, setSellingPrice] = useState('');
   const [initialStock, setInitialStock] = useState('10');
   const [minStock, setMinStock] = useState('5');
-  const [imageUrl, setImageUrl] = useState('/src/assets/images/product_flagship_phone_1792661875230.jpg');
+  const [imageUrl, setImageUrl] = useState('/src/assets/images/prod_electric_cooker_1792663327882.jpg');
   const [isFeatured, setIsFeatured] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
   const sampleImages = [
-    { label: 'Smartphone', url: '/src/assets/images/product_flagship_phone_1792661875230.jpg' },
-    { label: 'Laptop', url: '/src/assets/images/product_ultrabook_laptop_1792661874874.jpg' },
-    { label: 'Headphones', url: '/src/assets/images/product_anc_headphones_1792661891604.jpg' },
-    { label: 'Smartwatch', url: '/src/assets/images/product_smartwatch_1792661890196.jpg' },
+    { label: 'Cooker', url: '/src/assets/images/prod_electric_cooker_1792663327882.jpg' },
+    { label: 'Gas Cylinder', url: '/src/assets/images/prod_gas_cylinder_1792663326617.jpg' },
+    { label: 'Espresso', url: '/src/assets/images/prod_espresso_machine_1792663328711.jpg' },
+    { label: 'Fridge', url: '/src/assets/images/prod_double_door_fridge_1792663342712.jpg' },
+    { label: 'Balance Scale', url: '/src/assets/images/prod_digital_balance_1792663343618.jpg' },
+    { label: 'Steam Iron', url: '/src/assets/images/prod_steam_iron_1792663361824.jpg' },
+    { label: 'Blender', url: '/src/assets/images/prod_heavy_blender_1792663343470.jpg' },
+    { label: 'Car Wash Gun', url: '/src/assets/images/prod_carwash_gun_1792663362618.jpg' },
   ];
 
   const handleSubmit = async (e: React.FormEvent) => {

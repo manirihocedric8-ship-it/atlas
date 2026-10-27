@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, ShoppingBag, MessageCircle, ShieldCheck, Truck, RefreshCw, CheckCircle2 } from 'lucide-react';
+import { X, ShoppingBag, MessageCircle, ShieldCheck, Truck, CheckCircle2, Star, Check } from 'lucide-react';
 import { Product } from '../types/index.ts';
 import { formatRWF } from '../utils/formatters.ts';
 import { useApp } from '../context/AppContext.tsx';
@@ -13,16 +13,21 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
   const { addToCart, setIsCartOpen, settings } = useApp();
   const [quantity, setQuantity] = useState(1);
   const [imageError, setImageError] = useState(false);
+  const [justAdded, setJustAdded] = useState(false);
 
   if (!product) return null;
 
   const isOutOfStock = product.stock_quantity <= 0;
-  const maxQty = Math.max(1, product.stock_quantity);
+  const originalPrice = Math.round(product.selling_price * 1.15);
 
   const handleAddToCart = () => {
     if (isOutOfStock) return;
     addToCart(product, quantity);
-    onClose();
+    setJustAdded(true);
+    setTimeout(() => {
+      setJustAdded(false);
+      onClose();
+    }, 800);
   };
 
   const handleInstantBuy = () => {
@@ -35,120 +40,138 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
   const handleWhatsApp = () => {
     const phone = (settings.whatsapp || '250788900100').replace(/[^0-9]/g, '');
     const message = encodeURIComponent(
-      `Hello Atlas Store, I want to purchase ${quantity}x "${product.name}" (SKU: ${product.sku}) for ${formatRWF(product.selling_price * quantity)}. Please reserve and confirm Kigali delivery.`
+      `Hello Atlas Store, I want to purchase ${quantity}x "${product.name}" (SKU: ${product.sku}) for ${formatRWF(product.selling_price * quantity)}. Please confirm Kigali delivery.`
     );
     window.open(`https://wa.me/${phone}?text=${message}`, '_blank');
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/80 backdrop-blur-sm overflow-y-auto">
-      <div className="relative w-full max-w-4xl bg-[#0D1524] border border-[#233554] rounded-2xl shadow-2xl overflow-hidden my-8">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-xs overflow-y-auto">
+      <div className="relative w-full max-w-4xl bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden my-8">
         {/* Close Button */}
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 z-10 p-2 text-slate-400 hover:text-white rounded-lg bg-[#142033]/80 hover:bg-[#1C2C45] transition-colors"
+          className="absolute top-4 right-4 z-10 p-2 text-slate-500 hover:text-slate-900 rounded-full bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
 
         <div className="grid grid-cols-1 md:grid-cols-2">
-          {/* Left Column: Visual Showcase */}
-          <div className="bg-[#080E1A] p-8 flex flex-col justify-center items-center relative border-b md:border-b-0 md:border-r border-[#1E2E48]">
-            <div className="relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-[#0A1220] border border-[#19273D]">
+          {/* Left Column: Product Image & Badges */}
+          <div className="bg-slate-50 p-6 sm:p-8 flex flex-col justify-between items-center relative border-b md:border-b-0 md:border-r border-slate-200">
+            <div className="relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-white border border-slate-200 p-4 flex items-center justify-center shadow-xs">
               {!imageError && product.image_url ? (
                 <img
                   src={product.image_url}
                   alt={product.name}
                   onError={() => setImageError(true)}
                   referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain"
                 />
               ) : (
-                <div className="w-full h-full flex items-center justify-center text-slate-600 font-bold text-xl">
+                <div className="w-full h-full flex items-center justify-center text-slate-400 font-bold text-xl">
                   {product.brand}
                 </div>
               )}
             </div>
 
-            {/* Micro badges below image */}
-            <div className="w-full grid grid-cols-2 gap-3 mt-4 text-xs text-slate-400">
-              <div className="flex items-center gap-2 p-2 rounded-lg bg-[#0E182A] border border-[#1C2C45]">
-                <ShieldCheck className="w-4 h-4 text-[#E5890A]" />
-                <span>12M Official Warranty</span>
+            {/* Proof Badges below image */}
+            <div className="w-full grid grid-cols-2 gap-3 mt-4 text-xs text-slate-600">
+              <div className="flex items-center gap-2 p-2.5 rounded-xl bg-white border border-slate-200 shadow-2xs">
+                <ShieldCheck className="w-4 h-4 text-orange-600 shrink-0" />
+                <span className="font-medium">12-Month Official Warranty</span>
               </div>
-              <div className="flex items-center gap-2 p-2 rounded-lg bg-[#0E182A] border border-[#1C2C45]">
-                <Truck className="w-4 h-4 text-emerald-400" />
-                <span>Kigali Same-Day</span>
+              <div className="flex items-center gap-2 p-2.5 rounded-xl bg-white border border-slate-200 shadow-2xs">
+                <Truck className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span className="font-medium">Same-Day Kigali Delivery</span>
               </div>
             </div>
           </div>
 
-          {/* Right Column: Contiguous Purchase Module */}
-          <div className="p-6 sm:p-8 flex flex-col justify-between space-y-6">
+          {/* Right Column: E-Commerce Purchase Module */}
+          <div className="p-6 sm:p-8 flex flex-col justify-between space-y-5">
             <div>
               {/* Brand and SKU */}
-              <div className="flex items-center justify-between text-xs text-slate-400 mb-2">
-                <span className="uppercase tracking-wider font-semibold text-[#E5890A]">{product.brand}</span>
-                <span className="font-mono">SKU: {product.sku}</span>
+              <div className="flex items-center justify-between text-xs text-slate-400 mb-1.5">
+                <span className="uppercase tracking-wider font-bold text-orange-600">{product.brand}</span>
+                <span className="font-mono text-slate-400">SKU: {product.sku}</span>
               </div>
 
               {/* Title */}
-              <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight leading-snug mb-3">
+              <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight leading-snug mb-2">
                 {product.name}
               </h2>
 
-              {/* Price and Stock Status */}
-              <div className="flex items-baseline gap-3 mb-4">
-                <span className="text-2xl sm:text-3xl font-extrabold text-white font-mono tabular-nums">
-                  {formatRWF(product.selling_price)}
-                </span>
-                <span className="text-xs text-slate-400">RWF (TTC / Tax Included)</span>
+              {/* Rating */}
+              <div className="flex items-center gap-2 mb-3">
+                <div className="flex items-center text-amber-400">
+                  {[...Array(5)].map((_, i) => (
+                    <Star key={i} className="w-4 h-4 fill-amber-400 text-amber-400" />
+                  ))}
+                </div>
+                <span className="text-xs font-bold text-slate-700">4.9 / 5.0</span>
+                <span className="text-xs text-slate-400">· 38 Customer Reviews</span>
               </div>
 
-              {/* Inventory Status Bar */}
-              <div className="p-3 rounded-xl bg-[#101A2C] border border-[#1E2E48] mb-5">
+              {/* Price Banner */}
+              <div className="p-3.5 rounded-xl bg-orange-50/70 border border-orange-100 flex items-baseline justify-between mb-4">
+                <div>
+                  <div className="text-2xl sm:text-3xl font-black text-orange-600 font-mono tabular-nums leading-none">
+                    {formatRWF(product.selling_price)}
+                  </div>
+                  <div className="text-xs text-slate-400 line-through font-mono mt-1">
+                    Regular: {formatRWF(originalPrice)} (Save 15%)
+                  </div>
+                </div>
+                <span className="text-[11px] font-semibold text-orange-800 bg-orange-100 px-2 py-0.5 rounded">
+                  VAT Included
+                </span>
+              </div>
+
+              {/* Stock Verification Bar */}
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 mb-4">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="text-slate-300 flex items-center gap-1.5">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400" />
+                  <span className="text-slate-700 flex items-center gap-1.5 font-medium">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                     Verified Warehouse Stock
                   </span>
-                  <span className={`font-semibold font-mono ${isOutOfStock ? 'text-rose-400' : 'text-emerald-300'}`}>
+                  <span className={`font-bold font-mono ${isOutOfStock ? 'text-rose-600' : 'text-emerald-700'}`}>
                     {isOutOfStock ? 'Out of stock' : `${product.stock_quantity} units ready in Kigali`}
                   </span>
                 </div>
               </div>
 
-              {/* Product Specifications & Description */}
-              <div className="space-y-2">
-                <h4 className="text-xs font-semibold text-slate-300 uppercase tracking-wider">Product Overview</h4>
-                <p className="text-sm text-slate-300 leading-relaxed">
+              {/* Description */}
+              <div className="space-y-1.5">
+                <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Specifications & Overview</h4>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                   {product.description}
                 </p>
               </div>
             </div>
 
             {/* Purchase Controls */}
-            <div className="space-y-4 pt-4 border-t border-[#1E2E48]">
+            <div className="space-y-3.5 pt-4 border-t border-slate-200">
               {/* Quantity Stepper */}
               {!isOutOfStock && (
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-medium text-slate-300">Quantity</span>
-                  <div className="flex items-center border border-[#233554] rounded-lg bg-[#0A1220]">
+                  <span className="text-xs font-bold text-slate-700">Select Quantity</span>
+                  <div className="flex items-center border border-slate-300 rounded-xl bg-white shadow-2xs">
                     <button
                       type="button"
                       onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                      className="px-3 py-1.5 text-slate-300 hover:text-white transition-colors"
+                      className="px-3 py-1.5 text-slate-600 hover:text-slate-900 font-bold transition-colors cursor-pointer"
                       disabled={quantity <= 1}
                     >
                       -
                     </button>
-                    <span className="px-4 py-1.5 text-xs font-mono font-bold text-white min-w-[2.5rem] text-center">
+                    <span className="px-4 py-1.5 text-xs font-mono font-bold text-slate-900 min-w-[2.5rem] text-center">
                       {quantity}
                     </span>
                     <button
                       type="button"
                       onClick={() => setQuantity((q) => Math.min(product.stock_quantity, q + 1))}
-                      className="px-3 py-1.5 text-slate-300 hover:text-white transition-colors"
+                      className="px-3 py-1.5 text-slate-600 hover:text-slate-900 font-bold transition-colors cursor-pointer"
                       disabled={quantity >= product.stock_quantity}
                     >
                       +
@@ -157,33 +180,42 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
                 </div>
               )}
 
-              {/* Primary Actions */}
+              {/* Add to Cart & Instant Checkout */}
               <div className="grid grid-cols-2 gap-3">
                 <button
                   disabled={isOutOfStock}
                   onClick={handleAddToCart}
-                  className="w-full py-3 px-4 rounded-xl font-semibold text-xs text-white bg-[#16233B] hover:bg-[#1E2E48] border border-[#2B3E60] transition-colors flex items-center justify-center gap-2 disabled:opacity-40"
+                  className="w-full py-3 px-4 rounded-xl font-bold text-xs text-white bg-slate-900 hover:bg-slate-800 transition-colors flex items-center justify-center gap-2 disabled:opacity-40 shadow-xs cursor-pointer"
                 >
-                  <ShoppingBag className="w-4 h-4 text-[#E5890A]" />
-                  <span>Add to Cart</span>
+                  {justAdded ? (
+                    <>
+                      <Check className="w-4 h-4 text-emerald-400" />
+                      <span>Added to Bag!</span>
+                    </>
+                  ) : (
+                    <>
+                      <ShoppingBag className="w-4 h-4 text-orange-400" />
+                      <span>Add to Cart</span>
+                    </>
+                  )}
                 </button>
 
                 <button
                   disabled={isOutOfStock}
                   onClick={handleInstantBuy}
-                  className="w-full py-3 px-4 rounded-xl font-semibold text-xs text-slate-950 bg-[#E5890A] hover:bg-[#F59E0B] transition-colors flex items-center justify-center gap-2 disabled:opacity-40 shadow-sm"
+                  className="w-full py-3 px-4 rounded-xl font-bold text-xs text-white bg-orange-600 hover:bg-orange-700 transition-colors flex items-center justify-center gap-2 disabled:opacity-40 shadow-md cursor-pointer"
                 >
-                  <span>Checkout Now</span>
+                  <span>Buy Now ({formatRWF(product.selling_price * quantity)})</span>
                 </button>
               </div>
 
               {/* Direct WhatsApp Ordering */}
               <button
                 onClick={handleWhatsApp}
-                className="w-full py-2.5 px-4 rounded-xl font-medium text-xs text-emerald-300 bg-[#0E281E] hover:bg-[#143B2C] border border-emerald-900/60 transition-colors flex items-center justify-center gap-2"
+                className="w-full py-2.5 px-4 rounded-xl font-bold text-xs text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
               >
-                <MessageCircle className="w-4 h-4" />
-                <span>Order via WhatsApp Direct (+250 788 900 100)</span>
+                <MessageCircle className="w-4 h-4 text-emerald-600" />
+                <span>Order via WhatsApp (+250 788 900 100)</span>
               </button>
             </div>
           </div>

@@ -11,8 +11,23 @@ import { ContactSection } from './components/ContactSection.tsx';
 import { Footer } from './components/Footer.tsx';
 import { StaffLoginModal } from './components/StaffLoginModal.tsx';
 import { AdminDashboard } from './components/admin/AdminDashboard.tsx';
-import { Star, ShieldCheck, ThumbsUp, ArrowUpDown } from 'lucide-react';
-import { Product } from './types/index.ts';
+import {
+  Star,
+  ShieldCheck,
+  Truck,
+  ArrowUpDown,
+  Flame,
+  ChefHat,
+  Gauge,
+  Sofa,
+  Lightbulb,
+  ArrowRight,
+  ShoppingBag,
+  Sparkles,
+  CheckCircle2,
+  Clock
+} from 'lucide-react';
+import { formatRWF } from './utils/formatters.ts';
 
 const MainAppContent: React.FC = () => {
   const {
@@ -22,7 +37,9 @@ const MainAppContent: React.FC = () => {
     viewingProduct,
     setViewingProduct,
     completedOrder,
-    setCompletedOrder
+    setCompletedOrder,
+    addToCart,
+    settings
   } = useApp();
 
   const [currentView, setCurrentView] = useState<'store' | 'admin'>('store');
@@ -32,93 +49,224 @@ const MainAppContent: React.FC = () => {
 
   // Filter and sort products
   const filteredProducts = useMemo(() => {
-    return products.filter((p) => {
-      const matchesSearch =
-        p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.brand.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.sku.toLowerCase().includes(searchQuery.toLowerCase());
+    return products
+      .filter((p) => {
+        const query = searchQuery.toLowerCase().trim();
+        const matchesSearch =
+          !query ||
+          p.name.toLowerCase().includes(query) ||
+          p.brand.toLowerCase().includes(query) ||
+          p.description.toLowerCase().includes(query) ||
+          p.sku.toLowerCase().includes(query);
 
-      const matchesCategory =
-        selectedCategory === 'all' || p.category_id === selectedCategory;
+        const matchesCategory =
+          selectedCategory === 'all' || p.category_id === selectedCategory;
 
-      return matchesSearch && matchesCategory;
-    }).sort((a, b) => {
-      if (sortBy === 'price_asc') return a.selling_price - b.selling_price;
-      if (sortBy === 'price_desc') return b.selling_price - a.selling_price;
-      if (sortBy === 'newest') return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-      return (b.is_featured || 0) - (a.is_featured || 0);
-    });
+        return matchesSearch && matchesCategory;
+      })
+      .sort((a, b) => {
+        if (sortBy === 'price_asc') return a.selling_price - b.selling_price;
+        if (sortBy === 'price_desc') return b.selling_price - a.selling_price;
+        if (sortBy === 'newest') {
+          return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+        }
+        return (b.is_featured || 0) - (a.is_featured || 0);
+      });
   }, [products, searchQuery, selectedCategory, sortBy]);
 
-  // Featured selection
-  const featuredProducts = useMemo(() => {
-    return products.filter((p) => p.is_featured === 1);
+  // Featured selection for Deals of the Week
+  const dealProducts = useMemo(() => {
+    return products.filter((p) => p.is_featured === 1).slice(0, 4);
   }, [products]);
+
+  // Category card definitions with icons and descriptions
+  const departmentCards = [
+    {
+      id: 'cat-kitchen',
+      name: 'Kitchen & Cooking',
+      icon: ChefHat,
+      color: 'bg-orange-50 text-orange-600 border-orange-200',
+      badge: 'Bestselling',
+      description: 'Electric induction cookers, espresso machines, heavy blenders & double-door fridges'
+    },
+    {
+      id: 'cat-gas-commercial',
+      name: 'Gas & Commercial Scales',
+      icon: Gauge,
+      color: 'bg-emerald-50 text-emerald-600 border-emerald-200',
+      badge: 'Certified',
+      description: 'Refillable 12kg cooking gas cylinders, 40kg digital balances & precision scales'
+    },
+    {
+      id: 'cat-home-living',
+      name: 'Home Living & Utility',
+      icon: Sofa,
+      color: 'bg-blue-50 text-blue-600 border-blue-200',
+      badge: 'Popular',
+      description: 'Folding ironing tables, steam irons, TV stands, armchairs & car wash spray guns'
+    },
+    {
+      id: 'cat-lighting-audio',
+      name: 'Electronics & Lighting',
+      icon: Lightbulb,
+      color: 'bg-purple-50 text-purple-600 border-purple-200',
+      badge: 'In Stock',
+      description: 'Surge extensions, 360° WiFi CCTV cameras, LED bulbs & Bluetooth party speakers'
+    }
+  ];
 
   const testimonials = [
     {
       name: 'Aimable Habineza',
-      role: 'Chief Technology Officer, Kigali Tech Hub',
-      comment: 'We outfitted our engineering floor with 15 Aurora laptops through Atlas Store. Every machine came with local warranty and same-day delivery to our Nyarutarama offices. Seamless corporate invoicing.',
-      rating: 5
+      role: 'Head of Operations, Nyarutarama Bistro & Catering',
+      comment:
+        'We equipped our catering kitchen with SafeGas 12kg cylinders and dual induction cookers from Atlas Store. Fast delivery to our branch in Nyarutarama with official RRA-compliant receipts.',
+      rating: 5,
+      location: 'Nyarutarama, Kigali'
     },
     {
       name: 'Grace Mukagasana',
-      role: 'Creative Director, KGL Studio',
-      comment: 'Finding authentic studio headphones with local replacement guarantee in Rwanda used to be difficult. Atlas Store delivered the ANC Studio Pro within 2 hours, paid via MTN MoMo.',
-      rating: 5
+      role: 'Owner, KGL Specialty Cafe',
+      comment:
+        'The Aura Milano barista espresso machine and 2-in-1 heavy duty glass blender work flawlessly every day. Delivered in under 3 hours and paid smoothly upon delivery via MTN MoMo.',
+      rating: 5,
+      location: 'Nyarugenge, Kigali'
     },
     {
       name: 'Emmanuel Rwigema',
-      role: 'Independent Architect, Gacuriro',
-      comment: 'Their showroom in the CHIC building is professional and welcoming. You can test devices before paying. The Titan X has exceptional build quality and battery life.',
-      rating: 5
+      role: 'Procurement Specialist, Gikondo Commercial Depot',
+      comment:
+        'Their showroom in the CHIC building is professional and well stocked. We purchased commercial 40kg digital scales and folding ironing tables. Sturdy, reliable, and backed by a genuine 12-month warranty.',
+      rating: 5,
+      location: 'Gikondo, Kigali'
     }
   ];
 
+  const handleSelectDepartment = (catId: string) => {
+    setSelectedCategory(catId);
+    setSearchQuery('');
+    const catalogElem = document.getElementById('catalog');
+    if (catalogElem) {
+      catalogElem.scrollIntoView({ behavior: 'smooth' });
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-[#070D18] text-slate-100 flex flex-col font-sans selection:bg-[#E5890A] selection:text-slate-950">
-      {/* Top Bar Header */}
-      <Header currentView={currentView} setCurrentView={setCurrentView} />
+    <div className="min-h-screen bg-[#F8FAFC] text-slate-800 flex flex-col font-sans selection:bg-orange-500 selection:text-white">
+      {/* 1. Header with integrated search & cart */}
+      <Header
+        currentView={currentView}
+        setCurrentView={setCurrentView}
+        searchQuery={searchQuery}
+        setSearchQuery={setSearchQuery}
+        selectedCategory={selectedCategory}
+        setSelectedCategory={setSelectedCategory}
+      />
 
       {/* View Switcher: Storefront vs Admin Management System */}
       {currentView === 'admin' ? (
         <AdminDashboard onBackToStore={() => setCurrentView('store')} />
       ) : (
         <main className="flex-1">
-          {/* Hero Section */}
+          {/* 2. Hero Billboard Banner */}
           <Hero
-            searchQuery={searchQuery}
-            setSearchQuery={setSearchQuery}
             onExplore={() => {
-              document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
+              const catalogElem = document.getElementById('catalog');
+              if (catalogElem) catalogElem.scrollIntoView({ behavior: 'smooth' });
             }}
+            onSelectCategory={handleSelectDepartment}
           />
 
-          {/* Featured Showcase Section */}
-          {featuredProducts.length > 0 && (
-            <section id="featured" className="py-16 lg:py-20 bg-[#0A1220] border-b border-[#1E2E48]">
+          {/* 3. Shop by Department / Category Grid */}
+          <section className="py-12 bg-white border-b border-slate-200">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-3">
+                <div>
+                  <div className="text-xs uppercase tracking-wider text-orange-600 font-extrabold">
+                    Categories & Departments
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">
+                    Shop by Department
+                  </h2>
+                </div>
+                <button
+                  onClick={() => handleSelectDepartment('all')}
+                  className="text-xs font-bold text-orange-600 hover:text-orange-700 flex items-center gap-1 cursor-pointer transition-colors"
+                >
+                  <span>View All 17 Products</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+                {departmentCards.map((dept) => {
+                  const Icon = dept.icon;
+                  const isSelected = selectedCategory === dept.id;
+                  const count = products.filter((p) => p.category_id === dept.id).length;
+
+                  return (
+                    <button
+                      key={dept.id}
+                      onClick={() => handleSelectDepartment(dept.id)}
+                      className={`text-left p-5 rounded-2xl border transition-all cursor-pointer group flex flex-col justify-between ${
+                        isSelected
+                          ? 'bg-orange-50/50 border-orange-500 shadow-md ring-2 ring-orange-200'
+                          : 'bg-white border-slate-200 hover:border-orange-300 hover:shadow-md'
+                      }`}
+                    >
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between">
+                          <div className={`p-3 rounded-xl border ${dept.color}`}>
+                            <Icon className="w-6 h-6" />
+                          </div>
+                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 text-slate-700">
+                            {count} Items
+                          </span>
+                        </div>
+                        <div>
+                          <h3 className="font-extrabold text-slate-900 text-base group-hover:text-orange-600 transition-colors">
+                            {dept.name}
+                          </h3>
+                          <p className="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">
+                            {dept.description}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-orange-600">
+                        <span>Browse Department</span>
+                        <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </section>
+
+          {/* 4. Deals of the Week / Flash Deals Banner */}
+          {dealProducts.length > 0 && (
+            <section id="deals" className="py-12 lg:py-16 bg-[#FFF7ED] border-b border-orange-200">
               <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
                   <div>
-                    <div className="text-xs uppercase tracking-wider text-[#E5890A] font-semibold">
-                      Curated Selection
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-200/80 text-orange-900 text-xs font-extrabold uppercase tracking-wider">
+                      <Flame className="w-3.5 h-3.5 text-orange-600" />
+                      <span>Special Offers & Deals of the Week</span>
                     </div>
-                    <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-                      Flagship Electronics & Creator Workstations
+                    <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1.5">
+                      Top Rated Appliances on Special Promotion
                     </h2>
                   </div>
-                  <a
-                    href="#catalog"
-                    className="text-xs font-semibold text-[#E5890A] hover:text-[#F59E0B] transition-colors"
-                  >
-                    View All Products ({products.length}) →
-                  </a>
+
+                  <div className="flex items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-orange-200 text-xs font-semibold text-slate-700 shadow-2xs">
+                    <Clock className="w-4 h-4 text-orange-600" />
+                    <span>Same-day dispatch available in Kigali</span>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                  {featuredProducts.slice(0, 4).map((product) => (
+                  {dealProducts.map((product) => (
                     <ProductCard
                       key={product.id}
                       product={product}
@@ -130,27 +278,33 @@ const MainAppContent: React.FC = () => {
             </section>
           )}
 
-          {/* Catalog & Filter Section */}
-          <section id="catalog" className="py-16 lg:py-20 bg-[#070D18] border-b border-[#1E2E48]">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
-              {/* Section Header */}
+          {/* 5. Complete Product Catalog Section */}
+          <section id="catalog" className="py-12 lg:py-16 bg-[#F8FAFC] border-b border-slate-200">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+              {/* Section Title & Sort */}
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                 <div>
-                  <div className="text-xs uppercase tracking-wider text-[#E5890A] font-semibold">
-                    Complete Inventory
+                  <div className="text-xs uppercase tracking-wider text-orange-600 font-extrabold">
+                    Store Inventory
                   </div>
-                  <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-                    Explore Atlas Store Collection
+                  <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">
+                    {selectedCategory === 'all'
+                      ? 'All Appliances & Equipment'
+                      : categories.find((c) => c.id === selectedCategory)?.name || 'Filtered Products'}
                   </h2>
+                  <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                    Showing {filteredProducts.length} verified item{filteredProducts.length === 1 ? '' : 's'} available for immediate Kigali delivery
+                  </p>
                 </div>
 
                 {/* Sort dropdown */}
-                <div className="flex items-center gap-2 self-start md:self-auto">
-                  <ArrowUpDown className="w-4 h-4 text-slate-400" />
+                <div className="flex items-center gap-2 self-start md:self-auto bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-2xs">
+                  <ArrowUpDown className="w-4 h-4 text-slate-500" />
+                  <span className="text-xs text-slate-500 font-medium">Sort by:</span>
                   <select
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value)}
-                    className="px-3 py-1.5 bg-[#0F1A2C] border border-[#233554] rounded-lg text-xs text-white focus:outline-none focus:border-[#E5890A]"
+                    className="text-xs font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer"
                   >
                     <option value="featured">Featured First</option>
                     <option value="price_asc">Price: Low to High</option>
@@ -160,45 +314,67 @@ const MainAppContent: React.FC = () => {
                 </div>
               </div>
 
-              {/* Category Segmented Filter Buttons */}
+              {/* Category Segmented Tabs */}
               <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
                 <button
-                  onClick={() => setSelectedCategory('all')}
-                  className={`px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap transition-colors ${
+                  onClick={() => {
+                    setSelectedCategory('all');
+                    setSearchQuery('');
+                  }}
+                  className={`px-4 py-2 text-xs font-bold rounded-xl whitespace-nowrap transition-colors cursor-pointer ${
                     selectedCategory === 'all'
-                      ? 'bg-[#E5890A] text-slate-950 shadow-sm'
-                      : 'bg-[#0E182A] text-slate-300 hover:text-white border border-[#1E2E48]'
+                      ? 'bg-slate-900 text-white shadow-xs'
+                      : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
                   }`}
                 >
-                  All Categories ({products.length})
+                  All Products ({products.length})
                 </button>
-                {categories.map((c) => (
-                  <button
-                    key={c.id}
-                    onClick={() => setSelectedCategory(c.id)}
-                    className={`px-4 py-2 text-xs font-semibold rounded-xl whitespace-nowrap transition-colors ${
-                      selectedCategory === c.id
-                        ? 'bg-[#E5890A] text-slate-950 shadow-sm'
-                        : 'bg-[#0E182A] text-slate-300 hover:text-white border border-[#1E2E48]'
-                    }`}
-                  >
-                    {c.name}
-                  </button>
-                ))}
+                {categories.map((c) => {
+                  const count = products.filter((p) => p.category_id === c.id).length;
+                  return (
+                    <button
+                      key={c.id}
+                      onClick={() => {
+                        setSelectedCategory(c.id);
+                        setSearchQuery('');
+                      }}
+                      className={`px-4 py-2 text-xs font-bold rounded-xl whitespace-nowrap transition-colors cursor-pointer ${
+                        selectedCategory === c.id
+                          ? 'bg-orange-600 text-white shadow-xs'
+                          : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
+                      }`}
+                    >
+                      {c.name} ({count})
+                    </button>
+                  );
+                })}
               </div>
+
+              {/* Active Search Filter Badge */}
+              {searchQuery && (
+                <div className="flex items-center gap-2 bg-orange-50 border border-orange-200 text-orange-900 px-3 py-1.5 rounded-lg text-xs w-fit">
+                  <span>Searching for: <strong>"{searchQuery}"</strong></span>
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    className="ml-2 font-bold text-orange-700 hover:text-orange-900 underline cursor-pointer"
+                  >
+                    Clear Search
+                  </button>
+                </div>
+              )}
 
               {/* Product Grid */}
               {filteredProducts.length === 0 ? (
-                <div className="py-20 text-center space-y-3 bg-[#0D1524] rounded-2xl border border-[#1E2E48]">
-                  <p className="text-slate-400 text-sm">No products found matching your current filter.</p>
+                <div className="py-20 text-center space-y-3 bg-white rounded-2xl border border-slate-200 shadow-2xs">
+                  <p className="text-slate-600 text-sm font-medium">No products match your current search or category filter.</p>
                   <button
                     onClick={() => {
                       setSearchQuery('');
                       setSelectedCategory('all');
                     }}
-                    className="px-4 py-2 text-xs font-semibold rounded-lg bg-[#16233B] text-slate-200 hover:text-white transition-colors"
+                    className="px-4 py-2 text-xs font-bold rounded-lg bg-orange-600 text-white hover:bg-orange-700 transition-colors cursor-pointer"
                   >
-                    Clear Filters
+                    Reset Store Catalog
                   </button>
                 </div>
               ) : (
@@ -215,41 +391,103 @@ const MainAppContent: React.FC = () => {
             </div>
           </section>
 
-          {/* Testimonials & Reviews */}
-          <section className="py-16 lg:py-20 bg-[#091120] border-b border-[#1E2E48]">
+          {/* 6. Why Shop With Atlas Store Section */}
+          <section className="py-14 bg-white border-b border-slate-200">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-              <div className="max-w-2xl mx-auto text-center mb-12 space-y-2">
-                <div className="text-xs uppercase tracking-wider text-[#E5890A] font-semibold">
-                  Verified Experiences
+              <div className="max-w-2xl mx-auto text-center mb-10 space-y-2">
+                <div className="text-xs uppercase tracking-wider text-orange-600 font-extrabold">
+                  The Atlas Store Guarantee
                 </div>
-                <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-                  Trusted by Professionals & Businesses in Kigali
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                  Why Customers in Rwanda Choose Us
                 </h2>
-                <p className="text-sm text-slate-300">
-                  Read authentic feedback from corporate clients, creators, and technology enthusiasts across Rwanda.
+                <p className="text-sm text-slate-600">
+                  Reliable retail service, authentic brand warranties, and flexible payment options across Kigali.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                  <div className="w-12 h-12 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center font-bold">
+                    <ShieldCheck className="w-6 h-6" />
+                  </div>
+                  <h3 className="font-extrabold text-slate-900 text-sm">100% Genuine Brands</h3>
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    Zero counterfeit or substandard goods. Every appliance comes factory-sealed with official serial numbers and warranty.
+                  </p>
+                </div>
+
+                <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                  <div className="w-12 h-12 rounded-xl bg-emerald-100 text-emerald-600 flex items-center justify-center font-bold">
+                    <Truck className="w-6 h-6" />
+                  </div>
+                  <h3 className="font-extrabold text-slate-900 text-sm">Fast Kigali Delivery</h3>
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    Same-day express doorstep dispatch across Gasabo, Kicukiro, and Nyarugenge. Free delivery on orders over 100,000 RWF.
+                  </p>
+                </div>
+
+                <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                  <div className="w-12 h-12 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center font-bold">
+                    <CheckCircle2 className="w-6 h-6" />
+                  </div>
+                  <h3 className="font-extrabold text-slate-900 text-sm">Pay on Delivery</h3>
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    Inspect your products before paying. We accept MTN Mobile Money, Airtel Money, BK bank cards, or cash upon delivery.
+                  </p>
+                </div>
+
+                <div className="p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+                  <div className="w-12 h-12 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center font-bold">
+                    <Sparkles className="w-6 h-6" />
+                  </div>
+                  <h3 className="font-extrabold text-slate-900 text-sm">CHIC Kigali Showroom</h3>
+                  <p className="text-xs text-slate-500 leading-relaxed">
+                    Visit our physical store on the Ground Floor Suite G-12 of the CHIC Building to test equipment in person before purchasing.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 7. Verified Reviews & Testimonials */}
+          <section className="py-14 bg-slate-50 border-b border-slate-200">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div className="max-w-2xl mx-auto text-center mb-10 space-y-2">
+                <div className="text-xs uppercase tracking-wider text-orange-600 font-extrabold">
+                  Customer Feedback
+                </div>
+                <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                  Trusted by Homes, Cafes & Commercial Businesses
+                </h2>
+                <p className="text-sm text-slate-600">
+                  Read genuine reviews from customers across Kigali who rely on Atlas Store equipment every day.
                 </p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                {testimonials.map((t, idx) => (
+                {testimonials.map((item, idx) => (
                   <div
                     key={idx}
-                    className="p-6 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-4 flex flex-col justify-between"
+                    className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-4 flex flex-col justify-between"
                   >
                     <div className="space-y-3">
                       <div className="flex items-center gap-1">
-                        {[...Array(t.rating)].map((_, i) => (
-                          <Star key={i} className="w-4 h-4 fill-[#E5890A] text-[#E5890A]" />
+                        {[...Array(item.rating)].map((_, i) => (
+                          <Star key={i} className="w-4 h-4 fill-amber-400 text-amber-400" />
                         ))}
                       </div>
-                      <p className="text-xs text-slate-300 leading-relaxed italic">
-                        "{t.comment}"
+                      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed italic">
+                        "{item.comment}"
                       </p>
                     </div>
 
-                    <div className="pt-4 border-t border-[#1C2C45]">
-                      <div className="font-semibold text-white text-xs">{t.name}</div>
-                      <div className="text-[11px] text-slate-400">{t.role}</div>
+                    <div className="pt-4 border-t border-slate-100">
+                      <div className="font-bold text-slate-900 text-xs sm:text-sm">{item.name}</div>
+                      <div className="text-[11px] text-slate-500 font-medium">{item.role}</div>
+                      <div className="text-[10px] text-orange-600 font-semibold mt-0.5">
+                        📍 {item.location}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -257,10 +495,10 @@ const MainAppContent: React.FC = () => {
             </div>
           </section>
 
-          {/* About Us Section */}
+          {/* 8. About Us Section */}
           <AboutSection />
 
-          {/* Contact & Showroom Section */}
+          {/* 9. Contact & Showroom Section */}
           <ContactSection />
         </main>
       )}

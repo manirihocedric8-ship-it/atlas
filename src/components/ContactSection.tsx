@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext.tsx';
 import { validateRwandaPhone } from '../utils/formatters.ts';
 
 export const ContactSection: React.FC = () => {
-  const { t, settings } = useApp();
+  const { settings } = useApp();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -61,63 +61,63 @@ export const ContactSection: React.FC = () => {
   const whatsappNum = (settings.whatsapp || '250788900100').replace(/[^0-9]/g, '');
 
   return (
-    <section id="contact" className="py-16 lg:py-24 bg-[#091120] border-b border-[#1E2E48]">
+    <section id="contact" className="py-16 lg:py-24 bg-slate-50 border-b border-slate-200">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="max-w-2xl mx-auto text-center mb-12 space-y-2">
-          <div className="text-xs uppercase tracking-wider text-[#E5890A] font-semibold">
-            Get in Touch
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-100 text-orange-800 text-xs font-bold uppercase tracking-wider">
+            <span>Customer Care & Showroom</span>
           </div>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            Visit Our Showroom or Send an Inquiry
+          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+            Visit Our Showroom or Inquire for Delivery
           </h2>
-          <p className="text-sm text-slate-300">
-            Our technology specialists in Kigali are available 6 days a week to assist with individual purchases, corporate quotes, and after-sales service.
+          <p className="text-sm text-slate-600">
+            Our retail specialists at CHIC Kigali are available 6 days a week to assist with individual purchases, bulk catering equipment orders, and after-sales warranty support.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           {/* Left Column: Contact Channels & Location */}
           <div className="lg:col-span-5 space-y-4">
-            <div className="p-6 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-5">
-              <h3 className="text-base font-bold text-white pb-3 border-b border-[#1C2C45]">
+            <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-5">
+              <h3 className="text-base font-bold text-slate-900 pb-3 border-b border-slate-100">
                 Showroom Coordinates
               </h3>
 
               <div className="flex items-start gap-3.5 text-xs">
-                <MapPin className="w-5 h-5 text-[#E5890A] shrink-0 mt-0.5" />
+                <MapPin className="w-5 h-5 text-orange-600 shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-semibold text-white">Physical Location</div>
-                  <div className="text-slate-300 leading-relaxed">
+                  <div className="font-bold text-slate-900">Physical Store Location</div>
+                  <div className="text-slate-600 leading-relaxed mt-0.5">
                     {settings.address || 'CHIC Building, Ground Floor Suite G-12, KN 2 St, Nyarugenge, Kigali, Rwanda'}
                   </div>
                 </div>
               </div>
 
               <div className="flex items-start gap-3.5 text-xs">
-                <Clock className="w-5 h-5 text-[#E5890A] shrink-0 mt-0.5" />
+                <Clock className="w-5 h-5 text-orange-600 shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-semibold text-white">Showroom Hours</div>
-                  <div className="text-slate-300">
+                  <div className="font-bold text-slate-900">Opening Hours</div>
+                  <div className="text-slate-600 mt-0.5">
                     {settings.opening_hours || 'Mon – Sat: 08:00 – 20:30 | Sun: 10:00 – 17:00'}
                   </div>
                 </div>
               </div>
 
               <div className="flex items-start gap-3.5 text-xs">
-                <Phone className="w-5 h-5 text-[#E5890A] shrink-0 mt-0.5" />
+                <Phone className="w-5 h-5 text-orange-600 shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-semibold text-white">Direct Phone Support</div>
-                  <a href={`tel:${settings.phone || '+250788900100'}`} className="text-slate-300 hover:text-white font-mono">
+                  <div className="font-bold text-slate-900">Direct Telephone</div>
+                  <a href={`tel:${settings.phone || '+250788900100'}`} className="text-orange-600 hover:text-orange-700 font-mono font-semibold">
                     {settings.phone || '+250 788 900 100'}
                   </a>
                 </div>
               </div>
 
               <div className="flex items-start gap-3.5 text-xs">
-                <Mail className="w-5 h-5 text-[#E5890A] shrink-0 mt-0.5" />
+                <Mail className="w-5 h-5 text-orange-600 shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-semibold text-white">Email Address</div>
-                  <a href={`mailto:${settings.email || 'info@atlasstore.rw'}`} className="text-slate-300 hover:text-white font-mono">
+                  <div className="font-bold text-slate-900">Official Email</div>
+                  <a href={`mailto:${settings.email || 'info@atlasstore.rw'}`} className="text-slate-600 hover:text-slate-900 font-mono">
                     {settings.email || 'info@atlasstore.rw'}
                   </a>
                 </div>
@@ -126,13 +126,13 @@ export const ContactSection: React.FC = () => {
               {/* Direct WhatsApp Action Button */}
               <div className="pt-2">
                 <a
-                  href={`https://wa.me/${whatsappNum}?text=Hello%20Atlas%20Store%2C%20I%20would%20like%20to%20inquire%20about%20your%20products%20and%20services.`}
+                  href={`https://wa.me/${whatsappNum}?text=Hello%20Atlas%20Store%2C%20I%20would%20like%20to%20inquire%20about%20your%20products%20and%20delivery%20in%20Kigali.`}
                   target="_blank"
                   rel="noreferrer"
-                  className="w-full py-3 px-4 rounded-xl font-semibold text-xs text-emerald-300 bg-[#0E281E] hover:bg-[#143B2C] border border-emerald-900/60 transition-colors flex items-center justify-center gap-2"
+                  className="w-full py-3 px-4 rounded-xl font-bold text-xs text-white bg-emerald-600 hover:bg-emerald-700 transition-colors flex items-center justify-center gap-2 shadow-sm"
                 >
                   <MessageCircle className="w-4 h-4" />
-                  <span>Chat on WhatsApp Directly</span>
+                  <span>Chat With Us on WhatsApp</span>
                 </a>
               </div>
             </div>
@@ -140,19 +140,19 @@ export const ContactSection: React.FC = () => {
 
           {/* Right Column: Interactive Contact Form */}
           <div className="lg:col-span-7">
-            <div className="p-6 sm:p-8 rounded-2xl bg-[#0D1524] border border-[#1E2E48]">
-              <h3 className="text-base font-bold text-white mb-4">Send Us a Direct Message</h3>
+            <div className="p-6 sm:p-8 rounded-2xl bg-white border border-slate-200 shadow-sm">
+              <h3 className="text-base font-bold text-slate-900 mb-4">Send Us a Direct Message</h3>
 
               {successMsg && (
-                <div className="mb-4 p-3 rounded-lg bg-emerald-950/80 border border-emerald-800 text-emerald-200 text-xs flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
+                <div className="mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
                   <span>{successMsg}</span>
                 </div>
               )}
 
               {errorMsg && (
-                <div className="mb-4 p-3 rounded-lg bg-rose-950/80 border border-rose-800 text-rose-200 text-xs flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
+                <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
                   <span>{errorMsg}</span>
                 </div>
               )}
@@ -160,76 +160,76 @@ export const ContactSection: React.FC = () => {
               <form onSubmit={handleSubmit} className="space-y-4 text-xs">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-slate-300 font-medium mb-1">Your Full Name *</label>
+                    <label className="block text-slate-700 font-medium mb-1">Your Full Name *</label>
                     <input
                       type="text"
                       required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="e.g. Marie Claire Uwera"
-                      className="w-full px-3 py-2.5 bg-[#080E1A] border border-[#233554] rounded-lg text-white placeholder-slate-500 focus:outline-none focus:border-[#E5890A]"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:bg-white transition-colors"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-slate-300 font-medium mb-1">Email Address *</label>
+                    <label className="block text-slate-700 font-medium mb-1">Email Address *</label>
                     <input
                       type="email"
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="e.g. marie.uwera@gmail.com"
-                      className="w-full px-3 py-2.5 bg-[#080E1A] border border-[#233554] rounded-lg text-white placeholder-slate-500 focus:outline-none focus:border-[#E5890A]"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:bg-white transition-colors"
                     />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-slate-300 font-medium mb-1">Phone Number (MTN / Airtel)</label>
+                    <label className="block text-slate-700 font-medium mb-1">Phone Number (MTN / Airtel)</label>
                     <input
                       type="tel"
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="e.g. 0788 123 456"
-                      className="w-full px-3 py-2.5 bg-[#080E1A] border border-[#233554] rounded-lg text-white placeholder-slate-500 focus:outline-none focus:border-[#E5890A]"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:bg-white transition-colors"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-slate-300 font-medium mb-1">Subject</label>
+                    <label className="block text-slate-700 font-medium mb-1">Subject</label>
                     <select
                       value={subject}
                       onChange={(e) => setSubject(e.target.value)}
-                      className="w-full px-3 py-2.5 bg-[#080E1A] border border-[#233554] rounded-lg text-white focus:outline-none focus:border-[#E5890A]"
+                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:border-orange-500 focus:bg-white transition-colors cursor-pointer"
                     >
                       <option value="Product Inquiries & Orders">Product Inquiries & Orders</option>
                       <option value="Corporate / Bulk Quotation">Corporate / Bulk Quotation</option>
                       <option value="Warranty & Technical Support">Warranty & Technical Support</option>
-                      <option value="Supplier Partnership">Supplier Partnership</option>
+                      <option value="Gas Refill & Commercial Delivery">Gas Refill & Commercial Delivery</option>
                     </select>
                   </div>
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-medium mb-1">Your Message / Specifications *</label>
+                  <label className="block text-slate-700 font-medium mb-1">Your Message / Specifications *</label>
                   <textarea
                     required
                     rows={4}
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
-                    placeholder="Provide details about the equipment or assistance you need..."
-                    className="w-full px-3 py-2.5 bg-[#080E1A] border border-[#233554] rounded-lg text-white placeholder-slate-500 focus:outline-none focus:border-[#E5890A] resize-none"
+                    placeholder="Tell us what equipment you need, quantity, and delivery location..."
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:bg-white transition-colors resize-none"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full py-3 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 font-semibold text-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 shadow-sm"
+                  className="w-full py-3 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 shadow-sm cursor-pointer"
                 >
                   <Send className="w-4 h-4" />
-                  <span>{isSubmitting ? 'Submitting Message...' : 'Send Inquiry to Atlas Store'}</span>
+                  <span>{isSubmitting ? 'Sending Message...' : 'Submit Inquiry to Atlas Store'}</span>
                 </button>
               </form>
             </div>

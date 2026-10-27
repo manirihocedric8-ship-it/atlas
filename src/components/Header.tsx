@@ -1,183 +1,325 @@
-import React from 'react';
-import { ShoppingBag, ShieldCheck, Globe } from 'lucide-react';
+import React, { useState } from 'react';
+import {
+  ShoppingBag,
+  Search,
+  Phone,
+  MapPin,
+  Globe,
+  ShieldCheck,
+  MessageCircle,
+  Truck,
+  Sparkles,
+  User
+} from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
-import { Language } from '../utils/formatters.ts';
+import { formatRWF, Language } from '../utils/formatters.ts';
 
 interface HeaderProps {
   currentView: 'store' | 'admin';
   setCurrentView: (view: 'store' | 'admin') => void;
+  searchQuery: string;
+  setSearchQuery: (q: string) => void;
+  selectedCategory: string;
+  setSelectedCategory: (cat: string) => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ currentView, setCurrentView }) => {
+export const Header: React.FC<HeaderProps> = ({
+  currentView,
+  setCurrentView,
+  searchQuery,
+  setSearchQuery,
+  selectedCategory,
+  setSelectedCategory
+}) => {
   const {
     t,
     cartCount,
+    cartTotal,
     setIsCartOpen,
     currentUser,
     setIsStaffModalOpen,
     language,
     setLanguage,
     promotions,
+    categories,
     settings
   } = useApp();
 
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const activePromo = promotions.find((p) => p.is_active === 1);
 
+  const whatsappNum = (settings.whatsapp || '250788900100').replace(/[^0-9]/g, '');
+
   return (
-    <header className="sticky top-0 z-40 bg-[#070D18]/95 backdrop-blur border-b border-[#1E2E48]">
-      {/* Optional Slim Dismissible Promotional Announcement Banner */}
-      {activePromo && currentView === 'store' && (
-        <div className="bg-[#121E33] border-b border-[#233554] text-xs text-slate-300 py-1.5 px-4 text-center">
-          <div className="max-w-7xl mx-auto flex items-center justify-center gap-2">
-            <span className="font-medium text-[#E5890A]">{activePromo.title}</span>
-            {activePromo.promo_code && (
-              <>
-                <span aria-hidden="true" className="text-slate-600">·</span>
-                <span className="text-slate-400">Use code: <strong className="text-white font-mono">{activePromo.promo_code}</strong> for {activePromo.discount_percent}% off</span>
-              </>
+    <header className="sticky top-0 z-40 bg-white border-b border-slate-200 shadow-xs">
+      {/* 1. Top Utility Announcement Bar */}
+      <div className="bg-[#0F172A] text-slate-300 text-xs py-1.5 px-4 border-b border-slate-800">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
+          {/* Left: Free delivery & Rwanda coverage */}
+          <div className="flex items-center gap-2 text-[11px] sm:text-xs">
+            <span className="inline-flex items-center gap-1 text-orange-400 font-semibold">
+              <Truck className="w-3.5 h-3.5" />
+              <span>Same-Day Kigali Delivery</span>
+            </span>
+            <span className="hidden sm:inline text-slate-500">|</span>
+            <span className="hidden sm:inline text-slate-300">
+              Free delivery on orders over 100,000 RWF across Gasabo, Kicukiro & Nyarugenge
+            </span>
+          </div>
+
+          {/* Right: Phone, Showroom, Language & Staff */}
+          <div className="flex items-center gap-4 text-[11px] sm:text-xs">
+            <a
+              href={`tel:${settings.phone || '+250788900100'}`}
+              className="flex items-center gap-1 text-slate-300 hover:text-white transition-colors"
+            >
+              <Phone className="w-3 h-3 text-orange-400" />
+              <span className="font-mono">{settings.phone || '+250 788 900 100'}</span>
+            </a>
+
+            <span className="text-slate-600 hidden md:inline">|</span>
+
+            <span className="hidden md:flex items-center gap-1 text-slate-300">
+              <MapPin className="w-3 h-3 text-emerald-400" />
+              <span>CHIC Kigali, Ground Floor</span>
+            </span>
+
+            <span className="text-slate-600">|</span>
+
+            {/* Language Switcher */}
+            <div className="flex items-center gap-1 text-[11px]">
+              <Globe className="w-3 h-3 text-slate-400" />
+              <button
+                onClick={() => setLanguage('en')}
+                className={`px-1 py-0.5 rounded transition-colors ${
+                  language === 'en' ? 'text-orange-400 font-bold' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                EN
+              </button>
+              <span className="text-slate-600">/</span>
+              <button
+                onClick={() => setLanguage('rw')}
+                className={`px-1 py-0.5 rounded transition-colors ${
+                  language === 'rw' ? 'text-orange-400 font-bold' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                RW
+              </button>
+              <span className="text-slate-600">/</span>
+              <button
+                onClick={() => setLanguage('fr')}
+                className={`px-1 py-0.5 rounded transition-colors ${
+                  language === 'fr' ? 'text-orange-400 font-bold' : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                FR
+              </button>
+            </div>
+
+            <span className="text-slate-600">|</span>
+
+            {/* Staff / Admin Switcher */}
+            {currentUser ? (
+              <button
+                onClick={() => setCurrentView(currentView === 'admin' ? 'store' : 'admin')}
+                className="text-[11px] font-semibold text-orange-400 hover:text-orange-300 flex items-center gap-1"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>{currentView === 'admin' ? 'Exit Staff View' : 'Staff Dashboard'}</span>
+              </button>
+            ) : (
+              <button
+                onClick={() => setIsStaffModalOpen(true)}
+                className="text-[11px] text-slate-400 hover:text-white transition-colors flex items-center gap-1"
+              >
+                <User className="w-3 h-3" />
+                <span>Staff Sign-In</span>
+              </button>
             )}
           </div>
         </div>
-      )}
+      </div>
 
-      {/* Main Top Navigation: Strict 3-Zone Contract */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-8">
-        {/* Zone 1: Brand Wordmark (Single Text Element) */}
-        <button
-          onClick={() => setCurrentView('store')}
-          className="text-xl font-bold tracking-tight text-white hover:text-slate-200 transition-colors whitespace-nowrap shrink-0 text-left"
-        >
-          {settings.logo_text || 'ATLAS STORE'}
-        </button>
+      {/* 2. Main E-Commerce Shopping Bar */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+        <div className="flex items-center justify-between gap-4 md:gap-8">
+          {/* Brand Logo */}
+          <button
+            onClick={() => {
+              setCurrentView('store');
+              setSelectedCategory('all');
+              setSearchQuery('');
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="flex items-center gap-2.5 text-left shrink-0 group cursor-pointer"
+          >
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-[#EA580C] to-[#F97316] text-white flex items-center justify-center font-extrabold shadow-sm group-hover:scale-105 transition-transform">
+              <ShoppingBag className="w-5 h-5 text-white" />
+            </div>
+            <div>
+              <div className="text-xl font-extrabold tracking-tight text-slate-900 group-hover:text-orange-600 transition-colors leading-tight">
+                {settings.logo_text || 'ATLAS STORE'}
+              </div>
+              <div className="text-[10px] uppercase font-bold tracking-widest text-orange-600">
+                RWANDA · HOME & APPLIANCES
+              </div>
+            </div>
+          </button>
 
-        {/* Zone 2: 4–5 concise single-line text navigation links */}
-        <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-slate-300">
-          <a
-            href="#catalog"
-            onClick={(e) => {
-              if (currentView !== 'store') {
-                e.preventDefault();
-                setCurrentView('store');
-                setTimeout(() => document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' }), 50);
-              }
-            }}
-            className="hover:text-white transition-colors whitespace-nowrap shrink-0"
-          >
-            {t.catalog}
-          </a>
-          <a
-            href="#featured"
-            onClick={(e) => {
-              if (currentView !== 'store') {
-                e.preventDefault();
-                setCurrentView('store');
-                setTimeout(() => document.getElementById('featured')?.scrollIntoView({ behavior: 'smooth' }), 50);
-              }
-            }}
-            className="hover:text-white transition-colors whitespace-nowrap shrink-0"
-          >
-            {t.featured}
-          </a>
-          <a
-            href="#about"
-            onClick={(e) => {
-              if (currentView !== 'store') {
-                e.preventDefault();
-                setCurrentView('store');
-                setTimeout(() => document.getElementById('about')?.scrollIntoView({ behavior: 'smooth' }), 50);
-              }
-            }}
-            className="hover:text-white transition-colors whitespace-nowrap shrink-0"
-          >
-            {t.about}
-          </a>
-          <a
-            href="#contact"
-            onClick={(e) => {
-              if (currentView !== 'store') {
-                e.preventDefault();
-                setCurrentView('store');
-                setTimeout(() => document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' }), 50);
-              }
-            }}
-            className="hover:text-white transition-colors whitespace-nowrap shrink-0"
-          >
-            {t.contact}
-          </a>
-
-          {/* Clean Segmented Language Switcher */}
-          <div className="flex items-center gap-1 bg-[#101A2C] border border-[#233554] rounded-md p-0.5 text-xs">
-            <Globe className="w-3 h-3 text-slate-400 ml-1.5 mr-0.5" />
-            <button
-              onClick={() => setLanguage('en')}
-              className={`px-2 py-0.5 rounded transition-colors whitespace-nowrap ${
-                language === 'en' ? 'bg-[#1E2E48] text-white font-medium' : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              EN
-            </button>
-            <button
-              onClick={() => setLanguage('rw')}
-              className={`px-2 py-0.5 rounded transition-colors whitespace-nowrap ${
-                language === 'rw' ? 'bg-[#1E2E48] text-white font-medium' : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              RW
-            </button>
-            <button
-              onClick={() => setLanguage('fr')}
-              className={`px-2 py-0.5 rounded transition-colors whitespace-nowrap ${
-                language === 'fr' ? 'bg-[#1E2E48] text-white font-medium' : 'text-slate-400 hover:text-slate-200'
-              }`}
-            >
-              FR
-            </button>
-          </div>
-        </nav>
-
-        {/* Zone 3: 1 Primary Action (Cart Drawer or Staff Switcher) */}
-        <div className="flex items-center gap-3 shrink-0">
-          {currentUser ? (
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setCurrentView(currentView === 'admin' ? 'store' : 'admin')}
-                className="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-[#E5890A] text-slate-950 hover:bg-[#F59E0B] transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 shadow-sm"
+          {/* Central E-Commerce Search Bar */}
+          <div className="flex-1 max-w-2xl hidden md:block">
+            <div className="flex items-center border-2 border-orange-500 rounded-xl overflow-hidden shadow-xs bg-white focus-within:ring-2 focus-within:ring-orange-200 transition-all">
+              {/* Category selector within search */}
+              <select
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value)}
+                className="px-3 py-2.5 bg-slate-50 border-r border-slate-200 text-xs font-medium text-slate-700 focus:outline-none cursor-pointer max-w-[140px] truncate"
               >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                {currentView === 'admin' ? 'View Storefront' : 'Staff Dashboard'}
-              </button>
+                <option value="all">All Departments</option>
+                {categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+
+              {/* Live search input */}
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={t.searchPlaceholder}
+                className="flex-1 px-4 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none"
+              />
+
+              {/* Orange Search Action Button */}
               <button
-                onClick={() => setIsStaffModalOpen(true)}
-                className="text-xs text-slate-400 hover:text-white px-2 py-1.5 transition-colors whitespace-nowrap"
-                title="Switch Staff Role / Sign out"
+                type="button"
+                onClick={() => {
+                  document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className="px-5 py-2.5 bg-orange-600 hover:bg-orange-700 text-white transition-colors flex items-center justify-center"
+                title="Search Store"
               >
-                {currentUser.role.toUpperCase()}
+                <Search className="w-4 h-4" />
               </button>
             </div>
-          ) : (
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => setIsStaffModalOpen(true)}
-                className="text-xs text-slate-400 hover:text-white px-2.5 py-1.5 transition-colors whitespace-nowrap"
-              >
-                {t.staffPortal}
-              </button>
-              <button
-                onClick={() => setIsCartOpen(true)}
-                className="px-4 py-2 text-xs font-semibold text-white bg-[#16233B] hover:bg-[#1E2E48] border border-[#2B3E60] rounded-lg transition-colors whitespace-nowrap shrink-0 flex items-center gap-2"
-              >
-                <ShoppingBag className="w-4 h-4 text-[#E5890A]" />
-                <span>{t.cart}</span>
+          </div>
+
+          {/* Right Action Icons: WhatsApp Direct + Shopping Bag */}
+          <div className="flex items-center gap-3 shrink-0">
+            {/* Direct WhatsApp Ordering Button */}
+            <a
+              href={`https://wa.me/${whatsappNum}?text=Hello%20Atlas%20Store%2C%20I%20am%20looking%20to%20order%20appliances%20for%20delivery%20in%20Kigali.`}
+              target="_blank"
+              rel="noreferrer"
+              className="hidden lg:flex items-center gap-2 px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold transition-colors shadow-2xs"
+              title="Order directly via WhatsApp"
+            >
+              <MessageCircle className="w-4 h-4 text-emerald-600 shrink-0" />
+              <div className="text-left">
+                <div className="text-[10px] text-emerald-600 font-medium leading-none">Need Help?</div>
+                <div className="font-bold leading-tight">WhatsApp Order</div>
+              </div>
+            </a>
+
+            {/* Shopping Cart Button with Live Counter & RWF Amount */}
+            <button
+              onClick={() => setIsCartOpen(true)}
+              className="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs transition-all shadow-sm cursor-pointer group"
+              title="View Shopping Cart"
+            >
+              <div className="relative">
+                <ShoppingBag className="w-5 h-5 text-orange-400 group-hover:scale-110 transition-transform" />
                 {cartCount > 0 && (
-                  <span className="font-mono text-xs bg-[#E5890A] text-slate-950 font-bold px-1.5 py-0.2 rounded-sm ml-0.5">
+                  <span className="absolute -top-2 -right-2 w-5 h-5 bg-orange-600 text-white text-[11px] font-bold rounded-full flex items-center justify-center shadow-xs">
                     {cartCount}
                   </span>
                 )}
-              </button>
-            </div>
-          )}
+              </div>
+              <div className="text-left hidden sm:block">
+                <div className="text-[10px] text-slate-400 uppercase font-medium leading-none">
+                  {cartCount === 1 ? '1 Item' : `${cartCount} Items`}
+                </div>
+                <div className="text-xs font-bold text-orange-400 font-mono tabular-nums leading-tight">
+                  {cartTotal > 0 ? formatRWF(cartTotal) : '0 RWF'}
+                </div>
+              </div>
+            </button>
+          </div>
+        </div>
+
+        {/* Mobile Search Bar (Visible on mobile viewports) */}
+        <div className="mt-2.5 md:hidden">
+          <div className="flex items-center border border-slate-300 rounded-xl overflow-hidden bg-white shadow-2xs">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search cookers, gas, blenders, scales..."
+              className="flex-1 px-3.5 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none"
+            />
+            <button
+              type="button"
+              className="px-3.5 py-2 bg-orange-600 text-white text-xs font-semibold"
+            >
+              <Search className="w-4 h-4" />
+            </button>
+          </div>
         </div>
       </div>
+
+      {/* 3. Department Categories Quick Strip */}
+      <nav className="bg-slate-50 border-t border-slate-200 px-4 sm:px-6 lg:px-8 py-2">
+        <div className="max-w-7xl mx-auto flex items-center justify-between gap-3 overflow-x-auto scrollbar-none text-xs">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            {/* All Products Tab */}
+            <button
+              onClick={() => {
+                setSelectedCategory('all');
+                setSearchQuery('');
+              }}
+              className={`px-3 py-1.5 rounded-lg font-semibold whitespace-nowrap transition-colors ${
+                selectedCategory === 'all'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'text-slate-700 hover:bg-slate-200'
+              }`}
+            >
+              All Store Products
+            </button>
+
+            {/* Category Buttons */}
+            {categories.map((c) => (
+              <button
+                key={c.id}
+                onClick={() => {
+                  setSelectedCategory(c.id);
+                  document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
+                }}
+                className={`px-3 py-1.5 rounded-lg font-medium whitespace-nowrap transition-colors ${
+                  selectedCategory === c.id
+                    ? 'bg-orange-600 text-white shadow-xs font-bold'
+                    : 'text-slate-700 hover:bg-slate-200'
+                }`}
+              >
+                {c.name}
+              </button>
+            ))}
+          </div>
+
+          {/* Right link: Today's Special Deals */}
+          {activePromo && (
+            <a
+              href="#deals"
+              className="hidden lg:flex items-center gap-1.5 text-orange-700 font-bold hover:text-orange-800 transition-colors shrink-0 bg-orange-100/80 px-2.5 py-1 rounded-md"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-orange-600" />
+              <span>Use Code {activePromo.promo_code} ({activePromo.discount_percent}% Off)</span>
+            </a>
+          )}
+        </div>
+      </nav>
     </header>
   );
 };

@@ -1,132 +1,226 @@
 import React from 'react';
-import { Search, ShieldCheck, Truck, CreditCard, Store } from 'lucide-react';
+import {
+  ShieldCheck,
+  Truck,
+  CreditCard,
+  Store,
+  ArrowRight,
+  Flame,
+  CheckCircle2,
+  Sparkles,
+  ShoppingBag
+} from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
+import { formatRWF } from '../utils/formatters.ts';
 
 interface HeroProps {
-  searchQuery: string;
-  setSearchQuery: (q: string) => void;
   onExplore: () => void;
+  onSelectCategory: (catId: string) => void;
 }
 
-export const Hero: React.FC<HeroProps> = ({ searchQuery, setSearchQuery, onExplore }) => {
-  const { t, settings } = useApp();
+export const Hero: React.FC<HeroProps> = ({ onExplore, onSelectCategory }) => {
+  const { products, addToCart, settings, promotions } = useApp();
+
+  const activePromo = promotions.find((p) => p.is_active === 1);
+  const gasCylinder = products.find((p) => p.id === 'prod-gas-cylinder');
+  const electricCooker = products.find((p) => p.id === 'prod-electric-cooker');
+  const espressoMachine = products.find((p) => p.id === 'prod-espresso-machine');
+
+  const whatsappNum = (settings.whatsapp || '250788900100').replace(/[^0-9]/g, '');
 
   return (
-    <div className="relative overflow-hidden bg-[#070D18] border-b border-[#1E2E48]">
-      {/* Background subtle radial illumination */}
-      <div className="absolute top-0 left-1/4 w-96 h-96 bg-[#16233B]/40 blur-3xl pointer-events-none rounded-full" />
-      
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 lg:py-20">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          {/* Left Column: Headline, Search, Actions */}
-          <div className="lg:col-span-7 space-y-6">
-            <div className="text-xs uppercase tracking-wider text-[#E5890A] font-medium">
-              Kigali · Retail Showroom & Enterprise Inventory
+    <div className="bg-gradient-to-b from-slate-100/80 via-white to-slate-50 border-b border-slate-200">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          {/* Left Column: Shopping Banner & Direct CTAs */}
+          <div className="lg:col-span-7 space-y-5">
+            {/* Promo Pill Badge */}
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-orange-100 border border-orange-200 text-orange-800 text-xs font-bold shadow-2xs">
+              <Flame className="w-4 h-4 text-orange-600 animate-bounce" />
+              <span>Kigali Home & Appliance Sale — Genuine Rwanda Stock</span>
             </div>
 
-            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-white leading-tight" style={{ textWrap: 'balance' }}>
-              Premium Technology, Enterprise Equipment & Guaranteed Local Support
+            {/* Main Headline */}
+            <h1
+              className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 leading-[1.15]"
+              style={{ textWrap: 'balance' }}
+            >
+              Equip Your Home & Kitchen With Authentic Quality Equipment
             </h1>
 
-            <p className="text-base sm:text-lg text-slate-300 max-w-2xl font-normal leading-relaxed">
-              {settings.tagline || 'Experience Rwanda’s premier showroom for smartphones, creator ultrabooks, studio audio, and enterprise stock management.'}
+            {/* Description */}
+            <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-2xl">
+              From refillable 12kg cooking gas cylinders and induction cookers to commercial scales, espresso machines, and heavy-duty blenders. Genuine products with 12-month local warranty and same-day Kigali delivery.
             </p>
 
-            {/* Live Search Input with Instant Filtering */}
-            <div className="pt-2 max-w-xl">
-              <div className="relative flex items-center">
-                <Search className="absolute left-4 w-5 h-5 text-slate-400 pointer-events-none" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={t.searchPlaceholder}
-                  className="w-full pl-12 pr-4 py-3.5 bg-[#0F192B] border border-[#233554] rounded-xl text-white placeholder-slate-400 focus:outline-none focus:border-[#E5890A] focus:ring-1 focus:ring-[#E5890A] text-sm transition-all"
-                />
+            {/* Value bullets */}
+            <div className="grid grid-cols-2 gap-2.5 pt-1 text-xs text-slate-700 font-medium">
+              <div className="flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>100% Tested & Safe Appliances</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Pay on Delivery via MTN MoMo</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Express Kigali Dispatch in 2 Hours</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <span>Inspect in CHIC Showroom</span>
               </div>
             </div>
 
             {/* Primary Action Buttons */}
-            <div className="flex flex-wrap items-center gap-4 pt-2">
+            <div className="flex flex-wrap items-center gap-3.5 pt-3">
               <button
                 onClick={onExplore}
-                className="px-6 py-3 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 font-semibold text-sm transition-all shadow-sm"
+                className="px-6 py-3.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-sm transition-all shadow-md hover:shadow-lg flex items-center gap-2 cursor-pointer"
               >
-                Browse Full Catalog
+                <span>Shop All Products</span>
+                <ArrowRight className="w-4 h-4" />
               </button>
+
               <a
-                href={`https://wa.me/${(settings.whatsapp || '250788900100').replace(/[^0-9]/g, '')}?text=Hello%20Atlas%20Store%2C%20I%20am%20interested%20in%20inquiring%20about%20products%20in%20your%20Kigali%20showroom.`}
+                href={`https://wa.me/${whatsappNum}?text=Hello%20Atlas%20Store%2C%20I%20want%20to%20order%20appliances%20for%20delivery%20in%20Kigali.`}
                 target="_blank"
                 rel="noreferrer"
-                className="px-6 py-3 rounded-xl bg-[#121E33] hover:bg-[#1A2B48] text-slate-200 border border-[#233554] font-medium text-sm transition-all"
+                className="px-6 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition-all shadow-sm flex items-center gap-2 cursor-pointer"
               >
-                WhatsApp Inquiry
+                <span>Quick WhatsApp Order</span>
               </a>
             </div>
           </div>
 
-          {/* Right Column: Hero Visual Showcase */}
-          <div className="lg:col-span-5 relative">
-            <div className="relative rounded-2xl overflow-hidden border border-[#233554] shadow-2xl bg-[#0F192B] aspect-[4/3] sm:aspect-[16/10] lg:aspect-[4/3]">
-              <img
-                src="/src/assets/images/hero_storefront_1792661874567.jpg"
-                alt="Atlas Store Kigali Showroom interior showcasing premium laptops and smartphones"
-                className="w-full h-full object-cover"
-                referrerPolicy="no-referrer"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-[#070D18]/90 via-[#070D18]/20 to-transparent pointer-events-none" />
-              <div className="absolute bottom-4 left-4 right-4 text-xs text-slate-200 flex items-center justify-between">
-                <div>
-                  <div className="font-semibold text-white">CHIC Complex Showroom</div>
-                  <div className="text-slate-300">Ground Floor G-12, Nyarugenge</div>
+          {/* Right Column: Featured Shopping Deal Cards */}
+          <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
+            {/* Hero Deal Card 1: Gas Cylinder */}
+            {gasCylinder && (
+              <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-md hover:shadow-lg transition-all flex items-center gap-4 group">
+                <div className="w-24 h-24 rounded-xl bg-slate-50 border border-slate-100 overflow-hidden shrink-0 flex items-center justify-center p-1">
+                  <img
+                    src={gasCylinder.image_url}
+                    alt={gasCylinder.name}
+                    className="w-full h-full object-contain group-hover:scale-105 transition-transform"
+                    referrerPolicy="no-referrer"
+                  />
                 </div>
-                <div className="text-right font-mono text-[#E5890A]">
-                  Open 08:00 – 20:30
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-bold uppercase bg-orange-100 text-orange-700 px-2 py-0.5 rounded">
+                      HOT SELLER
+                    </span>
+                    <span className="text-[11px] text-emerald-600 font-semibold font-mono">
+                      {gasCylinder.stock_quantity} In Stock
+                    </span>
+                  </div>
+                  <h3 className="text-xs sm:text-sm font-bold text-slate-900 truncate mt-1">
+                    {gasCylinder.name}
+                  </h3>
+                  <div className="flex items-baseline gap-2 mt-1">
+                    <span className="text-base font-extrabold text-orange-600 font-mono tabular-nums">
+                      {formatRWF(gasCylinder.selling_price)}
+                    </span>
+                    <span className="text-xs text-slate-400 line-through font-mono">
+                      {formatRWF(88000)}
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => addToCart(gasCylinder, 1)}
+                    className="mt-2 w-full py-1.5 px-3 rounded-lg bg-slate-900 hover:bg-orange-600 text-white font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <ShoppingBag className="w-3.5 h-3.5" />
+                    <span>Add to Cart</span>
+                  </button>
                 </div>
               </div>
-            </div>
+            )}
+
+            {/* Hero Deal Card 2: Electric Cooker */}
+            {electricCooker && (
+              <div className="p-4 rounded-2xl bg-white border border-slate-200 shadow-md hover:shadow-lg transition-all flex items-center gap-4 group">
+                <div className="w-24 h-24 rounded-xl bg-slate-50 border border-slate-100 overflow-hidden shrink-0 flex items-center justify-center p-1">
+                  <img
+                    src={electricCooker.image_url}
+                    alt={electricCooker.name}
+                    className="w-full h-full object-contain group-hover:scale-105 transition-transform"
+                    referrerPolicy="no-referrer"
+                  />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-bold uppercase bg-blue-100 text-blue-700 px-2 py-0.5 rounded">
+                      TOP RATED
+                    </span>
+                    <span className="text-[11px] text-emerald-600 font-semibold font-mono">
+                      Ready in Kigali
+                    </span>
+                  </div>
+                  <h3 className="text-xs sm:text-sm font-bold text-slate-900 truncate mt-1">
+                    {electricCooker.name}
+                  </h3>
+                  <div className="flex items-baseline gap-2 mt-1">
+                    <span className="text-base font-extrabold text-orange-600 font-mono tabular-nums">
+                      {formatRWF(electricCooker.selling_price)}
+                    </span>
+                    <span className="text-xs text-slate-400 line-through font-mono">
+                      {formatRWF(115000)}
+                    </span>
+                  </div>
+                  <button
+                    onClick={() => addToCart(electricCooker, 1)}
+                    className="mt-2 w-full py-1.5 px-3 rounded-lg bg-slate-900 hover:bg-orange-600 text-white font-semibold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <ShoppingBag className="w-3.5 h-3.5" />
+                    <span>Add to Cart</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
-        {/* 4-Item Proof & Trust Strip */}
-        <div className="mt-14 pt-8 border-t border-[#1E2E48] grid grid-cols-2 md:grid-cols-4 gap-6">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-[#121E33] text-[#E5890A] shrink-0">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="text-xs font-semibold text-white">Official Warranty</div>
-              <div className="text-xs text-slate-400">12 Months Rwanda Coverage</div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-[#121E33] text-[#E5890A] shrink-0">
+        {/* 4-Item E-Commerce Shopping Perks Strip */}
+        <div className="mt-8 pt-6 border-t border-slate-200 grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6">
+          <div className="flex items-center gap-3 p-3 rounded-xl bg-white border border-slate-200 shadow-2xs">
+            <div className="p-2.5 rounded-xl bg-orange-50 text-orange-600 shrink-0">
               <Truck className="w-5 h-5" />
             </div>
             <div>
-              <div className="text-xs font-semibold text-white">Same-Day Kigali Dispatch</div>
-              <div className="text-xs text-slate-400">Gasabo, Kicukiro & Nyarugenge</div>
+              <div className="text-xs font-bold text-slate-900">Same-Day Kigali Dispatch</div>
+              <div className="text-[11px] text-slate-500">Gasabo, Kicukiro & Nyarugenge</div>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-[#121E33] text-[#E5890A] shrink-0">
+          <div className="flex items-center gap-3 p-3 rounded-xl bg-white border border-slate-200 shadow-2xs">
+            <div className="p-2.5 rounded-xl bg-emerald-50 text-emerald-600 shrink-0">
+              <ShieldCheck className="w-5 h-5" />
+            </div>
+            <div>
+              <div className="text-xs font-bold text-slate-900">12 Months Local Warranty</div>
+              <div className="text-[11px] text-slate-500">Official certified equipment</div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 p-3 rounded-xl bg-white border border-slate-200 shadow-2xs">
+            <div className="p-2.5 rounded-xl bg-blue-50 text-blue-600 shrink-0">
               <CreditCard className="w-5 h-5" />
             </div>
             <div>
-              <div className="text-xs font-semibold text-white">MTN MoMo & Airtel</div>
-              <div className="text-xs text-slate-400">Merchant Code or Cash</div>
+              <div className="text-xs font-bold text-slate-900">MTN MoMo & Airtel Pay</div>
+              <div className="text-[11px] text-slate-500">Or Cash on Delivery</div>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-lg bg-[#121E33] text-[#E5890A] shrink-0">
+          <div className="flex items-center gap-3 p-3 rounded-xl bg-white border border-slate-200 shadow-2xs">
+            <div className="p-2.5 rounded-xl bg-purple-50 text-purple-600 shrink-0">
               <Store className="w-5 h-5" />
             </div>
             <div>
-              <div className="text-xs font-semibold text-white">Walk-in Showroom</div>
-              <div className="text-xs text-slate-400">Inspect Before You Buy</div>
+              <div className="text-xs font-bold text-slate-900">CHIC Kigali Showroom</div>
+              <div className="text-[11px] text-slate-500">Inspect before paying</div>
             </div>
           </div>
         </div>

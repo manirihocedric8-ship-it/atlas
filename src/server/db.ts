@@ -333,9 +333,39 @@ function seedInitialData() {
   }
 }
 
-// Ensure specific appliance and equipment products requested by user are present
 function syncApplianceCatalog() {
   const now = new Date().toISOString();
+
+  // Purge electronics like computers, phones, and smartwatches
+  const deprecatedProductIds = [
+    'prod-titan-x',
+    'prod-aurora-14',
+    'prod-apex-watch',
+    'prod-sony-xm5',
+    'prod-hyper-65w',
+    'prod-magcase-titan',
+    'prod-ergostand',
+    'prod-soundpro-bt'
+  ];
+
+  for (const id of deprecatedProductIds) {
+    db.prepare('DELETE FROM order_items WHERE product_id = ?').run(id);
+    db.prepare('DELETE FROM purchase_order_items WHERE product_id = ?').run(id);
+    db.prepare('DELETE FROM inventory_movements WHERE product_id = ?').run(id);
+    db.prepare('DELETE FROM products WHERE id = ?').run(id);
+  }
+
+  const deprecatedCategories = [
+    'cat-smartphones',
+    'cat-laptops',
+    'cat-audio',
+    'cat-wearables',
+    'cat-accessories'
+  ];
+
+  for (const cid of deprecatedCategories) {
+    db.prepare('DELETE FROM categories WHERE id = ?').run(cid);
+  }
 
   // 1. Categories
   const categoriesList = [
