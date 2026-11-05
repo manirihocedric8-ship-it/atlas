@@ -11,7 +11,8 @@ import {
   Sparkles,
   User,
   Store,
-  Plus
+  Plus,
+  Mail
 } from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
 import { formatRWF, Language } from '../utils/formatters.ts';
@@ -161,22 +162,35 @@ export const Header: React.FC<HeaderProps> = ({
 
             <span className="text-slate-600">|</span>
 
-            {/* Staff / Admin Switcher */}
+            {/* User Account / Email Sign In / Admin */}
             {currentUser ? (
-              <button
-                onClick={() => setCurrentView(currentView === 'admin' ? 'store' : 'admin')}
-                className="text-[11px] font-semibold text-orange-400 hover:text-orange-300 flex items-center gap-1"
-              >
-                <ShieldCheck className="w-3.5 h-3.5" />
-                <span>{currentView === 'admin' ? 'Exit Staff View' : 'Staff Dashboard'}</span>
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setIsStaffModalOpen(true)}
+                  className="text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 flex items-center gap-1 cursor-pointer"
+                  title="View Account Profile"
+                >
+                  <User className="w-3.5 h-3.5" />
+                  <span className="truncate max-w-[110px]">{currentUser.fullName || currentUser.email}</span>
+                </button>
+                {currentUser.role !== 'customer' && (
+                  <button
+                    onClick={() => setCurrentView(currentView === 'admin' ? 'store' : 'admin')}
+                    className="text-[11px] font-semibold text-orange-400 hover:text-orange-300 flex items-center gap-1 bg-orange-950/60 border border-orange-800/60 px-2 py-0.5 rounded cursor-pointer"
+                  >
+                    <ShieldCheck className="w-3 h-3" />
+                    <span>{currentView === 'admin' ? 'Exit Staff' : 'Dashboard'}</span>
+                  </button>
+                )}
+              </div>
             ) : (
               <button
                 onClick={() => setIsStaffModalOpen(true)}
-                className="text-[11px] text-slate-400 hover:text-white transition-colors flex items-center gap-1"
+                className="text-[11px] text-slate-300 hover:text-white transition-colors flex items-center gap-1.5 font-bold bg-slate-800/80 hover:bg-slate-700 border border-slate-700/80 px-2 py-0.5 rounded cursor-pointer"
+                title="Sign in with Email or Staff login"
               >
-                <User className="w-3 h-3" />
-                <span>Staff Sign-In</span>
+                <Mail className="w-3 h-3 text-[#FF5000]" />
+                <span>Sign In with Email</span>
               </button>
             )}
 
@@ -212,16 +226,16 @@ export const Header: React.FC<HeaderProps> = ({
             </div>
           </button>
 
-          {/* Central E-Commerce Search Bar */}
+          {/* Central KiKUU E-Commerce Search Bar */}
           <div className="flex-1 max-w-2xl hidden md:block">
-            <div className="flex items-center border-2 border-orange-500 rounded-xl overflow-hidden shadow-xs bg-white focus-within:ring-2 focus-within:ring-orange-200 transition-all">
+            <div className="flex items-center border-2 border-[#FF5000] rounded-xl overflow-hidden shadow-xs bg-white focus-within:ring-2 focus-within:ring-orange-200 transition-all">
               {/* Category selector within search */}
               <select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
-                className="px-3 py-2.5 bg-slate-50 border-r border-slate-200 text-xs font-medium text-slate-700 focus:outline-none cursor-pointer max-w-[140px] truncate"
+                className="px-3 py-2.5 bg-slate-50 border-r border-slate-200 text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer max-w-[145px] truncate"
               >
-                <option value="all">All Departments</option>
+                <option value="all">All Categories</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -234,21 +248,54 @@ export const Header: React.FC<HeaderProps> = ({
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={t.searchPlaceholder}
-                className="flex-1 px-4 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none"
+                placeholder="Search gas cylinders, cookers, blenders, fridges, balances..."
+                className="flex-1 px-4 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none font-medium"
               />
 
-              {/* Orange Search Action Button */}
+              {/* KiKUU Orange Search Action Button */}
               <button
                 type="button"
                 onClick={() => {
                   document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
                 }}
-                className="px-5 py-2.5 bg-orange-600 hover:bg-orange-700 text-white transition-colors flex items-center justify-center"
+                className="px-6 py-2.5 bg-[#FF5000] hover:bg-[#E04700] text-white font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer"
                 title="Search Store"
               >
                 <Search className="w-4 h-4" />
+                <span>Search</span>
               </button>
+            </div>
+
+            {/* KiKUU Signature Hot Search Keywords */}
+            <div className="flex items-center gap-2 mt-1.5 overflow-x-auto scrollbar-none text-[11px] text-slate-500">
+              <span className="text-slate-400 font-bold shrink-0">Hot:</span>
+              {[
+                'Gas Cylinder',
+                'Electric Cooker',
+                'Blender',
+                'Fridge',
+                'Balance',
+                'Steam Iron',
+                'Speaker',
+                'TV Stand',
+                'Camera',
+                'Plastic Chair'
+              ].map((term) => (
+                <button
+                  key={term}
+                  onClick={() => {
+                    setSearchQuery(term);
+                    document.getElementById('catalog')?.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  className={`shrink-0 hover:text-[#FF5000] transition-colors cursor-pointer ${
+                    searchQuery.toLowerCase() === term.toLowerCase()
+                      ? 'text-[#FF5000] font-bold underline'
+                      : 'text-slate-600'
+                  }`}
+                >
+                  {term}
+                </button>
+              ))}
             </div>
           </div>
 

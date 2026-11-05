@@ -12,6 +12,11 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // User profiles collection: allow read and write
+    match /users/{userId} {
+      allow read, write: if true;
+    }
+
     // Products collection: public read, authenticated or admin write
     match /products/{productId} {
       allow read: if true;

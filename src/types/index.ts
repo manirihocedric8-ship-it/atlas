@@ -1,4 +1,4 @@
-export type Role = 'admin' | 'manager' | 'salesperson' | 'stockkeeper' | 'wholesaler';
+export type Role = 'admin' | 'manager' | 'salesperson' | 'stockkeeper' | 'wholesaler' | 'customer';
 
 export interface User {
   id: string;
@@ -9,6 +9,8 @@ export interface User {
   phone?: string;
   isActive?: boolean;
   store_id?: string;
+  createdAt?: string;
+  created_at?: string;
 }
 
 export interface WholesaleStore {

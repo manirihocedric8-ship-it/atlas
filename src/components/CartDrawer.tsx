@@ -16,13 +16,14 @@ export const CartDrawer: React.FC = () => {
     settings,
     promotions,
     setCompletedOrder,
-    refreshData
+    refreshData,
+    currentUser
   } = useApp();
 
   const [step, setStep] = useState<'cart' | 'checkout'>('cart');
-  const [customerName, setCustomerName] = useState('');
-  const [customerPhone, setCustomerPhone] = useState('');
-  const [customerEmail, setCustomerEmail] = useState('');
+  const [customerName, setCustomerName] = useState(currentUser?.fullName || '');
+  const [customerPhone, setCustomerPhone] = useState(currentUser?.phone || '');
+  const [customerEmail, setCustomerEmail] = useState(currentUser?.email || '');
   const [deliveryAddress, setDeliveryAddress] = useState('');
   const [district, setDistrict] = useState('Gasabo');
   const [paymentMethod, setPaymentMethod] = useState<'momo' | 'airtel' | 'bank_transfer' | 'cash'>('momo');

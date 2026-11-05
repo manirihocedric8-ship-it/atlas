@@ -1,11 +1,35 @@
 import React, { useState } from 'react';
-import { X, Shield, UserCheck, KeyRound, LogOut, Check } from 'lucide-react';
+import {
+  X,
+  Mail,
+  Lock,
+  User,
+  Shield,
+  UserCheck,
+  KeyRound,
+  LogOut,
+  CheckCircle2,
+  AlertCircle,
+  Eye,
+  EyeOff,
+  ArrowRight,
+  ExternalLink,
+  Phone
+} from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
 import { Role } from '../types/index.ts';
+import {
+  signInUserWithEmail,
+  registerUserWithEmail,
+  sendUserPasswordReset,
+  signOutCurrentUser
+} from '../services/authService.ts';
 
 interface StaffLoginModalProps {
   onOpenDashboard: () => void;
 }
+
+type AuthTab = 'signin' | 'register' | 'forgot';
 
 export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboard }) => {
   const {
@@ -17,35 +41,136 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
     switchStaffRole
   } = useApp();
 
-  const [username, setUsername] = useState('');
+  const [activeTab, setActiveTab] = useState<AuthTab>('signin');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [successMsg, setSuccessMsg] = useState('');
   const [loading, setLoading] = useState(false);
+  const [showFirebaseConsoleHelp, setShowFirebaseConsoleHelp] = useState(false);
 
   if (!isStaffModalOpen) return null;
 
-  const handleLogin = async (e: React.FormEvent) => {
+  // Handle Sign In with Email
+  const handleEmailSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setSuccessMsg('');
+    setShowFirebaseConsoleHelp(false);
     setLoading(true);
 
     try {
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password })
-      });
+      // 1. Authenticate with Firebase Email/Password
+      const res = await signInUserWithEmail(email, password);
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Login failed');
+      if (res.success && res.user) {
+        loginStaff(res.user, 'firebase-session-token');
+        setSuccessMsg(`Welcome back, ${res.user.fullName || res.user.email}!`);
+        setTimeout(() => {
+          setIsStaffModalOpen(false);
+          if (res.user?.role !== 'customer') {
+            onOpenDashboard();
+          }
+        }, 600);
+        return;
       }
 
-      loginStaff(data.user, data.token);
-      setIsStaffModalOpen(false);
-      onOpenDashboard();
+      // If Firebase returned error
+      if (res.isFirebaseConsoleInstructionNeeded) {
+        setShowFirebaseConsoleHelp(true);
+      }
+
+      // Try local fallback if server demo credentials were entered (e.g. admin@atlasstore.rw)
+      const localRes = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: email, password })
+      });
+
+      if (localRes.ok) {
+        const localData = await localRes.json();
+        loginStaff(localData.user, localData.token);
+        setIsStaffModalOpen(false);
+        onOpenDashboard();
+        return;
+      }
+
+      setError(res.error || 'Failed to sign in with email. Please verify your credentials.');
     } catch (err: any) {
-      setError(err.message);
+      setError(err.message || 'An unexpected error occurred during sign in.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handle Register with Email
+  const handleEmailRegister = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setSuccessMsg('');
+    setShowFirebaseConsoleHelp(false);
+
+    if (!fullName.trim()) {
+      setError('Please enter your full name');
+      return;
+    }
+    if (!email.trim() || !email.includes('@')) {
+      setError('Please enter a valid email address');
+      return;
+    }
+    if (password.length < 6) {
+      setError('Password must be at least 6 characters');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const res = await registerUserWithEmail(fullName, email, password, phone, 'customer');
+
+      if (res.success && res.user) {
+        loginStaff(res.user, 'firebase-session-token');
+        setSuccessMsg(`Account created successfully! Welcome, ${res.user.fullName}`);
+        setTimeout(() => {
+          setIsStaffModalOpen(false);
+        }, 1000);
+        return;
+      }
+
+      if (res.isFirebaseConsoleInstructionNeeded) {
+        setShowFirebaseConsoleHelp(true);
+      }
+      setError(res.error || 'Failed to register account with email.');
+    } catch (err: any) {
+      setError(err.message || 'Registration failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Handle Forgot Password
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setSuccessMsg('');
+
+    if (!email.trim() || !email.includes('@')) {
+      setError('Please enter your registered email address.');
+      return;
+    }
+
+    try {
+      setLoading(true);
+      const res = await sendUserPasswordReset(email);
+      if (res.success) {
+        setSuccessMsg(`Password reset instructions sent to ${email}. Please check your inbox.`);
+      } else {
+        setError(res.error || 'Unable to send password reset email.');
+      }
+    } catch (err: any) {
+      setError(err.message || 'Failed to send reset email');
     } finally {
       setLoading(false);
     }
@@ -59,105 +184,127 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
     onOpenDashboard();
   };
 
-  const rolesList: { role: Role; title: string; desc: string; email: string }[] = [
+  const handleSignOut = async () => {
+    await signOutCurrentUser();
+    logoutStaff();
+  };
+
+  const rolesList: { role: Role; title: string; email: string; desc: string }[] = [
     {
       role: 'admin',
       title: 'Owner / Administrator',
-      desc: 'Full business management, financial reports, settings & audit logs',
-      email: 'admin@atlasstore.rw'
+      email: 'admin@atlasstore.rw',
+      desc: 'Full store access, financial reports, settings & inventory'
     },
     {
       role: 'manager',
       title: 'Store Manager',
-      desc: 'Stock controls, purchasing, sales orders, suppliers & customer CRM',
-      email: 'manager@atlasstore.rw'
+      email: 'manager@atlasstore.rw',
+      desc: 'Stock controls, sales orders & supplier PO approvals'
     },
     {
       role: 'salesperson',
-      title: 'Salesperson / Cashier',
-      desc: 'Point-of-sale checkout, customer orders & live inventory lookup',
-      email: 'sales@atlasstore.rw'
+      title: 'Cashier / Sales Staff',
+      email: 'sales@atlasstore.rw',
+      desc: 'In-store POS checkout and live product availability'
     },
     {
       role: 'stockkeeper',
-      title: 'Stockkeeper / Logistics',
-      desc: 'Goods receipt from suppliers, warehouse audits & stock adjustments',
-      email: 'stock@atlasstore.rw'
+      title: 'Stockkeeper / Warehouse',
+      email: 'stock@atlasstore.rw',
+      desc: 'Supplier receipts, warehouse counts & stock adjustments'
     },
     {
       role: 'wholesaler',
-      title: 'Wholesale Partner / Importer',
-      desc: 'Manage wholesale store products, supplier supplies & inventory dropship',
-      email: 'wholesale@atlasstore.rw'
+      title: 'Wholesale Partner',
+      email: 'wholesale@atlasstore.rw',
+      desc: 'Manage wholesale store stock and partner catalog'
     }
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-      <div className="relative w-full max-w-md bg-[#0D1524] border border-[#233554] rounded-2xl shadow-2xl overflow-hidden p-6 text-white space-y-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs overflow-y-auto">
+      <div className="relative w-full max-w-md bg-[#0D1524] border border-[#233554] rounded-2xl shadow-2xl overflow-hidden p-6 text-white space-y-5 my-8">
+        {/* Modal Top Bar */}
         <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
           <div className="flex items-center gap-2">
-            <Shield className="w-5 h-5 text-[#E5890A]" />
-            <h3 className="font-bold text-base">Authorized Staff Portal</h3>
+            <div className="w-8 h-8 rounded-lg bg-[#FF5000]/20 border border-[#FF5000]/40 text-[#FF5000] flex items-center justify-center">
+              <Mail className="w-4 h-4" />
+            </div>
+            <div>
+              <h3 className="font-extrabold text-base leading-tight">Atlas Store Account</h3>
+              <p className="text-[11px] text-slate-400">Firebase Email & Password Authentication</p>
+            </div>
           </div>
           <button
             onClick={() => setIsStaffModalOpen(false)}
-            className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-[#16233B] transition-colors"
+            className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-[#16233B] transition-colors cursor-pointer"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {currentUser ? (
-          /* Active Account State */
+          /* Active Logged-In User Profile */
           <div className="space-y-4">
             <div className="p-4 rounded-xl bg-[#101C30] border border-[#1E2E48] space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-slate-400">Signed In As</span>
-                <span className="text-[11px] font-bold uppercase tracking-wider text-[#E5890A] bg-[#E5890A]/10 px-2 py-0.5 rounded">
+                <span className="text-xs text-slate-400">Signed In</span>
+                <span className="text-[10px] font-black uppercase tracking-wider text-[#FF5000] bg-[#FF5000]/10 px-2 py-0.5 rounded border border-[#FF5000]/30">
                   {currentUser.role}
                 </span>
               </div>
-              <div className="font-semibold text-white text-sm">{currentUser.fullName}</div>
-              <div className="text-xs text-slate-400 font-mono">{currentUser.email}</div>
+              <div className="font-bold text-white text-base">{currentUser.fullName}</div>
+              <div className="text-xs text-slate-400 font-mono flex items-center gap-1.5">
+                <Mail className="w-3.5 h-3.5 text-slate-500" />
+                <span>{currentUser.email}</span>
+              </div>
+              {currentUser.phone && (
+                <div className="text-xs text-slate-400 font-mono flex items-center gap-1.5">
+                  <Phone className="w-3.5 h-3.5 text-slate-500" />
+                  <span>{currentUser.phone}</span>
+                </div>
+              )}
             </div>
 
             <div className="space-y-2">
-              <button
-                onClick={() => {
-                  setIsStaffModalOpen(false);
-                  onOpenDashboard();
-                }}
-                className="w-full py-2.5 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 font-semibold text-xs transition-colors flex items-center justify-center gap-2"
-              >
-                <UserCheck className="w-4 h-4" />
-                <span>Go to Staff Dashboard</span>
-              </button>
+              {currentUser.role !== 'customer' && (
+                <button
+                  onClick={() => {
+                    setIsStaffModalOpen(false);
+                    onOpenDashboard();
+                  }}
+                  className="w-full py-2.5 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+                >
+                  <UserCheck className="w-4 h-4" />
+                  <span>Open Staff Dashboard</span>
+                </button>
+              )}
 
               <button
-                onClick={() => logoutStaff()}
-                className="w-full py-2.5 rounded-xl bg-[#16233B] hover:bg-[#1E2E48] text-rose-300 border border-[#2B3E60] font-medium text-xs transition-colors flex items-center justify-center gap-2"
+                onClick={handleSignOut}
+                className="w-full py-2.5 rounded-xl bg-[#16233B] hover:bg-[#1E2E48] text-rose-300 border border-[#2B3E60] font-semibold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
-                <span>Sign Out</span>
+                <span>Sign Out of Account</span>
               </button>
             </div>
 
-            {/* Quick Switch Role within modal */}
+            {/* Quick Switch Role */}
             <div className="pt-2 border-t border-[#1E2E48]">
-              <span className="text-xs text-slate-400 block mb-2 font-medium">Switch Active Role:</span>
+              <span className="text-xs text-slate-400 block mb-2 font-medium">Switch Staff Role (Evaluation):</span>
               <div className="grid grid-cols-2 gap-2">
                 {rolesList.map((r) => (
                   <button
                     key={r.role}
                     onClick={() => handleQuickRole(r.role)}
-                    className={`p-2 rounded-lg text-left text-xs border transition-colors ${
+                    className={`p-2 rounded-lg text-left text-xs border transition-colors cursor-pointer ${
                       currentUser.role === r.role
-                        ? 'border-[#E5890A] bg-[#16233B] text-white font-medium'
+                        ? 'border-[#FF5000] bg-[#16233B] text-white font-medium'
                         : 'border-[#1E2E48] bg-[#0A1220] text-slate-400 hover:text-white'
                     }`}
                   >
-                    <div className="capitalize font-semibold">{r.role}</div>
+                    <div className="capitalize font-bold">{r.role}</div>
                     <div className="text-[10px] text-slate-400 truncate">{r.title}</div>
                   </button>
                 ))}
@@ -165,82 +312,297 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
             </div>
           </div>
         ) : (
-          /* Sign In Form with Quick Demo Access */
-          <div className="space-y-5">
-            {error && (
-              <div className="p-3 rounded-lg bg-rose-950/80 border border-rose-800 text-rose-200 text-xs">
-                {error}
+          /* Authentication Form */
+          <div className="space-y-4">
+            {/* Tab Switcher: Sign In vs Register */}
+            <div className="flex rounded-xl bg-[#080E1A] p-1 border border-[#1E2E48]">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('signin');
+                  setError('');
+                  setSuccessMsg('');
+                }}
+                className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  activeTab === 'signin'
+                    ? 'bg-[#FF5000] text-white shadow-xs'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Sign In with Email
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveTab('register');
+                  setError('');
+                  setSuccessMsg('');
+                }}
+                className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                  activeTab === 'register'
+                    ? 'bg-[#FF5000] text-white shadow-xs'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                Create Account
+              </button>
+            </div>
+
+            {/* Success message */}
+            {successMsg && (
+              <div className="p-3 rounded-xl bg-emerald-950/80 border border-emerald-700 text-emerald-200 text-xs flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+                <span>{successMsg}</span>
               </div>
             )}
 
-            {/* 1-Click Role Access for Evaluation */}
-            <div>
-              <span className="text-xs text-slate-400 block mb-2 font-medium">
-                Quick Role-Based Access:
-              </span>
-              <div className="space-y-2">
-                {rolesList.map((r) => (
-                  <button
-                    key={r.role}
-                    type="button"
-                    disabled={loading}
-                    onClick={() => handleQuickRole(r.role)}
-                    className="w-full p-2.5 rounded-xl bg-[#101A2C] hover:bg-[#16253E] border border-[#1E2E48] hover:border-[#304870] text-left transition-all flex items-center justify-between group"
-                  >
-                    <div>
-                      <div className="text-xs font-semibold text-white group-hover:text-[#E5890A] flex items-center gap-1.5">
-                        <span>{r.title}</span>
-                      </div>
-                      <div className="text-[11px] text-slate-400 line-clamp-1">{r.desc}</div>
-                    </div>
-                    <span className="text-xs text-[#E5890A] font-semibold opacity-0 group-hover:opacity-100 transition-opacity">
-                      Enter →
-                    </span>
-                  </button>
-                ))}
+            {/* Error message */}
+            {error && (
+              <div className="p-3 rounded-xl bg-rose-950/80 border border-rose-800 text-rose-200 text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                <span>{error}</span>
               </div>
-            </div>
+            )}
 
+            {/* Firebase Console Instruction Notice if Email/Password provider isn't enabled yet */}
+            {showFirebaseConsoleHelp && (
+              <div className="p-3.5 rounded-xl bg-amber-950/60 border border-amber-800/80 text-amber-200 text-xs space-y-2">
+                <div className="font-bold text-amber-300 flex items-center gap-1.5">
+                  <Shield className="w-4 h-4 text-amber-400" />
+                  <span>Enable Email/Password in Firebase Console:</span>
+                </div>
+                <p className="text-[11px] leading-relaxed text-amber-200/90">
+                  Firebase Authentication requires Email/Password to be toggled once in your project:
+                </p>
+                <ol className="list-decimal pl-4 space-y-1 text-[11px] text-amber-100">
+                  <li>Go to <strong>Firebase Console &gt; Authentication &gt; Sign-in method</strong></li>
+                  <li>Click on <strong>Email/Password</strong> and toggle <strong>Enable</strong></li>
+                  <li>Click <strong>Save</strong></li>
+                </ol>
+                <a
+                  href="https://console.firebase.google.com/project/atlasstore-6fcc0/authentication/providers"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 text-[11px] text-amber-300 underline font-bold mt-1"
+                >
+                  <span>Open Firebase Console Settings</span>
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              </div>
+            )}
+
+            {/* VIEW 1: SIGN IN WITH EMAIL */}
+            {activeTab === 'signin' && (
+              <form onSubmit={handleEmailSignIn} className="space-y-3.5 text-xs">
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">Email Address</label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="e.g. customer@gmail.com or admin@atlasstore.rw"
+                      className="w-full pl-9 pr-3 py-2 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1">
+                    <label className="text-slate-300 font-semibold">Password</label>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('forgot')}
+                      className="text-[11px] text-[#FF5000] hover:underline cursor-pointer"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Enter your password"
+                      className="w-full pl-9 pr-10 py-2 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-2.5 text-slate-500 hover:text-white"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full py-2.5 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-extrabold text-xs transition-all flex items-center justify-center gap-2 mt-4 cursor-pointer shadow-sm"
+                >
+                  <KeyRound className="w-4 h-4" />
+                  <span>{loading ? 'Authenticating with Firebase...' : 'Sign In with Email'}</span>
+                </button>
+              </form>
+            )}
+
+            {/* VIEW 2: REGISTER WITH EMAIL */}
+            {activeTab === 'register' && (
+              <form onSubmit={handleEmailRegister} className="space-y-3 text-xs">
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">Full Name</label>
+                  <div className="relative">
+                    <User className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                    <input
+                      type="text"
+                      required
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="e.g. Jean Damascene"
+                      className="w-full pl-9 pr-3 py-2 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">Email Address</label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="e.g. shopper@gmail.com"
+                      className="w-full pl-9 pr-3 py-2 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">Phone Number (MTN MoMo / Airtel)</label>
+                  <div className="relative">
+                    <Phone className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                    <input
+                      type="tel"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="e.g. 0788123456"
+                      className="w-full pl-9 pr-3 py-2 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">Password (min. 6 characters)</label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      minLength={6}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Create a strong password"
+                      className="w-full pl-9 pr-10 py-2 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-2.5 text-slate-500 hover:text-white"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full py-2.5 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-extrabold text-xs transition-all flex items-center justify-center gap-2 mt-4 cursor-pointer shadow-sm"
+                >
+                  <UserCheck className="w-4 h-4" />
+                  <span>{loading ? 'Creating Firebase Account...' : 'Sign Up with Email'}</span>
+                </button>
+              </form>
+            )}
+
+            {/* VIEW 3: FORGOT PASSWORD */}
+            {activeTab === 'forgot' && (
+              <form onSubmit={handleForgotPassword} className="space-y-3.5 text-xs">
+                <p className="text-slate-400 leading-relaxed">
+                  Enter your email address and we will send you a link to reset your password.
+                </p>
+                <div>
+                  <label className="block text-slate-300 font-semibold mb-1">Registered Email</label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                    <input
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="e.g. shopper@gmail.com"
+                      className="w-full pl-9 pr-3 py-2 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('signin')}
+                    className="flex-1 py-2 rounded-xl bg-[#16233B] text-slate-300 hover:text-white font-semibold text-xs transition-colors cursor-pointer"
+                  >
+                    Back to Sign In
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="flex-1 py-2 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-bold text-xs transition-colors cursor-pointer"
+                  >
+                    {loading ? 'Sending...' : 'Send Reset Link'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* Quick Demo Access Divider */}
             <div className="relative flex items-center justify-center my-3">
               <div className="border-t border-[#1E2E48] w-full" />
-              <span className="bg-[#0D1524] px-3 text-[11px] text-slate-400 uppercase tracking-wider shrink-0">
-                Or Sign In with Credentials
+              <span className="bg-[#0D1524] px-3 text-[10px] text-slate-400 uppercase tracking-wider shrink-0 font-bold">
+                Quick Role-Based Access
               </span>
             </div>
 
-            <form onSubmit={handleLogin} className="space-y-3 text-xs">
-              <div>
-                <label className="block text-slate-300 font-medium mb-1">Username or Email</label>
-                <input
-                  type="text"
-                  required
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="admin or admin@atlasstore.rw"
-                  className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white placeholder-slate-500 focus:outline-none focus:border-[#E5890A]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-slate-300 font-medium mb-1">Password</label>
-                <input
-                  type="password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Password (optional for seeded demo accounts)"
-                  className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white placeholder-slate-500 focus:outline-none focus:border-[#E5890A]"
-                />
-              </div>
-
-              <button
-                type="submit"
-                disabled={loading}
-                className="w-full py-2.5 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 font-semibold text-xs transition-colors flex items-center justify-center gap-2 mt-4"
-              >
-                <KeyRound className="w-4 h-4" />
-                <span>{loading ? 'Authenticating...' : 'Sign In as Staff'}</span>
-              </button>
-            </form>
+            {/* 1-Click Role Access for Staff Testing */}
+            <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1 scrollbar-none">
+              {rolesList.map((r) => (
+                <button
+                  key={r.role}
+                  type="button"
+                  disabled={loading}
+                  onClick={() => handleQuickRole(r.role)}
+                  className="w-full p-2 rounded-lg bg-[#101A2C] hover:bg-[#16253E] border border-[#1E2E48] hover:border-[#304870] text-left transition-all flex items-center justify-between group cursor-pointer"
+                >
+                  <div>
+                    <div className="text-xs font-semibold text-white group-hover:text-[#FF5000] flex items-center gap-1.5">
+                      <span>{r.title}</span>
+                      <span className="text-[10px] text-slate-400 font-mono font-normal">({r.email})</span>
+                    </div>
+                  </div>
+                  <span className="text-[11px] text-[#FF5000] font-semibold opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-0.5">
+                    <span>Enter</span>
+                    <ArrowRight className="w-3 h-3" />
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
         )}
       </div>

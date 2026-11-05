@@ -111,9 +111,28 @@
         "created_at": { "type": "string" }
       },
       "required": ["name", "phone", "message"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "User account and profile in Atlas Store",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "email": { "type": "string" },
+        "fullName": { "type": "string" },
+        "phone": { "type": "string" },
+        "role": { "type": "string", "enum": ["customer", "admin", "manager", "salesperson", "stockkeeper", "wholesaler"] },
+        "address": { "type": "string" },
+        "created_at": { "type": "string" }
+      },
+      "required": ["email", "fullName"]
     }
   },
   "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Registered shoppers and staff profiles"
+    },
     "/products/{productId}": {
       "schema": "Product",
       "description": "Atlas Store appliances and equipment catalog"

@@ -1,0 +1,226 @@
+import {
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut,
+  sendPasswordResetEmail,
+  updateProfile,
+  onAuthStateChanged,
+  User as FirebaseUser
+} from 'firebase/auth';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { auth, db } from '../firebase.ts';
+import { User, Role } from '../types/index.ts';
+
+export interface AuthResult {
+  success: boolean;
+  user?: User;
+  firebaseUser?: FirebaseUser;
+  error?: string;
+  isFirebaseConsoleInstructionNeeded?: boolean;
+}
+
+/**
+ * Friendly error message parser for Firebase Auth error codes
+ */
+export function formatAuthError(error: any): { message: string; isConsoleNotice: boolean } {
+  const code = error?.code || '';
+  const rawMsg = error?.message || String(error);
+
+  if (code === 'auth/operation-not-allowed' || rawMsg.includes('OPERATION_NOT_ALLOWED')) {
+    return {
+      message: 'Email/Password provider is not yet enabled in your Firebase Console. Please enable it under Authentication > Sign-in method in console.firebase.google.com/project/atlasstore-6fcc0/authentication/providers',
+      isConsoleNotice: true
+    };
+  }
+  if (code === 'auth/user-not-found') {
+    return {
+      message: 'No account found with this email address. Please register or check your spelling.',
+      isConsoleNotice: false
+    };
+  }
+  if (code === 'auth/wrong-password' || code === 'auth/invalid-credential') {
+    return {
+      message: 'Incorrect email or password. Please check your credentials or reset your password.',
+      isConsoleNotice: false
+    };
+  }
+  if (code === 'auth/email-already-in-use') {
+    return {
+      message: 'An account with this email already exists. Please sign in instead.',
+      isConsoleNotice: false
+    };
+  }
+  if (code === 'auth/weak-password') {
+    return {
+      message: 'Password must be at least 6 characters long.',
+      isConsoleNotice: false
+    };
+  }
+  if (code === 'auth/invalid-email') {
+    return {
+      message: 'Please enter a valid email address.',
+      isConsoleNotice: false
+    };
+  }
+  if (code === 'auth/network-request-failed') {
+    return {
+      message: 'Network connection issue. Please check your internet connection.',
+      isConsoleNotice: false
+    };
+  }
+
+  return {
+    message: rawMsg.replace('Firebase: ', ''),
+    isConsoleNotice: false
+  };
+}
+
+/**
+ * Sign In with Email & Password
+ */
+export async function signInUserWithEmail(email: string, pass: string): Promise<AuthResult> {
+  try {
+    const cred = await signInWithEmailAndPassword(auth, email.trim(), pass);
+    const fbUser = cred.user;
+
+    // Retrieve or default user profile from Firestore
+    let role: Role = 'customer';
+    let fullName = fbUser.displayName || email.split('@')[0];
+    let phone: string | undefined = undefined;
+
+    try {
+      const userDocRef = doc(db, 'users', fbUser.uid);
+      const userSnap = await getDoc(userDocRef);
+      if (userSnap.exists()) {
+        const data = userSnap.data();
+        if (data.role) role = data.role as Role;
+        if (data.fullName) fullName = data.fullName;
+        if (data.phone) phone = data.phone;
+      } else {
+        // Create initial profile in Firestore
+        if (email.toLowerCase().includes('admin')) role = 'admin';
+        else if (email.toLowerCase().includes('manager')) role = 'manager';
+
+        await setDoc(userDocRef, {
+          id: fbUser.uid,
+          email: fbUser.email,
+          fullName,
+          role,
+          created_at: new Date().toISOString()
+        }, { merge: true });
+      }
+    } catch (e) {
+      console.warn('Firestore profile lookup notice:', e);
+    }
+
+    const appUser: User = {
+      id: fbUser.uid,
+      username: fbUser.email || email,
+      email: fbUser.email || email,
+      fullName,
+      role,
+      phone,
+      isActive: true,
+      createdAt: new Date().toISOString()
+    };
+
+    return {
+      success: true,
+      user: appUser,
+      firebaseUser: fbUser
+    };
+  } catch (err: any) {
+    const parsed = formatAuthError(err);
+    return {
+      success: false,
+      error: parsed.message,
+      isFirebaseConsoleInstructionNeeded: parsed.isConsoleNotice
+    };
+  }
+}
+
+/**
+ * Register a new user with Email & Password
+ */
+export async function registerUserWithEmail(
+  fullName: string,
+  email: string,
+  pass: string,
+  phone?: string,
+  preferredRole: Role = 'customer'
+): Promise<AuthResult> {
+  try {
+    const cred = await createUserWithEmailAndPassword(auth, email.trim(), pass);
+    const fbUser = cred.user;
+
+    // Update display name
+    await updateProfile(fbUser, { displayName: fullName.trim() });
+
+    // Store in Firestore users collection
+    const userDocRef = doc(db, 'users', fbUser.uid);
+    const profileData = {
+      id: fbUser.uid,
+      email: fbUser.email,
+      fullName: fullName.trim(),
+      phone: phone?.trim() || null,
+      role: preferredRole,
+      created_at: new Date().toISOString()
+    };
+    await setDoc(userDocRef, profileData, { merge: true });
+
+    const appUser: User = {
+      id: fbUser.uid,
+      username: fbUser.email || email,
+      email: fbUser.email || email,
+      fullName: fullName.trim(),
+      role: preferredRole,
+      phone: phone?.trim(),
+      isActive: true,
+      createdAt: new Date().toISOString()
+    };
+
+    return {
+      success: true,
+      user: appUser,
+      firebaseUser: fbUser
+    };
+  } catch (err: any) {
+    const parsed = formatAuthError(err);
+    return {
+      success: false,
+      error: parsed.message,
+      isFirebaseConsoleInstructionNeeded: parsed.isConsoleNotice
+    };
+  }
+}
+
+/**
+ * Send password reset email
+ */
+export async function sendUserPasswordReset(email: string): Promise<{ success: boolean; error?: string }> {
+  try {
+    await sendPasswordResetEmail(auth, email.trim());
+    return { success: true };
+  } catch (err: any) {
+    const parsed = formatAuthError(err);
+    return { success: false, error: parsed.message };
+  }
+}
+
+/**
+ * Sign out current user
+ */
+export async function signOutCurrentUser(): Promise<void> {
+  try {
+    await signOut(auth);
+  } catch (e) {
+    console.warn('Signout notice:', e);
+  }
+}
+
+/**
+ * Subscribe to Firebase Auth state changes
+ */
+export function listenToAuthState(onUserChanged: (user: FirebaseUser | null) => void) {
+  return onAuthStateChanged(auth, onUserChanged);
+}

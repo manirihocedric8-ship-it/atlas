@@ -87,39 +87,35 @@ const MainAppContent: React.FC = () => {
     return products.filter((p) => p.is_featured === 1).slice(0, 4);
   }, [products]);
 
-  // Category card definitions with icons and descriptions
+  // Category card definitions with icons (no description text per user request)
   const departmentCards = [
     {
       id: 'cat-kitchen',
       name: 'Kitchen & Cooking',
       icon: ChefHat,
-      color: 'bg-orange-50 text-orange-600 border-orange-200',
-      badge: 'Bestselling',
-      description: 'Electric induction cookers, espresso machines, heavy blenders & double-door fridges'
+      color: 'bg-orange-50 text-[#FF5000] border-orange-200',
+      badge: 'Bestselling'
     },
     {
       id: 'cat-commercial',
       name: 'Gas & Commercial Scales',
       icon: Gauge,
       color: 'bg-emerald-50 text-emerald-600 border-emerald-200',
-      badge: 'Certified',
-      description: 'Refillable 12kg cooking gas cylinders, 40kg digital balances & precision scales'
+      badge: 'Certified'
     },
     {
       id: 'cat-home',
       name: 'Home Living & Utility',
       icon: Sofa,
       color: 'bg-blue-50 text-blue-600 border-blue-200',
-      badge: 'Popular',
-      description: 'Folding ironing tables, steam irons, TV stands, armchairs & car wash spray guns'
+      badge: 'Popular'
     },
     {
       id: 'cat-electronics',
-      name: 'Electronics & Lighting',
+      name: 'Electronics & Sound',
       icon: Lightbulb,
       color: 'bg-purple-50 text-purple-600 border-purple-200',
-      badge: 'In Stock',
-      description: 'Surge extensions, 360° WiFi CCTV cameras, LED bulbs & Bluetooth party speakers'
+      badge: 'In Stock'
     }
   ];
 
@@ -186,7 +182,7 @@ const MainAppContent: React.FC = () => {
           />
 
           {/* 3. PROMINENT PRODUCT CATALOG DIRECTLY ON HOMEPAGE */}
-          <section id="catalog" className="py-10 lg:py-14 bg-white border-b border-slate-200">
+          <section id="catalog" className="py-6 sm:py-8 bg-white border-b border-slate-200">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
               {/* Section Title & Sort Controls */}
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
@@ -250,9 +246,9 @@ const MainAppContent: React.FC = () => {
                     setSelectedCategory('all');
                     setSearchQuery('');
                   }}
-                  className={`px-4 py-2.5 text-xs font-bold rounded-xl whitespace-nowrap transition-all cursor-pointer ${
+                  className={`px-4 py-2 text-xs font-black rounded-full whitespace-nowrap transition-all cursor-pointer ${
                     selectedCategory === 'all'
-                      ? 'bg-slate-900 text-white shadow-md'
+                      ? 'bg-[#FF5000] text-white shadow-sm ring-2 ring-orange-200'
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
                   }`}
                 >
@@ -267,9 +263,9 @@ const MainAppContent: React.FC = () => {
                         setSelectedCategory(c.id);
                         setSearchQuery('');
                       }}
-                      className={`px-4 py-2.5 text-xs font-bold rounded-xl whitespace-nowrap transition-all cursor-pointer ${
+                      className={`px-4 py-2 text-xs font-black rounded-full whitespace-nowrap transition-all cursor-pointer ${
                         selectedCategory === c.id
-                          ? 'bg-orange-600 text-white shadow-md ring-2 ring-orange-200'
+                          ? 'bg-[#FF5000] text-white shadow-sm ring-2 ring-orange-200'
                           : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
                       }`}
                     >
@@ -307,7 +303,7 @@ const MainAppContent: React.FC = () => {
                   </button>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4.5">
                   {filteredProducts.map((product) => (
                     <ProductCard
                       key={product.id}
@@ -322,26 +318,26 @@ const MainAppContent: React.FC = () => {
 
           {/* 4. Deals of the Week / Flash Deals Banner */}
           {dealProducts.length > 0 && (
-            <section id="deals" className="py-12 lg:py-16 bg-[#FFF7ED] border-b border-orange-200">
+            <section id="deals" className="py-10 lg:py-14 bg-[#FFF7ED] border-b border-orange-200">
               <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-6 gap-4">
                   <div>
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-200/80 text-orange-900 text-xs font-extrabold uppercase tracking-wider">
-                      <Flame className="w-3.5 h-3.5 text-orange-600" />
-                      <span>Special Offers & Deals of the Week</span>
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FF5000] text-white text-xs font-black uppercase tracking-wider">
+                      <Flame className="w-3.5 h-3.5 text-amber-300 animate-bounce" />
+                      <span>KiKUU Super Deals of the Week</span>
                     </div>
-                    <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1.5">
-                      Top Rated Appliances on Special Promotion
+                    <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-1.5">
+                      Top Rated Appliances on Special Flash Promotion
                     </h2>
                   </div>
 
-                  <div className="flex items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-orange-200 text-xs font-semibold text-slate-700 shadow-2xs">
-                    <Clock className="w-4 h-4 text-orange-600" />
-                    <span>Same-day dispatch available in Kigali</span>
+                  <div className="flex items-center gap-2 bg-white px-3.5 py-1.5 rounded-xl border border-orange-200 text-xs font-semibold text-slate-700 shadow-2xs">
+                    <Clock className="w-4 h-4 text-[#FF5000]" />
+                    <span>Same-day dispatch in Kigali</span>
                   </div>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4.5">
                   {dealProducts.map((product) => (
                     <ProductCard
                       key={product.id}
@@ -401,16 +397,13 @@ const MainAppContent: React.FC = () => {
                           </span>
                         </div>
                         <div>
-                          <h3 className="font-extrabold text-slate-900 text-base group-hover:text-orange-600 transition-colors">
+                          <h3 className="font-extrabold text-slate-900 text-base group-hover:text-[#FF5000] transition-colors">
                             {dept.name}
                           </h3>
-                          <p className="text-xs text-slate-500 mt-1 line-clamp-2 leading-relaxed">
-                            {dept.description}
-                          </p>
                         </div>
                       </div>
 
-                      <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-orange-600">
+                      <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-[#FF5000]">
                         <span>Browse Department ({count} items)</span>
                         <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                       </div>
