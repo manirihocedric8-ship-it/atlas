@@ -13,6 +13,7 @@ import { StaffLoginModal } from './components/StaffLoginModal.tsx';
 import { AdminDashboard } from './components/admin/AdminDashboard.tsx';
 import { WholesaleStoreModal } from './components/WholesaleStoreModal.tsx';
 import { AddProductModal } from './components/AddProductModal.tsx';
+import { LiveCartNotificationToast } from './components/LiveCartNotificationToast.tsx';
 import {
   Star,
   ShieldCheck,
@@ -446,7 +447,7 @@ const MainAppContent: React.FC = () => {
                   </div>
                   <h3 className="font-extrabold text-slate-900 text-sm">Fast Kigali Delivery</h3>
                   <p className="text-xs text-slate-500 leading-relaxed">
-                    Same-day express doorstep dispatch across Gasabo, Kicukiro, and Nyarugenge. Free delivery on orders over 100,000 RWF.
+                    Same-day express doorstep dispatch across Gasabo, Kicukiro, and Nyarugenge.
                   </p>
                 </div>
 
@@ -557,6 +558,9 @@ const MainAppContent: React.FC = () => {
         isOpen={isAddProductModalOpen}
         onClose={() => setIsAddProductModalOpen(false)}
       />
+
+      {/* Real-time Cart Activity Notification Toast for Admin & Shoppers */}
+      <LiveCartNotificationToast />
 
       {/* Clean Footer */}
       <Footer />

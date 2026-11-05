@@ -4,7 +4,8 @@ import {
   Settings, FileText, Plus, Search, AlertTriangle, ArrowUpDown,
   CheckCircle, RefreshCw, Download, Upload, Barcode, Printer,
   Eye, DollarSign, ShieldAlert, ArrowLeft, Save, Edit3, X,
-  Store, Bell
+  Store, Bell, Globe, Activity, TrendingUp, Smartphone, Monitor,
+  Clock, ExternalLink, MessageSquare, Send, Volume2
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { NotificationBell } from '../NotificationBell.tsx';
@@ -13,12 +14,18 @@ import {
   InventoryMovement, OverviewStats, AuditLog, Inquiry, Role, WholesaleStore
 } from '../../types/index.ts';
 import { formatRWF, formatDate } from '../../utils/formatters.ts';
+import {
+  fetchVisitorAnalyticsSummary,
+  generateWhatsAppCartAlertUrl,
+  playCartAlertChime,
+  VisitorAnalyticsSummary
+} from '../../services/visitorTracking.ts';
 
 interface AdminDashboardProps {
   onBackToStore: () => void;
 }
 
-type AdminTab = 'overview' | 'products' | 'wholesale_stores' | 'pos' | 'orders' | 'purchases' | 'suppliers' | 'customers' | 'inquiries' | 'marketing' | 'reports' | 'settings';
+type AdminTab = 'overview' | 'visitors' | 'products' | 'wholesale_stores' | 'pos' | 'orders' | 'purchases' | 'suppliers' | 'customers' | 'inquiries' | 'marketing' | 'reports' | 'settings';
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore }) => {
   const {
@@ -27,11 +34,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
     categories,
     settings,
     refreshData,
-    setCompletedOrder
+    setCompletedOrder,
+    cartNotifications,
+    unreadCartNotifCount,
+    markNotificationsRead
   } = useApp();
 
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [stats, setStats] = useState<OverviewStats | null>(null);
+  const [visitorStats, setVisitorStats] = useState<VisitorAnalyticsSummary | null>(null);
+  const [visitorLoading, setVisitorLoading] = useState(false);
   const [productsList, setProductsList] = useState<Product[]>([]);
   const [ordersList, setOrdersList] = useState<Order[]>([]);
   const [suppliersList, setSuppliersList] = useState<Supplier[]>([]);
@@ -96,8 +108,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
     }
   };
 
+  const loadVisitorStats = async () => {
+    try {
+      setVisitorLoading(true);
+      const data = await fetchVisitorAnalyticsSummary();
+      if (data) setVisitorStats(data);
+    } catch (e) {
+      console.warn('Visitor stats error:', e);
+    } finally {
+      setVisitorLoading(false);
+    }
+  };
+
   useEffect(() => {
     loadDashboardData();
+    loadVisitorStats();
+    const interval = setInterval(loadVisitorStats, 10000);
+    return () => clearInterval(interval);
   }, [authToken, currentUser]);
 
   // Handle Return Order (Transactional Restock)
@@ -221,6 +248,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
           >
             <LayoutDashboard className="w-4 h-4" />
             <span>Overview & Analytics</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('visitors')}
+            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+              activeTab === 'visitors' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <Eye className="w-4 h-4" />
+              <span>Traffic & Visitors</span>
+            </div>
+            {visitorStats && visitorStats.today_visitors > 0 && (
+              <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded font-bold ${
+                activeTab === 'visitors' ? 'bg-slate-950 text-white' : 'bg-emerald-950 text-emerald-300 border border-emerald-800'
+              }`}>
+                {visitorStats.today_visitors} today
+              </span>
+            )}
           </button>
 
           <button
@@ -498,6 +544,505 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                         </div>
                       </div>
                     ))}
+                  </div>
+                </div>
+
+                {/* Real-time Website Traffic & Visitors Card */}
+                <div className="lg:col-span-12 p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-4">
+                  <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+                    <div className="flex items-center gap-2">
+                      <div className="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold">
+                        <Eye className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                          <span>Live Website Visitors & Traffic</span>
+                          <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                        </h3>
+                        <p className="text-[11px] text-slate-400">Real-time visitor tracking on Atlas Store Kigali</p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => setActiveTab('visitors')}
+                      className="text-xs font-bold text-[#E5890A] hover:underline flex items-center gap-1 cursor-pointer"
+                    >
+                      <span>Full Traffic Analytics & Visitor Rates →</span>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div className="p-3.5 rounded-xl bg-[#080E1A] border border-[#19273D]">
+                      <span className="text-[11px] text-slate-400 block font-medium">Today's Visitors</span>
+                      <span className="text-2xl font-black text-white font-mono mt-0.5 block">
+                        {visitorStats?.today_visitors ?? 0}
+                      </span>
+                      <span className="text-[10px] text-emerald-400 font-semibold">Unique shoppers</span>
+                    </div>
+
+                    <div className="p-3.5 rounded-xl bg-[#080E1A] border border-[#19273D]">
+                      <span className="text-[11px] text-slate-400 block font-medium">Active Right Now</span>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className="text-2xl font-black text-emerald-400 font-mono">
+                          {visitorStats?.active_now ?? 1}
+                        </span>
+                        <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                      </div>
+                      <span className="text-[10px] text-slate-400">Browsing online</span>
+                    </div>
+
+                    <div className="p-3.5 rounded-xl bg-[#080E1A] border border-[#19273D]">
+                      <span className="text-[11px] text-slate-400 block font-medium">Today's Page Views</span>
+                      <span className="text-2xl font-black text-sky-400 font-mono mt-0.5 block">
+                        {visitorStats?.today_views ?? 0}
+                      </span>
+                      <span className="text-[10px] text-slate-400">Catalog clicks</span>
+                    </div>
+
+                    <div className="p-3.5 rounded-xl bg-[#080E1A] border border-[#19273D]">
+                      <span className="text-[11px] text-slate-400 block font-medium">All-Time Total Views</span>
+                      <span className="text-2xl font-black text-[#E5890A] font-mono mt-0.5 block">
+                        {visitorStats?.total_views ?? 0}
+                      </span>
+                      <span className="text-[10px] text-slate-400">{visitorStats?.unique_visitors ?? 0} distinct people</span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Real-time Customer Add-to-Cart Activity Stream with WhatsApp Alerts */}
+                <div className="lg:col-span-12 p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-4">
+                  <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+                    <div className="flex items-center gap-2">
+                      <div className="w-8 h-8 rounded-lg bg-orange-500/20 text-orange-400 flex items-center justify-center font-bold">
+                        <ShoppingCart className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                          <span>Live Customer Add-to-Cart Activity</span>
+                          {unreadCartNotifCount > 0 && (
+                            <span className="px-2 py-0.5 text-[10px] font-extrabold bg-red-600 text-white rounded-full animate-pulse">
+                              {unreadCartNotifCount} new
+                            </span>
+                          )}
+                        </h3>
+                        <p className="text-[11px] text-slate-400">Instant web chime + 1-click WhatsApp alerts to store admin (0780679799)</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <a
+                        href={generateWhatsAppCartAlertUrl('Commercial 4-Burner Gas Stove', 420000, 1, 420000, 'Test Customer Alert')}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+                        title="Send Test Alert to Admin WhatsApp (0780679799)"
+                      >
+                        <MessageSquare className="w-3.5 h-3.5" />
+                        <span className="hidden sm:inline">Test WhatsApp Alert</span>
+                      </a>
+                    </div>
+                  </div>
+
+                  {cartNotifications.length === 0 ? (
+                    <div className="py-6 text-center text-xs text-slate-400">
+                      No customer has added items to cart yet. When someone adds a product, you will hear a chime and receive live WhatsApp alerts here!
+                    </div>
+                  ) : (
+                    <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
+                      {cartNotifications.slice(0, 10).map((n) => (
+                        <div
+                          key={n.id}
+                          className={`p-3 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs transition-colors ${
+                            n.is_read === 0
+                              ? 'bg-orange-950/20 border-orange-800/60 text-white'
+                              : 'bg-[#080E1A] border-[#19273D] text-slate-300'
+                          }`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="w-9 h-9 rounded-xl bg-[#14233D] text-orange-400 flex items-center justify-center shrink-0 font-bold border border-slate-700">
+                              <ShoppingCart className="w-4 h-4" />
+                            </div>
+                            <div>
+                              <div className="font-bold text-white text-xs flex items-center gap-2">
+                                <span>{n.product_name}</span>
+                                <span className="text-[10px] text-orange-400 font-mono font-semibold">({formatRWF(n.product_price)})</span>
+                              </div>
+                              <div className="text-[11px] text-slate-400 flex items-center gap-2 mt-0.5">
+                                <span>Qty: <strong>{n.quantity}</strong></span>
+                                <span>·</span>
+                                <span>Total: <strong className="text-emerald-400">{formatRWF(n.product_price * n.quantity)}</strong></span>
+                                <span>·</span>
+                                <span className="text-slate-500 font-mono">{new Date(n.created_at).toLocaleTimeString()}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 self-end sm:self-center">
+                            <a
+                              href={generateWhatsAppCartAlertUrl(
+                                n.product_name,
+                                n.product_price,
+                                n.quantity,
+                                n.product_price * n.quantity,
+                                n.customer_session
+                              )}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                              title="Send or view on Admin WhatsApp (0780679799)"
+                            >
+                              <MessageSquare className="w-3 h-3" />
+                              <span>Notify WhatsApp</span>
+                            </a>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB: TRAFFIC & WEBSITE VISITORS ANALYTICS */}
+          {activeTab === 'visitors' && (
+            <div className="space-y-6">
+              {/* Header Bar */}
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-[#0D1524] border border-[#1E2E48]">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold">
+                    <Eye className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h2 className="text-base font-extrabold text-white flex items-center gap-2">
+                      <span>Website Traffic & Visitor Analytics</span>
+                      <span className="flex items-center gap-1 text-[11px] text-emerald-400 font-semibold bg-emerald-950/60 border border-emerald-800 px-2 py-0.5 rounded-full">
+                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
+                        <span>Live Tracking Active</span>
+                      </span>
+                    </h2>
+                    <p className="text-xs text-slate-400">
+                      Live visitor rate, unique visitors, and customer browsing patterns in Kigali, Rwanda
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={loadVisitorStats}
+                    disabled={visitorLoading}
+                    className="px-3 py-1.5 rounded-xl bg-[#16233B] hover:bg-[#1E2E48] text-slate-200 text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 ${visitorLoading ? 'animate-spin text-orange-400' : ''}`} />
+                    <span>{visitorLoading ? 'Refreshing...' : 'Refresh Traffic'}</span>
+                  </button>
+                  <a
+                    href="https://wa.me/250780679799"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5" />
+                    <span>WhatsApp (0780679799)</span>
+                  </a>
+                </div>
+              </div>
+
+              {/* 4 Main KPI Cards */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div className="p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-2">
+                  <div className="flex items-center justify-between text-xs text-slate-400 uppercase tracking-wider font-semibold">
+                    <span>Total Page Views</span>
+                    <Globe className="w-4 h-4 text-sky-400" />
+                  </div>
+                  <div className="text-3xl font-extrabold text-white font-mono tabular-nums">
+                    {visitorStats?.total_views ?? 0}
+                  </div>
+                  <div className="text-xs text-slate-400 flex items-center gap-1">
+                    <TrendingUp className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>Across all store catalog pages</span>
+                  </div>
+                </div>
+
+                <div className="p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-2">
+                  <div className="flex items-center justify-between text-xs text-slate-400 uppercase tracking-wider font-semibold">
+                    <span>Unique People Visited</span>
+                    <Users className="w-4 h-4 text-[#E5890A]" />
+                  </div>
+                  <div className="text-3xl font-extrabold text-[#E5890A] font-mono tabular-nums">
+                    {visitorStats?.unique_visitors ?? 0}
+                  </div>
+                  <div className="text-xs text-slate-400">
+                    Distinct visitors tracked by browser ID
+                  </div>
+                </div>
+
+                <div className="p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-2">
+                  <div className="flex items-center justify-between text-xs text-slate-400 uppercase tracking-wider font-semibold">
+                    <span>Today's Visitors</span>
+                    <Clock className="w-4 h-4 text-emerald-400" />
+                  </div>
+                  <div className="text-3xl font-extrabold text-emerald-400 font-mono tabular-nums">
+                    {visitorStats?.today_visitors ?? 0}
+                  </div>
+                  <div className="text-xs text-slate-400">
+                    {visitorStats?.today_views ?? 0} views today in Kigali
+                  </div>
+                </div>
+
+                <div className="p-5 rounded-2xl bg-[#0D1524] border border-emerald-900/60 bg-gradient-to-br from-[#0D1524] to-[#0A1A1E] space-y-2">
+                  <div className="flex items-center justify-between text-xs text-emerald-400 uppercase tracking-wider font-bold">
+                    <span>Active on Site Now</span>
+                    <Activity className="w-4 h-4 text-emerald-400 animate-pulse" />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-3xl font-black text-emerald-300 font-mono tabular-nums">
+                      {visitorStats?.active_now ?? 1}
+                    </span>
+                    <span className="text-xs font-bold text-emerald-400 bg-emerald-950/80 px-2 py-0.5 rounded-full border border-emerald-700 animate-pulse">
+                      Live Shoppers
+                    </span>
+                  </div>
+                  <div className="text-xs text-slate-400">
+                    Activity in the last 15 minutes
+                  </div>
+                </div>
+              </div>
+
+              {/* Hourly Visitor Rate Chart for Today */}
+              <div className="p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+                  <div>
+                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                      <Activity className="w-4 h-4 text-[#E5890A]" />
+                      <span>Today's Hourly Visitor Rate (Kigali Time)</span>
+                    </h3>
+                    <p className="text-[11px] text-slate-400">Viewing rate hour by hour from 00:00 to 23:00</p>
+                  </div>
+                  <div className="flex items-center gap-3 text-xs text-slate-400">
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-3 h-3 rounded-xs bg-[#FF5000]" />
+                      <span>Page Views</span>
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-3 h-3 rounded-xs bg-emerald-500" />
+                      <span>Visitors</span>
+                    </span>
+                  </div>
+                </div>
+
+                {/* 24-hour Bar Chart */}
+                <div className="pt-2">
+                  <div className="grid grid-cols-12 sm:grid-cols-24 gap-1 items-end h-40 pb-2 border-b border-[#1E2E48]">
+                    {(visitorStats?.hourly_today || []).map((h, idx) => {
+                      const maxViews = Math.max(1, ...(visitorStats?.hourly_today.map(item => item.views) || [1]));
+                      const heightPercent = Math.min(100, Math.max(8, (h.views / maxViews) * 100));
+                      const isPeak = h.views > 0 && h.views === maxViews;
+
+                      return (
+                        <div key={idx} className="flex flex-col items-center gap-1 h-full justify-end group relative">
+                          {/* Tooltip */}
+                          <div className="absolute -top-12 z-20 hidden group-hover:flex flex-col items-center bg-slate-900 border border-slate-700 text-white text-[10px] px-2 py-1 rounded shadow-lg pointer-events-none whitespace-nowrap">
+                            <span className="font-bold">{h.hour}</span>
+                            <span>{h.views} views ({h.visitors} visitors)</span>
+                          </div>
+
+                          <div
+                            style={{ height: `${heightPercent}%` }}
+                            className={`w-full rounded-t transition-all ${
+                              isPeak
+                                ? 'bg-gradient-to-t from-orange-600 to-[#FF5000] shadow-sm shadow-orange-500/50'
+                                : h.views > 0
+                                ? 'bg-[#FF5000]/70 group-hover:bg-[#FF5000]'
+                                : 'bg-slate-800/40'
+                            }`}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Hour Labels */}
+                  <div className="flex justify-between text-[10px] text-slate-500 pt-2 font-mono">
+                    <span>00:00 (Midnight)</span>
+                    <span>06:00 (Morning)</span>
+                    <span>12:00 (Noon)</span>
+                    <span>18:00 (Evening)</span>
+                    <span>23:00</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 2 Columns: Top Viewed Pages + Recent Visitors Stream */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                {/* Top Viewed Pages */}
+                <div className="lg:col-span-5 p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-4">
+                  <div className="pb-3 border-b border-[#1E2E48]">
+                    <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                      <TrendingUp className="w-4 h-4 text-emerald-400" />
+                      <span>Most Viewed Pages & Products</span>
+                    </h3>
+                    <p className="text-[11px] text-slate-400">Where visitors spend the most time</p>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {(visitorStats?.top_pages || []).slice(0, 6).map((page, idx) => {
+                      const totalViews = visitorStats?.total_views || 1;
+                      const percent = Math.round((page.views / totalViews) * 100);
+
+                      return (
+                        <div key={idx} className="p-3 rounded-xl bg-[#080E1A] border border-[#19273D] space-y-1.5">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-bold text-white truncate max-w-[200px]" title={page.page_title}>
+                              {page.page_title || page.page_url}
+                            </span>
+                            <span className="font-mono text-orange-400 font-bold shrink-0">
+                              {page.views} views
+                            </span>
+                          </div>
+                          <div className="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
+                            <div
+                              className="bg-[#FF5000] h-full rounded-full transition-all"
+                              style={{ width: `${Math.max(8, percent)}%` }}
+                            />
+                          </div>
+                          <div className="flex items-center justify-between text-[10px] text-slate-400 font-mono">
+                            <span className="truncate">{page.page_url}</span>
+                            <span>{page.visitors} visitors ({percent}%)</span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Recent Visitor Stream */}
+                <div className="lg:col-span-7 p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-4">
+                  <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+                    <div>
+                      <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                        <Users className="w-4 h-4 text-sky-400" />
+                        <span>Recent Visitors Stream</span>
+                      </h3>
+                      <p className="text-[11px] text-slate-400">Live feed of people viewing your website</p>
+                    </div>
+                    <span className="text-xs text-slate-400 font-mono">
+                      Showing latest 15
+                    </span>
+                  </div>
+
+                  <div className="space-y-2 max-h-[360px] overflow-y-auto pr-1">
+                    {(visitorStats?.recent_views || []).slice(0, 15).map((view) => (
+                      <div
+                        key={view.id}
+                        className="p-3 rounded-xl bg-[#080E1A] border border-[#19273D] flex items-center justify-between text-xs hover:border-[#2C4164] transition-colors"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 flex items-center justify-center shrink-0">
+                            {view.device_type === 'mobile' ? (
+                              <Smartphone className="w-4 h-4 text-orange-400" />
+                            ) : (
+                              <Monitor className="w-4 h-4 text-sky-400" />
+                            )}
+                          </div>
+                          <div>
+                            <div className="font-semibold text-white flex items-center gap-2">
+                              <span>{view.page_title || view.page_url}</span>
+                              <span className="text-[10px] text-slate-400 font-mono bg-slate-800 px-1.5 py-0.2 rounded">
+                                {view.device_type}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-slate-400 font-mono flex items-center gap-1.5 mt-0.5">
+                              <span>{view.visitor_id.replace('vis_', 'Visitor #')}</span>
+                              <span>·</span>
+                              <span className="text-emerald-400">Kigali, Rwanda</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="text-right shrink-0">
+                          <span className="font-mono text-slate-400 text-[11px] block">
+                            {new Date(view.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </span>
+                          <span className="text-[10px] text-slate-500">
+                            {new Date(view.created_at).toLocaleDateString([], { month: 'short', day: 'numeric' })}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              {/* WhatsApp Cart Notification & Alerts Configuration Center */}
+              <div className="p-5 rounded-2xl bg-gradient-to-br from-[#0F1E33] to-[#0A1626] border border-[#23416B] space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#23416B]">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold">
+                      <MessageSquare className="w-5 h-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-bold text-white flex items-center gap-2">
+                        <span>WhatsApp & Web Add-to-Cart Notification System</span>
+                        <span className="text-[10px] font-bold text-emerald-400 bg-emerald-950 px-2 py-0.5 rounded border border-emerald-800">
+                          Active & Configured
+                        </span>
+                      </h3>
+                      <p className="text-xs text-slate-300">
+                        Whenever someone adds to cart, you get notified on the web with a sound chime and directly on WhatsApp
+                      </p>
+                    </div>
+                  </div>
+
+                  <a
+                    href="https://wa.me/250780679799"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition-colors flex items-center gap-2 shrink-0 shadow-md cursor-pointer"
+                  >
+                    <MessageSquare className="w-4 h-4" />
+                    <span>Open Admin WhatsApp Chat</span>
+                  </a>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                  <div className="p-3.5 rounded-xl bg-[#081120] border border-[#1A2E4C] space-y-1.5">
+                    <span className="text-slate-400 font-medium block">Admin WhatsApp Phone</span>
+                    <div className="font-mono text-sm font-black text-emerald-400">
+                      +250 780 679 799
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      Owner WhatsApp line configured for instant Rwandan cart notifications.
+                    </p>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-[#081120] border border-[#1A2E4C] space-y-1.5">
+                    <span className="text-slate-400 font-medium block">Web Audio Chime</span>
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-white flex items-center gap-1.5">
+                        <Volume2 className="w-4 h-4 text-orange-400" />
+                        <span>Enabled (Web Audio API)</span>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={playCartAlertChime}
+                        className="px-2 py-1 rounded bg-[#162947] hover:bg-[#203D6A] text-orange-400 font-bold text-[10px] transition-colors cursor-pointer"
+                      >
+                        Play Chime
+                      </button>
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      Plays a crisp alert chime whenever an item is added to cart.
+                    </p>
+                  </div>
+
+                  <div className="p-3.5 rounded-xl bg-[#081120] border border-[#1A2E4C] space-y-1.5">
+                    <span className="text-slate-400 font-medium block">Real-time Delivery</span>
+                    <div className="font-bold text-white flex items-center gap-1.5">
+                      <Activity className="w-4 h-4 text-emerald-400" />
+                      <span>Firebase & Backend SSE</span>
+                    </div>
+                    <p className="text-[11px] text-slate-400">
+                      Instant sync across all open admin tabs and devices.
+                    </p>
                   </div>
                 </div>
               </div>

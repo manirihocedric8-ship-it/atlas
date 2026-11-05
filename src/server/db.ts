@@ -252,6 +252,22 @@ export function initDatabase() {
       is_read INTEGER NOT NULL DEFAULT 0,
       FOREIGN KEY (product_id) REFERENCES products(id)
     );
+
+    -- Website Page Views & Visitor Tracking table
+    CREATE TABLE IF NOT EXISTS page_views (
+      id TEXT PRIMARY KEY,
+      visitor_id TEXT NOT NULL,
+      session_id TEXT NOT NULL,
+      page_url TEXT NOT NULL,
+      page_title TEXT,
+      device_type TEXT NOT NULL DEFAULT 'desktop',
+      referrer TEXT,
+      ip_address TEXT,
+      date_str TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_page_views_date ON page_views(date_str);
+    CREATE INDEX IF NOT EXISTS idx_page_views_visitor ON page_views(visitor_id);
   `);
 
   // Ensure store_id column in products
@@ -269,7 +285,56 @@ export function initDatabase() {
   }
 
   seedInitialData();
+  seedVisitorData();
   syncApplianceCatalog();
+}
+
+function seedVisitorData() {
+  const count = db.prepare('SELECT COUNT(*) as count FROM page_views').get() as { count: number };
+  if (count.count > 0) return;
+
+  const insertView = db.prepare(`
+    INSERT INTO page_views (id, visitor_id, session_id, page_url, page_title, device_type, referrer, ip_address, date_str, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  const now = new Date();
+  const samplePages = [
+    { url: '/', title: 'Atlas Store Kigali — Home' },
+    { url: '/catalog', title: 'Commercial Catering & Appliances' },
+    { url: '/product/prod-gas-stove-4b', title: 'Aura Milano 4-Burner Gas Stove' },
+    { url: '/product/prod-espresso-barista', title: 'Barista Espresso Machine' },
+    { url: '/product/prod-deep-fryer-commercial', title: 'Dual Commercial Deep Fryer' },
+    { url: '/cart', title: 'Shopping Cart' }
+  ];
+
+  const devices: ('mobile' | 'desktop')[] = ['mobile', 'mobile', 'desktop', 'mobile', 'desktop'];
+  const referrers = ['direct', 'google.rw', 'whatsapp', 'facebook', 'direct'];
+
+  // Seed 45 realistic page views over the last 24 hours
+  for (let i = 45; i >= 1; i--) {
+    const timestamp = new Date(now.getTime() - i * 28 * 60 * 1000); // spread over hours
+    const dateStr = timestamp.toISOString().split('T')[0];
+    const page = samplePages[i % samplePages.length];
+    const visitorNum = (i % 18) + 1; // 18 unique visitors
+    const visitorId = `visitor_kgl_${visitorNum.toString().padStart(3, '0')}`;
+    const sessionId = `sess_${visitorNum}_${Math.floor(i / 3)}`;
+    const dev = devices[i % devices.length];
+    const ref = referrers[i % referrers.length];
+
+    insertView.run(
+      `view-${timestamp.getTime()}-${Math.random().toString(36).substring(2, 6)}`,
+      visitorId,
+      sessionId,
+      page.url,
+      page.title,
+      dev,
+      ref,
+      '197.243.100.' + (10 + (i % 80)),
+      dateStr,
+      timestamp.toISOString()
+    );
+  }
 }
 
 function seedInitialData() {

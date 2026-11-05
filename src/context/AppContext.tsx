@@ -9,6 +9,7 @@ import {
   markCartNotificationReadInFirestore,
   saveWholesaleStoreToFirestore
 } from '../services/firestoreSync.ts';
+import { trackPageView, playCartAlertChime } from '../services/visitorTracking.ts';
 
 interface AppContextType {
   language: Language;
@@ -50,6 +51,8 @@ interface AppContextType {
   setIsAddProductModalOpen: (open: boolean) => void;
   addWholesaleStore: (storeData: Partial<WholesaleStore>) => Promise<boolean>;
   isFirebaseConnected: boolean;
+  latestCartAlert: { product: Product; quantity: number } | null;
+  setLatestCartAlert: (alert: { product: Product; quantity: number } | null) => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -91,6 +94,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [unreadCartNotifCount, setUnreadCartNotifCount] = useState(0);
   const [isWholesaleModalOpen, setIsWholesaleModalOpen] = useState(false);
   const [isAddProductModalOpen, setIsAddProductModalOpen] = useState(false);
+  const [latestCartAlert, setLatestCartAlert] = useState<{ product: Product; quantity: number } | null>(null);
+
+  // Automatically track page visit on website open
+  useEffect(() => {
+    trackPageView();
+  }, []);
 
   // Sync cart to local storage
   useEffect(() => {
@@ -136,11 +145,18 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   // Real-time Firestore cart notification listener
   useEffect(() => {
+    let prevCount = 0;
     const unsubscribe = subscribeToFirestoreCartNotifications((firestoreNotifs) => {
       if (firestoreNotifs && firestoreNotifs.length > 0) {
         setCartNotifications(firestoreNotifs);
         const unreadCount = firestoreNotifs.filter(n => !n.is_read).length;
         setUnreadCartNotifCount(unreadCount);
+
+        // Sound alert chime if new cart notification arrives
+        if (unreadCount > prevCount && prevCount > 0) {
+          playCartAlertChime();
+        }
+        prevCount = unreadCount;
       }
     });
     return () => unsubscribe();
@@ -251,6 +267,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       is_read: 0,
       created_at: new Date().toISOString()
     };
+
+    // Play Web Audio chime & set live floating toast notification
+    playCartAlertChime();
+    setLatestCartAlert({ product, quantity });
 
     // Save to Firestore
     saveCartNotificationToFirestore(notifItem).catch((e) => console.warn('Firestore cart notif:', e));
@@ -374,7 +394,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         isAddProductModalOpen,
         setIsAddProductModalOpen,
         addWholesaleStore,
-        isFirebaseConnected: true
+        isFirebaseConnected: true,
+        latestCartAlert,
+        setLatestCartAlert
       }}
     >
       {children}

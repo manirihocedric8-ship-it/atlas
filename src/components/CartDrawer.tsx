@@ -305,7 +305,7 @@ export const CartDrawer: React.FC = () => {
                     <option value="Kicukiro">Kicukiro District (Kigali Express — 2,500 RWF)</option>
                     <option value="Nyarugenge">Nyarugenge District (Kigali Express — 2,500 RWF)</option>
                     <option value="Upcountry">Upcountry Provinces (Musanze, Huye, Rubavu — 6,000 RWF)</option>
-                    <option value="pickup">Self-Pickup at CHIC Showroom Nyarugenge (Free)</option>
+                    <option value="pickup">Self-Pickup at CHIC Showroom Nyarugenge (0 RWF)</option>
                   </select>
                 </div>
 
@@ -453,7 +453,7 @@ export const CartDrawer: React.FC = () => {
                 {step === 'checkout' && (
                   <div className="flex justify-between text-slate-600">
                     <span>Delivery ({district})</span>
-                    <span className="font-mono font-semibold tabular-nums">{deliveryFee === 0 ? 'FREE' : formatRWF(deliveryFee)}</span>
+                    <span className="font-mono font-semibold tabular-nums">{deliveryFee === 0 ? '0 RWF (In-Store Pickup)' : formatRWF(deliveryFee)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-base font-extrabold text-slate-900 pt-2 border-t border-slate-200">

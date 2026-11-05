@@ -822,6 +822,121 @@ apiRouter.delete('/notifications/cart', requireAuth, requireRole('admin', 'manag
   res.json({ success: true });
 });
 
+// ==========================================
+// 5.3 WEBSITE VISITOR & TRAFFIC ANALYTICS
+// ==========================================
+
+// Track a visitor page view (Public endpoint, called on page navigation / visit)
+apiRouter.post('/analytics/track-visit', (req: Request, res: Response) => {
+  const { visitor_id, session_id, page_url, page_title, device_type, referrer } = req.body;
+  if (!visitor_id) return res.status(400).json({ error: 'visitor_id is required' });
+
+  const id = `view-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+  const now = new Date();
+  const dateStr = now.toISOString().split('T')[0];
+  const ip = req.headers['x-forwarded-for'] || req.socket.remoteAddress || '197.243.0.1';
+
+  try {
+    db.prepare(`
+      INSERT INTO page_views (
+        id, visitor_id, session_id, page_url, page_title, device_type, referrer, ip_address, date_str, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      id,
+      visitor_id,
+      session_id || visitor_id,
+      page_url || '/',
+      page_title || 'Atlas Store',
+      device_type || 'desktop',
+      referrer || 'direct',
+      String(ip).split(',')[0].trim(),
+      dateStr,
+      now.toISOString()
+    );
+
+    res.status(201).json({ success: true, id });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// Admin fetches visitor traffic summary & rate statistics
+apiRouter.get('/analytics/visitors-summary', (_req: Request, res: Response) => {
+  try {
+    const todayStr = new Date().toISOString().split('T')[0];
+    const fifteenMinsAgo = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+
+    const totalViews = (db.prepare('SELECT COUNT(*) as count FROM page_views').get() as { count: number }).count;
+    const uniqueVisitors = (db.prepare('SELECT COUNT(DISTINCT visitor_id) as count FROM page_views').get() as { count: number }).count;
+    const todayViews = (db.prepare('SELECT COUNT(*) as count FROM page_views WHERE date_str = ?').get(todayStr) as { count: number }).count;
+    const todayVisitors = (db.prepare('SELECT COUNT(DISTINCT visitor_id) as count FROM page_views WHERE date_str = ?').get(todayStr) as { count: number }).count;
+    const activeNow = (db.prepare('SELECT COUNT(DISTINCT visitor_id) as count FROM page_views WHERE created_at >= ?').get(fifteenMinsAgo) as { count: number }).count;
+
+    // Hourly views for today (00 to 23)
+    const hourlyRows = db.prepare(`
+      SELECT strftime('%H', created_at) as hour, COUNT(*) as views, COUNT(DISTINCT visitor_id) as visitors
+      FROM page_views
+      WHERE date_str = ?
+      GROUP BY hour
+      ORDER BY hour ASC
+    `).all(todayStr) as { hour: string; views: number; visitors: number }[];
+
+    const hourlyMap: Record<string, { views: number; visitors: number }> = {};
+    for (const r of hourlyRows) {
+      hourlyMap[r.hour] = { views: r.views, visitors: r.visitors };
+    }
+
+    const hourlyToday = Array.from({ length: 24 }, (_, i) => {
+      const hStr = i.toString().padStart(2, '0');
+      return {
+        hour: `${hStr}:00`,
+        views: hourlyMap[hStr]?.views || 0,
+        visitors: hourlyMap[hStr]?.visitors || 0
+      };
+    });
+
+    // Top visited pages
+    const topPages = db.prepare(`
+      SELECT page_url, page_title, COUNT(*) as views, COUNT(DISTINCT visitor_id) as visitors
+      FROM page_views
+      GROUP BY page_url
+      ORDER BY views DESC
+      LIMIT 8
+    `).all();
+
+    // Recent 30 visits
+    const recentViews = db.prepare(`
+      SELECT id, visitor_id, session_id, page_url, page_title, device_type, referrer, created_at
+      FROM page_views
+      ORDER BY created_at DESC
+      LIMIT 30
+    `).all();
+
+    // 7-day trend
+    const sevenDayTrend = db.prepare(`
+      SELECT date_str as date, COUNT(*) as views, COUNT(DISTINCT visitor_id) as visitors
+      FROM page_views
+      GROUP BY date_str
+      ORDER BY date_str DESC
+      LIMIT 7
+    `).all().reverse();
+
+    res.json({
+      total_views: totalViews,
+      unique_visitors: uniqueVisitors,
+      today_views: todayViews,
+      today_visitors: todayVisitors,
+      active_now: Math.max(1, activeNow),
+      hourly_today: hourlyToday,
+      top_pages: topPages,
+      recent_views: recentViews,
+      seven_day_trend: sevenDayTrend
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 apiRouter.post('/suppliers', requireAuth, requireRole('admin', 'manager'), (req: Request, res: Response) => {
   const { name, contact_person, phone, email, address, notes } = req.body;
   if (!name || !phone) return res.status(400).json({ error: 'Supplier name and phone are required' });

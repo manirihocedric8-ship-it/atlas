@@ -64,7 +64,7 @@ export const Header: React.FC<HeaderProps> = ({
       {/* 1. Top Utility Announcement Bar */}
       <div className="bg-[#0F172A] text-slate-300 text-xs py-1.5 px-4 border-b border-slate-800">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-          {/* Left: Free delivery & Rwanda coverage */}
+          {/* Left: Rwanda coverage */}
           <div className="flex items-center gap-2 text-[11px] sm:text-xs">
             <span className="inline-flex items-center gap-1 text-orange-400 font-semibold">
               <Truck className="w-3.5 h-3.5" />
@@ -72,7 +72,7 @@ export const Header: React.FC<HeaderProps> = ({
             </span>
             <span className="hidden sm:inline text-slate-500">|</span>
             <span className="hidden sm:inline text-slate-300">
-              Free delivery on orders over 100,000 RWF across Gasabo, Kicukiro & Nyarugenge
+              Express doorstep dispatch across Gasabo, Kicukiro & Nyarugenge
             </span>
           </div>
 

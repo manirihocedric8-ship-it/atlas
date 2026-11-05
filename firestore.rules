@@ -56,5 +56,15 @@ service cloud.firestore {
       allow create: if request.resource.data.message is string;
       allow update, delete: if true;
     }
+
+    // Page views & visitor traffic tracking
+    match /page_views/{viewId} {
+      allow read, write: if true;
+    }
+
+    // Visitor statistics aggregate counters
+    match /visitor_stats/{statId} {
+      allow read, write: if true;
+    }
   }
 }

@@ -126,6 +126,32 @@
         "created_at": { "type": "string" }
       },
       "required": ["email", "fullName"]
+    },
+    "PageView": {
+      "title": "PageView",
+      "description": "Website page visit and shopper analytics record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "visitor_id": { "type": "string" },
+        "session_id": { "type": "string" },
+        "page_url": { "type": "string" },
+        "page_title": { "type": "string" },
+        "device_type": { "type": "string" },
+        "referrer": { "type": "string" },
+        "created_at": { "type": "string" }
+      },
+      "required": ["visitor_id", "page_url", "created_at"]
+    },
+    "VisitorStat": {
+      "title": "VisitorStat",
+      "description": "Aggregate website visitor metrics",
+      "type": "object",
+      "properties": {
+        "total_views": { "type": "number" },
+        "last_active_at": { "type": "string" },
+        "updated_at": { "type": "string" }
+      }
     }
   },
   "firestore": {
@@ -156,6 +182,14 @@
     "/inquiries/{inquiryId}": {
       "schema": "Inquiry",
       "description": "Customer messages and contact inquiries"
+    },
+    "/page_views/{viewId}": {
+      "schema": "PageView",
+      "description": "Website visitor page views and traffic analytics"
+    },
+    "/visitor_stats/{statId}": {
+      "schema": "VisitorStat",
+      "description": "Aggregate website traffic statistics"
     }
   }
 }
