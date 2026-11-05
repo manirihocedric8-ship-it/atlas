@@ -2,6 +2,13 @@ import React, { createContext, useContext, useState, useEffect, ReactNode, useCa
 import { Product, Category, CartItem, User, Order, BusinessSettings, Promotion, Role, WholesaleStore, CartNotification } from '../types/index.ts';
 import { Language, translations } from '../utils/formatters.ts';
 import { initialProducts, initialCategories, initialSettings } from '../data/initialCatalog.ts';
+import { 
+  seedProductsToFirestoreIfEmpty, 
+  saveCartNotificationToFirestore, 
+  subscribeToFirestoreCartNotifications, 
+  markCartNotificationReadInFirestore,
+  saveWholesaleStoreToFirestore
+} from '../services/firestoreSync.ts';
 
 interface AppContextType {
   language: Language;
@@ -42,6 +49,7 @@ interface AppContextType {
   isAddProductModalOpen: boolean;
   setIsAddProductModalOpen: (open: boolean) => void;
   addWholesaleStore: (storeData: Partial<WholesaleStore>) => Promise<boolean>;
+  isFirebaseConnected: boolean;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -105,7 +113,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         fetch('/api/wholesale/stores')
       ]);
 
-      if (prodRes.ok) setProducts(await prodRes.json());
+      if (prodRes.ok) {
+        const loadedProducts = await prodRes.json();
+        setProducts(loadedProducts);
+        // Sync catalog to Firebase Firestore
+        seedProductsToFirestoreIfEmpty(loadedProducts || initialProducts);
+      }
       if (catRes.ok) setCategories(await catRes.json());
       if (promoRes.ok) setPromotions(await promoRes.json());
       if (setRes.ok) setSettings(await setRes.json());
@@ -121,7 +134,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     refreshData();
   }, [refreshData]);
 
-  // Poll for admin cart notifications
+  // Real-time Firestore cart notification listener
+  useEffect(() => {
+    const unsubscribe = subscribeToFirestoreCartNotifications((firestoreNotifs) => {
+      if (firestoreNotifs && firestoreNotifs.length > 0) {
+        setCartNotifications(firestoreNotifs);
+        const unreadCount = firestoreNotifs.filter(n => !n.is_read).length;
+        setUnreadCartNotifCount(unreadCount);
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // Poll backend for cart notifications as redundancy
   const fetchCartNotifications = useCallback(async () => {
     try {
       const headers: Record<string, string> = {};
@@ -131,8 +156,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       const res = await fetch('/api/notifications/cart', { headers });
       if (res.ok) {
         const data = await res.json();
-        setCartNotifications(data.notifications || []);
-        setUnreadCartNotifCount(data.unread_count || 0);
+        if (data.notifications && data.notifications.length > 0) {
+          setCartNotifications(data.notifications);
+          setUnreadCartNotifCount(data.unread_count || 0);
+        }
       }
     } catch (_err) {
       // Ignore polling errors
@@ -141,12 +168,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   useEffect(() => {
     fetchCartNotifications();
-    const timer = setInterval(fetchCartNotifications, 5000);
+    const timer = setInterval(fetchCartNotifications, 8000);
     return () => clearInterval(timer);
   }, [fetchCartNotifications]);
 
   const markNotificationsRead = async () => {
     try {
+      // Mark in Firestore
+      for (const n of cartNotifications) {
+        if (!n.is_read) {
+          markCartNotificationReadInFirestore(n.id).catch(() => {});
+        }
+      }
+
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
       headers['x-staff-role'] = currentUser?.role || 'admin';
@@ -170,6 +204,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         body: JSON.stringify(storeData)
       });
       if (res.ok) {
+        const data = await res.json();
+        if (data.store) {
+          // Persist to Firestore
+          saveWholesaleStoreToFirestore(data.store).catch(() => {});
+        }
         await refreshData();
         return true;
       }
@@ -195,7 +234,27 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       }
     });
 
-    // Notify Admin in real-time that someone added product to cart!
+    // Notify Admin in real-time in both Backend & Firebase Firestore!
+    const notifItem: CartNotification = {
+      id: `cart-notif-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      product_id: product.id,
+      product_name: product.name,
+      product_sku: product.sku,
+      product_price: product.selling_price,
+      quantity,
+      customer_session: `Shopper from Kigali (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`,
+      customer_name: 'Online Shopper',
+      customer_phone: 'Kigali Web Visitor',
+      items_summary: `${quantity}x ${product.name} (${(product.selling_price * quantity).toLocaleString()} RWF)`,
+      item_count: quantity,
+      total_amount: product.selling_price * quantity,
+      is_read: 0,
+      created_at: new Date().toISOString()
+    };
+
+    // Save to Firestore
+    saveCartNotificationToFirestore(notifItem).catch((e) => console.warn('Firestore cart notif:', e));
+
     try {
       fetch('/api/notifications/cart', {
         method: 'POST',
@@ -203,7 +262,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         body: JSON.stringify({
           product_id: product.id,
           quantity,
-          customer_session: `Shopper from Kigali (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`
+          customer_session: notifItem.customer_session
         })
       }).then(() => {
         fetchCartNotifications();
@@ -314,7 +373,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         setIsWholesaleModalOpen,
         isAddProductModalOpen,
         setIsAddProductModalOpen,
-        addWholesaleStore
+        addWholesaleStore,
+        isFirebaseConnected: true
       }}
     >
       {children}

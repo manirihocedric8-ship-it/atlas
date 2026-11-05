@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Phone, Mail, MapPin, Clock, MessageCircle, Send, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
 import { validateRwandaPhone } from '../utils/formatters.ts';
+import { saveInquiryToFirestore } from '../services/firestoreSync.ts';
 
 export const ContactSection: React.FC = () => {
   const { settings } = useApp();
@@ -45,6 +46,17 @@ export const ContactSection: React.FC = () => {
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to submit inquiry');
+
+      // Save inquiry to Firebase Firestore
+      saveInquiryToFirestore({
+        id: data.inquiry?.id || `inq-${Date.now()}`,
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim() || null,
+        subject,
+        message: message.trim(),
+        created_at: new Date().toISOString()
+      }).catch((e) => console.warn('Firestore inquiry save:', e));
 
       setSuccessMsg(data.message || 'Inquiry sent! Our Kigali showroom team will respond promptly.');
       setName('');

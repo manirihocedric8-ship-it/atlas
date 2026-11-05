@@ -37,6 +37,11 @@ export interface CartNotification {
   customer_session: string;
   created_at: string;
   is_read: number;
+  customer_name?: string;
+  customer_phone?: string;
+  items_summary?: string;
+  item_count?: number;
+  total_amount?: number;
 }
 
 export interface Category {

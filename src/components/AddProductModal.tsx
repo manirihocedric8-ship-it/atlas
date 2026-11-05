@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Plus, Package, Image as ImageIcon, Sparkles, CheckCircle2 } from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
+import { saveProductToFirestore } from '../services/firestoreSync.ts';
 
 interface AddProductModalProps {
   isOpen: boolean;
@@ -94,6 +95,10 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, onClos
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data.error || 'Failed to add product');
+      }
+
+      if (data.product) {
+        saveProductToFirestore(data.product).catch((e) => console.warn('Firestore product save:', e));
       }
 
       await refreshData();

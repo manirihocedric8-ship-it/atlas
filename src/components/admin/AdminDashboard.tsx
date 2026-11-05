@@ -189,6 +189,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
         </div>
 
         <div className="flex items-center gap-3 text-xs">
+          <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-950/60 border border-emerald-800/60 text-emerald-300 text-[11px] font-mono">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span>Firebase: atlasstore-6fcc0</span>
+          </div>
+
           <button
             onClick={() => loadDashboardData()}
             className="p-1.5 rounded-lg bg-[#142033] hover:bg-[#1E2E48] text-slate-300 hover:text-white transition-colors flex items-center gap-1"

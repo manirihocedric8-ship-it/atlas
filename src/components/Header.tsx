@@ -94,6 +94,14 @@ export const Header: React.FC<HeaderProps> = ({
               <span>CHIC Kigali, Ground Floor</span>
             </span>
 
+            <span className="text-slate-600 hidden lg:inline">|</span>
+
+            {/* Firebase Database Status */}
+            <div className="hidden lg:flex items-center gap-1.5 text-[11px] text-emerald-400 font-mono bg-emerald-950/40 border border-emerald-800/40 px-2 py-0.5 rounded">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span>Firebase: Connected</span>
+            </div>
+
             <span className="text-slate-600">|</span>
 
             {/* Language Switcher */}

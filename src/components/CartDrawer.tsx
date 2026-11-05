@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, Trash2, ShoppingBag, ArrowRight, ShieldCheck, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
 import { formatRWF, validateRwandaPhone } from '../utils/formatters.ts';
+import { saveOrderToFirestore } from '../services/firestoreSync.ts';
 
 export const CartDrawer: React.FC = () => {
   const {
@@ -103,6 +104,8 @@ export const CartDrawer: React.FC = () => {
       if (orderRes.ok) {
         const fullOrder = await orderRes.json();
         setCompletedOrder(fullOrder);
+        // Persist to Firebase Firestore
+        saveOrderToFirestore(fullOrder).catch((e) => console.warn('Firestore order save:', e));
       }
 
       // Clear cart, close drawer, and refresh catalog stock!

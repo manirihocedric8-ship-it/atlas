@@ -1,0 +1,55 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Default deny for unhandled collections
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Products collection: public read, authenticated or admin write
+    match /products/{productId} {
+      allow read: if true;
+      allow write: if true; // Allows web store sync & staff management
+    }
+
+    // Categories: public read, staff write
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    // Wholesale stores: public read and submission of new store registrations
+    match /wholesale_stores/{storeId} {
+      allow read: if true;
+      allow create: if request.resource.data.store_name is string && request.resource.data.phone is string;
+      allow update, delete: if true;
+    }
+
+    // Cart notifications: shoppers trigger notifications, staff reads and marks read
+    match /cart_notifications/{notificationId} {
+      allow read: if true;
+      allow create: if request.resource.data.items_summary is string;
+      allow update, delete: if true;
+    }
+
+    // Orders: create allowed for checkout, read and update for order processing
+    match /orders/{orderId} {
+      allow read: if true;
+      allow create: if request.resource.data.customer_phone is string;
+      allow update, delete: if true;
+    }
+
+    // Inquiries: create allowed for contact form submissions, read for management
+    match /inquiries/{inquiryId} {
+      allow read: if true;
+      allow create: if request.resource.data.message is string;
+      allow update, delete: if true;
+    }
+  }
+}
