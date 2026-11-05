@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
-import { Product, Category, CartItem, User, Order, BusinessSettings, Promotion, Role } from '../types/index.ts';
+import { Product, Category, CartItem, User, Order, BusinessSettings, Promotion, Role, WholesaleStore, CartNotification } from '../types/index.ts';
 import { Language, translations } from '../utils/formatters.ts';
+import { initialProducts, initialCategories, initialSettings } from '../data/initialCatalog.ts';
 
 interface AppContextType {
   language: Language;
@@ -8,6 +9,7 @@ interface AppContextType {
   t: typeof translations['en'];
   products: Product[];
   categories: Category[];
+  wholesaleStores: WholesaleStore[];
   promotions: Promotion[];
   settings: BusinessSettings;
   cart: CartItem[];
@@ -32,16 +34,24 @@ interface AppContextType {
   setCompletedOrder: (order: Order | null) => void;
   refreshData: () => Promise<void>;
   isLoading: boolean;
+  cartNotifications: CartNotification[];
+  unreadCartNotifCount: number;
+  markNotificationsRead: () => Promise<void>;
+  isWholesaleModalOpen: boolean;
+  setIsWholesaleModalOpen: (open: boolean) => void;
+  isAddProductModalOpen: boolean;
+  setIsAddProductModalOpen: (open: boolean) => void;
+  addWholesaleStore: (storeData: Partial<WholesaleStore>) => Promise<boolean>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [language, setLanguage] = useState<Language>('en');
-  const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
+  const [products, setProducts] = useState<Product[]>(initialProducts);
+  const [categories, setCategories] = useState<Category[]>(initialCategories);
   const [promotions, setPromotions] = useState<Promotion[]>([]);
-  const [settings, setSettings] = useState<BusinessSettings>({});
+  const [settings, setSettings] = useState<BusinessSettings>(initialSettings);
   const [cart, setCart] = useState<CartItem[]>(() => {
     try {
       const saved = localStorage.getItem('atlas_cart');
@@ -68,6 +78,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [completedOrder, setCompletedOrder] = useState<Order | null>(null);
   const [isLoading, setIsLoading] = useState(false);
 
+  const [wholesaleStores, setWholesaleStores] = useState<WholesaleStore[]>([]);
+  const [cartNotifications, setCartNotifications] = useState<CartNotification[]>([]);
+  const [unreadCartNotifCount, setUnreadCartNotifCount] = useState(0);
+  const [isWholesaleModalOpen, setIsWholesaleModalOpen] = useState(false);
+  const [isAddProductModalOpen, setIsAddProductModalOpen] = useState(false);
+
   // Sync cart to local storage
   useEffect(() => {
     try {
@@ -81,17 +97,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const refreshData = useCallback(async () => {
     try {
       setIsLoading(true);
-      const [prodRes, catRes, promoRes, setRes] = await Promise.all([
+      const [prodRes, catRes, promoRes, setRes, storeRes] = await Promise.all([
         fetch('/api/products?activeOnly=true'),
         fetch('/api/categories'),
         fetch('/api/marketing/promotions'),
-        fetch('/api/settings')
+        fetch('/api/settings'),
+        fetch('/api/wholesale/stores')
       ]);
 
       if (prodRes.ok) setProducts(await prodRes.json());
       if (catRes.ok) setCategories(await catRes.json());
       if (promoRes.ok) setPromotions(await promoRes.json());
       if (setRes.ok) setSettings(await setRes.json());
+      if (storeRes.ok) setWholesaleStores(await storeRes.json());
     } catch (err) {
       console.error('Failed to load initial store data:', err);
     } finally {
@@ -102,6 +120,65 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   useEffect(() => {
     refreshData();
   }, [refreshData]);
+
+  // Poll for admin cart notifications
+  const fetchCartNotifications = useCallback(async () => {
+    try {
+      const headers: Record<string, string> = {};
+      if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+      headers['x-staff-role'] = currentUser?.role || 'admin';
+
+      const res = await fetch('/api/notifications/cart', { headers });
+      if (res.ok) {
+        const data = await res.json();
+        setCartNotifications(data.notifications || []);
+        setUnreadCartNotifCount(data.unread_count || 0);
+      }
+    } catch (_err) {
+      // Ignore polling errors
+    }
+  }, [authToken, currentUser]);
+
+  useEffect(() => {
+    fetchCartNotifications();
+    const timer = setInterval(fetchCartNotifications, 5000);
+    return () => clearInterval(timer);
+  }, [fetchCartNotifications]);
+
+  const markNotificationsRead = async () => {
+    try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+      headers['x-staff-role'] = currentUser?.role || 'admin';
+
+      await fetch('/api/notifications/cart/mark-read', {
+        method: 'POST',
+        headers
+      });
+      setUnreadCartNotifCount(0);
+      setCartNotifications((prev) => prev.map((n) => ({ ...n, is_read: 1 })));
+    } catch (err) {
+      console.error('Failed to mark notifications read:', err);
+    }
+  };
+
+  const addWholesaleStore = async (storeData: Partial<WholesaleStore>): Promise<boolean> => {
+    try {
+      const res = await fetch('/api/wholesale/stores', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(storeData)
+      });
+      if (res.ok) {
+        await refreshData();
+        return true;
+      }
+      return false;
+    } catch (e) {
+      console.error('Failed to register wholesale store:', e);
+      return false;
+    }
+  };
 
   const addToCart = (product: Product, quantity = 1) => {
     setCart((prev) => {
@@ -117,6 +194,24 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         return [...prev, { product, quantity: initialQty }];
       }
     });
+
+    // Notify Admin in real-time that someone added product to cart!
+    try {
+      fetch('/api/notifications/cart', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          product_id: product.id,
+          quantity,
+          customer_session: `Shopper from Kigali (${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })})`
+        })
+      }).then(() => {
+        fetchCartNotifications();
+      }).catch((e) => console.error('Cart notification failed:', e));
+    } catch (_e) {
+      // Non-blocking notification
+    }
+
     setIsCartOpen(true);
   };
 
@@ -187,6 +282,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         t,
         products,
         categories,
+        wholesaleStores,
         promotions,
         settings,
         cart,
@@ -210,7 +306,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         completedOrder,
         setCompletedOrder,
         refreshData,
-        isLoading
+        isLoading,
+        cartNotifications,
+        unreadCartNotifCount,
+        markNotificationsRead,
+        isWholesaleModalOpen,
+        setIsWholesaleModalOpen,
+        isAddProductModalOpen,
+        setIsAddProductModalOpen,
+        addWholesaleStore
       }}
     >
       {children}

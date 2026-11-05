@@ -323,7 +323,7 @@ export const CartDrawer: React.FC = () => {
                 <div>
                   <label className="block text-slate-700 font-bold mb-2">Payment Option in Rwanda</label>
                   <div className="space-y-2">
-                    <label className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
+                    <label className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
                       paymentMethod === 'momo' ? 'border-orange-500 bg-orange-50/50' : 'border-slate-200 bg-white'
                     }`}>
                       <input
@@ -332,15 +332,26 @@ export const CartDrawer: React.FC = () => {
                         value="momo"
                         checked={paymentMethod === 'momo'}
                         onChange={() => setPaymentMethod('momo')}
-                        className="text-orange-600"
+                        className="text-orange-600 mt-1"
                       />
                       <div className="flex-1">
-                        <div className="font-bold text-slate-900">MTN Mobile Money (MoMo)</div>
-                        <div className="text-[11px] text-slate-500">Dial: {settings.momo_merchant_code || '*182*8*1*889900#'}</div>
+                        <div className="font-bold text-slate-900 flex items-center justify-between">
+                          <span>MTN Mobile Money (MoMo)</span>
+                          <span className="text-[10px] bg-yellow-100 text-yellow-800 px-1.5 py-0.5 rounded font-bold">RECOMMENDED</span>
+                        </div>
+                        <div className="text-xs font-mono font-bold text-slate-900 mt-0.5">
+                          Pay to: <span className="text-orange-600">0780679799</span>
+                        </div>
+                        <div className="text-[11px] text-slate-600">
+                          Account: <strong>Cedric Maniriho</strong> / Atlas Store
+                        </div>
+                        <div className="text-[10px] text-slate-500 mt-0.5 font-mono">
+                          Dial code: *182*8*1*0780679799#
+                        </div>
                       </div>
                     </label>
 
-                    <label className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
+                    <label className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
                       paymentMethod === 'airtel' ? 'border-orange-500 bg-orange-50/50' : 'border-slate-200 bg-white'
                     }`}>
                       <input
@@ -349,32 +360,20 @@ export const CartDrawer: React.FC = () => {
                         value="airtel"
                         checked={paymentMethod === 'airtel'}
                         onChange={() => setPaymentMethod('airtel')}
-                        className="text-orange-600"
+                        className="text-orange-600 mt-1"
                       />
                       <div className="flex-1">
                         <div className="font-bold text-slate-900">Airtel Money</div>
-                        <div className="text-[11px] text-slate-500">Send to official merchant number</div>
+                        <div className="text-xs font-mono font-bold text-slate-900 mt-0.5">
+                          Pay to: <span className="text-orange-600">0780679799</span>
+                        </div>
+                        <div className="text-[11px] text-slate-600">
+                          Account: <strong>Cedric Maniriho</strong>
+                        </div>
                       </div>
                     </label>
 
-                    <label className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                      paymentMethod === 'bank_transfer' ? 'border-orange-500 bg-orange-50/50' : 'border-slate-200 bg-white'
-                    }`}>
-                      <input
-                        type="radio"
-                        name="paymentMethod"
-                        value="bank_transfer"
-                        checked={paymentMethod === 'bank_transfer'}
-                        onChange={() => setPaymentMethod('bank_transfer')}
-                        className="text-orange-600"
-                      />
-                      <div className="flex-1">
-                        <div className="font-bold text-slate-900">Bank of Kigali (BK Transfer)</div>
-                        <div className="text-[11px] text-slate-500">{settings.bank_account_info || 'BK A/C: 00045-09887766-12'}</div>
-                      </div>
-                    </label>
-
-                    <label className={`flex items-center gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
+                    <label className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
                       paymentMethod === 'cash' ? 'border-orange-500 bg-orange-50/50' : 'border-slate-200 bg-white'
                     }`}>
                       <input
@@ -383,13 +382,50 @@ export const CartDrawer: React.FC = () => {
                         value="cash"
                         checked={paymentMethod === 'cash'}
                         onChange={() => setPaymentMethod('cash')}
-                        className="text-orange-600"
+                        className="text-orange-600 mt-1"
                       />
                       <div className="flex-1">
                         <div className="font-bold text-slate-900">Cash on Delivery / Pickup</div>
-                        <div className="text-[11px] text-slate-500">Inspect goods in Kigali before paying</div>
+                        <div className="text-[11px] text-slate-500">Pay after inspecting your appliances in Kigali</div>
                       </div>
                     </label>
+
+                    <label className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
+                      paymentMethod === 'bank_transfer' ? 'border-orange-500 bg-orange-50/50' : 'border-slate-200 bg-white'
+                    }`}>
+                      <input
+                        type="radio"
+                        name="paymentMethod"
+                        value="bank_transfer"
+                        checked={paymentMethod === 'bank_transfer'}
+                        onChange={() => setPaymentMethod('bank_transfer')}
+                        className="text-orange-600 mt-1"
+                      />
+                      <div className="flex-1">
+                        <div className="font-bold text-slate-900">Bank of Kigali (BK Transfer)</div>
+                        <div className="text-[11px] text-slate-500">{settings.bank_account_info || 'BK A/C: 00045-09887766-12'}</div>
+                      </div>
+                    </label>
+                  </div>
+
+                  {/* Call Help Box */}
+                  <div className="mt-3 p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1 text-xs">
+                    <div className="font-bold text-slate-800 flex items-center justify-between">
+                      <span>Need Assistance with Order or Payment?</span>
+                      <span className="text-[10px] text-emerald-600 font-bold uppercase">Online Now</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-slate-600">
+                      <span>Call / WhatsApp Help:</span>
+                      <a href="tel:+250780679799" className="font-mono font-bold text-orange-600 hover:underline">
+                        0780679799
+                      </a>
+                    </div>
+                    <div className="flex items-center gap-1.5 text-slate-600">
+                      <span>Support Email:</span>
+                      <a href="mailto:manirihocedric8@gmail.com" className="font-mono text-slate-700 hover:underline">
+                        manirihocedric8@gmail.com
+                      </a>
+                    </div>
                   </div>
                 </div>
               </form>

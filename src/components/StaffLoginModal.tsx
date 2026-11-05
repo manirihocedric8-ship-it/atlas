@@ -83,6 +83,12 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
       title: 'Stockkeeper / Logistics',
       desc: 'Goods receipt from suppliers, warehouse audits & stock adjustments',
       email: 'stock@atlasstore.rw'
+    },
+    {
+      role: 'wholesaler',
+      title: 'Wholesale Partner / Importer',
+      desc: 'Manage wholesale store products, supplier supplies & inventory dropship',
+      email: 'wholesale@atlasstore.rw'
     }
   ];
 

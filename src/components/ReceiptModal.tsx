@@ -55,7 +55,10 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ order, onClose }) =>
               {settings.address || 'CHIC Building, Ground Floor, KN 2 St, Nyarugenge, Kigali'}
             </p>
             <p className="text-xs text-slate-400 print:text-slate-600 font-mono">
-              Phone: {settings.phone || '+250 788 900 100'} · TIN: 108922340
+              Call / WhatsApp: {settings.phone || '0780679799'} · Email: {settings.email || 'manirihocedric8@gmail.com'}
+            </p>
+            <p className="text-[11px] text-slate-500 font-mono">
+              MoMo / Airtel Payment: 0780679799 (Cedric Maniriho) · TIN: 108922340
             </p>
           </div>
 

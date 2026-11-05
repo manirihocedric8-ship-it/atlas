@@ -3,12 +3,14 @@ import {
   LayoutDashboard, Package, ShoppingCart, Truck, Users,
   Settings, FileText, Plus, Search, AlertTriangle, ArrowUpDown,
   CheckCircle, RefreshCw, Download, Upload, Barcode, Printer,
-  Eye, DollarSign, ShieldAlert, ArrowLeft, Save, Edit3, X
+  Eye, DollarSign, ShieldAlert, ArrowLeft, Save, Edit3, X,
+  Store, Bell
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
+import { NotificationBell } from '../NotificationBell.tsx';
 import {
   Product, Category, Order, Supplier, Customer, PurchaseOrder,
-  InventoryMovement, OverviewStats, AuditLog, Inquiry, Role
+  InventoryMovement, OverviewStats, AuditLog, Inquiry, Role, WholesaleStore
 } from '../../types/index.ts';
 import { formatRWF, formatDate } from '../../utils/formatters.ts';
 
@@ -16,7 +18,7 @@ interface AdminDashboardProps {
   onBackToStore: () => void;
 }
 
-type AdminTab = 'overview' | 'products' | 'pos' | 'orders' | 'purchases' | 'suppliers' | 'customers' | 'inquiries' | 'marketing' | 'reports' | 'settings';
+type AdminTab = 'overview' | 'products' | 'wholesale_stores' | 'pos' | 'orders' | 'purchases' | 'suppliers' | 'customers' | 'inquiries' | 'marketing' | 'reports' | 'settings';
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore }) => {
   const {
@@ -195,6 +197,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span className="hidden sm:inline">Refresh</span>
           </button>
+          <NotificationBell onOpenDashboard={() => {}} />
           <span className="text-slate-400 hidden sm:inline">
             Logged in: <strong className="text-white">{currentUser?.fullName}</strong>
           </span>
@@ -232,6 +235,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                 {stats.low_stock_count} low
               </span>
             )}
+          </button>
+
+          <button
+            onClick={() => setActiveTab('wholesale_stores')}
+            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+              activeTab === 'wholesale_stores' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <Store className="w-4 h-4" />
+              <span>Wholesale Stores</span>
+            </div>
           </button>
 
           <button
@@ -613,6 +628,72 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                     </tbody>
                   </table>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {/* TAB 2.5: WHOLESALE STORES DIRECTORY */}
+          {activeTab === 'wholesale_stores' && (
+            <div className="space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3 border-b border-[#1E2E48] gap-3">
+                <div>
+                  <h3 className="text-base font-bold text-white flex items-center gap-2">
+                    <Store className="w-5 h-5 text-[#E5890A]" />
+                    <span>Wholesale Stores & Distributor Network</span>
+                  </h3>
+                  <p className="text-xs text-slate-400 mt-0.5">
+                    Authorized wholesale stores and importers supplying equipment through Atlas Store
+                  </p>
+                </div>
+                <button
+                  onClick={() => setIsAddSupplierOpen(true)}
+                  className="px-4 py-2 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm self-start sm:self-auto"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Register Wholesale Partner</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {suppliersList.map((supp) => (
+                  <div key={supp.id} className="p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="p-2.5 rounded-xl bg-[#E5890A]/10 border border-[#E5890A]/20 text-[#E5890A]">
+                        <Store className="w-5 h-5" />
+                      </div>
+                      <span className="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800">
+                        Authorized Store
+                      </span>
+                    </div>
+
+                    <div>
+                      <h4 className="font-bold text-white text-sm">{supp.name}</h4>
+                      <p className="text-xs text-slate-400 mt-0.5">{supp.contact_person}</p>
+                    </div>
+
+                    <div className="space-y-1.5 text-xs text-slate-300 pt-2 border-t border-[#19273D]">
+                      <div className="flex items-center gap-2">
+                        <span className="text-slate-500">Phone:</span>
+                        <span className="font-mono font-semibold text-white">{supp.phone}</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="text-slate-500">Location:</span>
+                        <span className="truncate">{supp.address}</span>
+                      </div>
+                      {supp.email && (
+                        <div className="flex items-center gap-2">
+                          <span className="text-slate-500">Email:</span>
+                          <span className="truncate text-slate-400">{supp.email}</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="pt-2 flex items-center justify-between text-xs">
+                      <span className="text-slate-400">Balance:</span>
+                      <span className="font-mono font-bold text-[#E5890A]">{formatRWF(supp.balance_owed)}</span>
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           )}

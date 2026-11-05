@@ -19,8 +19,11 @@ initDatabase();
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
-// Serve assets folder
+// Serve static assets folders
 app.use('/src/assets', express.static(path.resolve(__dirname, 'src/assets')));
+app.use('/assets', express.static(path.resolve(__dirname, 'public/assets')));
+app.use('/assets', express.static(path.resolve(__dirname, 'src/assets')));
+app.use(express.static(path.resolve(__dirname, 'public')));
 
 // Mount API routes
 app.use('/api', apiRouter);

@@ -11,6 +11,8 @@ import { ContactSection } from './components/ContactSection.tsx';
 import { Footer } from './components/Footer.tsx';
 import { StaffLoginModal } from './components/StaffLoginModal.tsx';
 import { AdminDashboard } from './components/admin/AdminDashboard.tsx';
+import { WholesaleStoreModal } from './components/WholesaleStoreModal.tsx';
+import { AddProductModal } from './components/AddProductModal.tsx';
 import {
   Star,
   ShieldCheck,
@@ -25,7 +27,9 @@ import {
   ShoppingBag,
   Sparkles,
   CheckCircle2,
-  Clock
+  Clock,
+  Store,
+  Plus
 } from 'lucide-react';
 import { formatRWF } from './utils/formatters.ts';
 
@@ -39,7 +43,11 @@ const MainAppContent: React.FC = () => {
     completedOrder,
     setCompletedOrder,
     addToCart,
-    settings
+    settings,
+    isWholesaleModalOpen,
+    setIsWholesaleModalOpen,
+    isAddProductModalOpen,
+    setIsAddProductModalOpen
   } = useApp();
 
   const [currentView, setCurrentView] = useState<'store' | 'admin'>('store');
@@ -90,7 +98,7 @@ const MainAppContent: React.FC = () => {
       description: 'Electric induction cookers, espresso machines, heavy blenders & double-door fridges'
     },
     {
-      id: 'cat-gas-commercial',
+      id: 'cat-commercial',
       name: 'Gas & Commercial Scales',
       icon: Gauge,
       color: 'bg-emerald-50 text-emerald-600 border-emerald-200',
@@ -98,7 +106,7 @@ const MainAppContent: React.FC = () => {
       description: 'Refillable 12kg cooking gas cylinders, 40kg digital balances & precision scales'
     },
     {
-      id: 'cat-home-living',
+      id: 'cat-home',
       name: 'Home Living & Utility',
       icon: Sofa,
       color: 'bg-blue-50 text-blue-600 border-blue-200',
@@ -106,7 +114,7 @@ const MainAppContent: React.FC = () => {
       description: 'Folding ironing tables, steam irons, TV stands, armchairs & car wash spray guns'
     },
     {
-      id: 'cat-lighting-audio',
+      id: 'cat-electronics',
       name: 'Electronics & Lighting',
       icon: Lightbulb,
       color: 'bg-purple-50 text-purple-600 border-purple-200',
@@ -177,7 +185,176 @@ const MainAppContent: React.FC = () => {
             onSelectCategory={handleSelectDepartment}
           />
 
-          {/* 3. Shop by Department / Category Grid */}
+          {/* 3. PROMINENT PRODUCT CATALOG DIRECTLY ON HOMEPAGE */}
+          <section id="catalog" className="py-10 lg:py-14 bg-white border-b border-slate-200">
+            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+              {/* Section Title & Sort Controls */}
+              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+                <div>
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-100 text-orange-900 text-xs font-extrabold uppercase tracking-wider mb-2">
+                    <Sparkles className="w-3.5 h-3.5 text-orange-600" />
+                    <span>Store Catalog & Products</span>
+                  </div>
+                  <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                    {selectedCategory === 'all'
+                      ? 'All Appliances & Equipment'
+                      : categories.find((c) => c.id === selectedCategory)?.name || 'Filtered Products'}
+                  </h2>
+                  <p className="text-xs sm:text-sm text-slate-500 mt-1">
+                    Showing {filteredProducts.length} verified item{filteredProducts.length === 1 ? '' : 's'} with 12-month warranty & same-day Kigali delivery
+                  </p>
+                </div>
+
+                {/* Actions: Sort dropdown + Add Product & Wholesale buttons */}
+                <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+                  <button
+                    onClick={() => setIsAddProductModalOpen(true)}
+                    className="px-3.5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                    title="Add new product to store catalog"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Add Product</span>
+                  </button>
+
+                  <button
+                    onClick={() => setIsWholesaleModalOpen(true)}
+                    className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                    title="Wholesalers and distributors can add their store"
+                  >
+                    <Store className="w-3.5 h-3.5 text-amber-400" />
+                    <span>Wholesale Store</span>
+                  </button>
+
+                  {/* Sort dropdown */}
+                  <div className="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 shadow-2xs">
+                    <ArrowUpDown className="w-4 h-4 text-slate-500" />
+                    <span className="text-xs text-slate-500 font-medium">Sort:</span>
+                    <select
+                      value={sortBy}
+                      onChange={(e) => setSortBy(e.target.value)}
+                      className="text-xs font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer"
+                    >
+                      <option value="featured">Featured First</option>
+                      <option value="price_asc">Price: Low to High</option>
+                      <option value="price_desc">Price: High to Low</option>
+                      <option value="newest">Newest Arrivals</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Category Segmented Quick Filter Tabs */}
+              <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+                <button
+                  onClick={() => {
+                    setSelectedCategory('all');
+                    setSearchQuery('');
+                  }}
+                  className={`px-4 py-2.5 text-xs font-bold rounded-xl whitespace-nowrap transition-all cursor-pointer ${
+                    selectedCategory === 'all'
+                      ? 'bg-slate-900 text-white shadow-md'
+                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
+                  }`}
+                >
+                  All Products ({products.length})
+                </button>
+                {categories.map((c) => {
+                  const count = products.filter((p) => p.category_id === c.id).length;
+                  return (
+                    <button
+                      key={c.id}
+                      onClick={() => {
+                        setSelectedCategory(c.id);
+                        setSearchQuery('');
+                      }}
+                      className={`px-4 py-2.5 text-xs font-bold rounded-xl whitespace-nowrap transition-all cursor-pointer ${
+                        selectedCategory === c.id
+                          ? 'bg-orange-600 text-white shadow-md ring-2 ring-orange-200'
+                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
+                      }`}
+                    >
+                      {c.name} ({count})
+                    </button>
+                  );
+                })}
+              </div>
+
+              {/* Active Search Filter Badge */}
+              {searchQuery && (
+                <div className="flex items-center gap-2 bg-orange-50 border border-orange-200 text-orange-900 px-3.5 py-1.5 rounded-lg text-xs w-fit">
+                  <span>Searching for: <strong>"{searchQuery}"</strong></span>
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    className="ml-2 font-bold text-orange-700 hover:text-orange-900 underline cursor-pointer"
+                  >
+                    Clear Search
+                  </button>
+                </div>
+              )}
+
+              {/* Product Grid */}
+              {filteredProducts.length === 0 ? (
+                <div className="py-20 text-center space-y-3 bg-slate-50 rounded-2xl border border-slate-200 shadow-2xs">
+                  <p className="text-slate-600 text-sm font-medium">No products match your current search or category filter.</p>
+                  <button
+                    onClick={() => {
+                      setSearchQuery('');
+                      setSelectedCategory('all');
+                    }}
+                    className="px-4 py-2 text-xs font-bold rounded-lg bg-orange-600 text-white hover:bg-orange-700 transition-colors cursor-pointer"
+                  >
+                    Reset Store Catalog
+                  </button>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                  {filteredProducts.map((product) => (
+                    <ProductCard
+                      key={product.id}
+                      product={product}
+                      onViewDetails={setViewingProduct}
+                    />
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* 4. Deals of the Week / Flash Deals Banner */}
+          {dealProducts.length > 0 && (
+            <section id="deals" className="py-12 lg:py-16 bg-[#FFF7ED] border-b border-orange-200">
+              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+                <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
+                  <div>
+                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-200/80 text-orange-900 text-xs font-extrabold uppercase tracking-wider">
+                      <Flame className="w-3.5 h-3.5 text-orange-600" />
+                      <span>Special Offers & Deals of the Week</span>
+                    </div>
+                    <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1.5">
+                      Top Rated Appliances on Special Promotion
+                    </h2>
+                  </div>
+
+                  <div className="flex items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-orange-200 text-xs font-semibold text-slate-700 shadow-2xs">
+                    <Clock className="w-4 h-4 text-orange-600" />
+                    <span>Same-day dispatch available in Kigali</span>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+                  {dealProducts.map((product) => (
+                    <ProductCard
+                      key={product.id}
+                      product={product}
+                      onViewDetails={setViewingProduct}
+                    />
+                  ))}
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* 5. Shop by Department / Category Grid */}
           <section className="py-12 bg-white border-b border-slate-200">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
               <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-3">
@@ -193,7 +370,7 @@ const MainAppContent: React.FC = () => {
                   onClick={() => handleSelectDepartment('all')}
                   className="text-xs font-bold text-orange-600 hover:text-orange-700 flex items-center gap-1 cursor-pointer transition-colors"
                 >
-                  <span>View All 17 Products</span>
+                  <span>View All {products.length} Products</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
               </div>
@@ -234,160 +411,13 @@ const MainAppContent: React.FC = () => {
                       </div>
 
                       <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-orange-600">
-                        <span>Browse Department</span>
+                        <span>Browse Department ({count} items)</span>
                         <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                       </div>
                     </button>
                   );
                 })}
               </div>
-            </div>
-          </section>
-
-          {/* 4. Deals of the Week / Flash Deals Banner */}
-          {dealProducts.length > 0 && (
-            <section id="deals" className="py-12 lg:py-16 bg-[#FFF7ED] border-b border-orange-200">
-              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-                <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
-                  <div>
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-200/80 text-orange-900 text-xs font-extrabold uppercase tracking-wider">
-                      <Flame className="w-3.5 h-3.5 text-orange-600" />
-                      <span>Special Offers & Deals of the Week</span>
-                    </div>
-                    <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1.5">
-                      Top Rated Appliances on Special Promotion
-                    </h2>
-                  </div>
-
-                  <div className="flex items-center gap-2 bg-white px-3.5 py-2 rounded-xl border border-orange-200 text-xs font-semibold text-slate-700 shadow-2xs">
-                    <Clock className="w-4 h-4 text-orange-600" />
-                    <span>Same-day dispatch available in Kigali</span>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                  {dealProducts.map((product) => (
-                    <ProductCard
-                      key={product.id}
-                      product={product}
-                      onViewDetails={setViewingProduct}
-                    />
-                  ))}
-                </div>
-              </div>
-            </section>
-          )}
-
-          {/* 5. Complete Product Catalog Section */}
-          <section id="catalog" className="py-12 lg:py-16 bg-[#F8FAFC] border-b border-slate-200">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
-              {/* Section Title & Sort */}
-              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-                <div>
-                  <div className="text-xs uppercase tracking-wider text-orange-600 font-extrabold">
-                    Store Inventory
-                  </div>
-                  <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight mt-1">
-                    {selectedCategory === 'all'
-                      ? 'All Appliances & Equipment'
-                      : categories.find((c) => c.id === selectedCategory)?.name || 'Filtered Products'}
-                  </h2>
-                  <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                    Showing {filteredProducts.length} verified item{filteredProducts.length === 1 ? '' : 's'} available for immediate Kigali delivery
-                  </p>
-                </div>
-
-                {/* Sort dropdown */}
-                <div className="flex items-center gap-2 self-start md:self-auto bg-white px-3 py-1.5 rounded-xl border border-slate-200 shadow-2xs">
-                  <ArrowUpDown className="w-4 h-4 text-slate-500" />
-                  <span className="text-xs text-slate-500 font-medium">Sort by:</span>
-                  <select
-                    value={sortBy}
-                    onChange={(e) => setSortBy(e.target.value)}
-                    className="text-xs font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer"
-                  >
-                    <option value="featured">Featured First</option>
-                    <option value="price_asc">Price: Low to High</option>
-                    <option value="price_desc">Price: High to Low</option>
-                    <option value="newest">Newest Arrivals</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Category Segmented Tabs */}
-              <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
-                <button
-                  onClick={() => {
-                    setSelectedCategory('all');
-                    setSearchQuery('');
-                  }}
-                  className={`px-4 py-2 text-xs font-bold rounded-xl whitespace-nowrap transition-colors cursor-pointer ${
-                    selectedCategory === 'all'
-                      ? 'bg-slate-900 text-white shadow-xs'
-                      : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
-                  }`}
-                >
-                  All Products ({products.length})
-                </button>
-                {categories.map((c) => {
-                  const count = products.filter((p) => p.category_id === c.id).length;
-                  return (
-                    <button
-                      key={c.id}
-                      onClick={() => {
-                        setSelectedCategory(c.id);
-                        setSearchQuery('');
-                      }}
-                      className={`px-4 py-2 text-xs font-bold rounded-xl whitespace-nowrap transition-colors cursor-pointer ${
-                        selectedCategory === c.id
-                          ? 'bg-orange-600 text-white shadow-xs'
-                          : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
-                      }`}
-                    >
-                      {c.name} ({count})
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Active Search Filter Badge */}
-              {searchQuery && (
-                <div className="flex items-center gap-2 bg-orange-50 border border-orange-200 text-orange-900 px-3 py-1.5 rounded-lg text-xs w-fit">
-                  <span>Searching for: <strong>"{searchQuery}"</strong></span>
-                  <button
-                    onClick={() => setSearchQuery('')}
-                    className="ml-2 font-bold text-orange-700 hover:text-orange-900 underline cursor-pointer"
-                  >
-                    Clear Search
-                  </button>
-                </div>
-              )}
-
-              {/* Product Grid */}
-              {filteredProducts.length === 0 ? (
-                <div className="py-20 text-center space-y-3 bg-white rounded-2xl border border-slate-200 shadow-2xs">
-                  <p className="text-slate-600 text-sm font-medium">No products match your current search or category filter.</p>
-                  <button
-                    onClick={() => {
-                      setSearchQuery('');
-                      setSelectedCategory('all');
-                    }}
-                    className="px-4 py-2 text-xs font-bold rounded-lg bg-orange-600 text-white hover:bg-orange-700 transition-colors cursor-pointer"
-                  >
-                    Reset Store Catalog
-                  </button>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                  {filteredProducts.map((product) => (
-                    <ProductCard
-                      key={product.id}
-                      product={product}
-                      onViewDetails={setViewingProduct}
-                    />
-                  ))}
-                </div>
-              )}
             </div>
           </section>
 
@@ -521,6 +551,18 @@ const MainAppContent: React.FC = () => {
       {/* Staff Login & RBAC Modal */}
       <StaffLoginModal
         onOpenDashboard={() => setCurrentView('admin')}
+      />
+
+      {/* Wholesaler Add Store Modal */}
+      <WholesaleStoreModal
+        isOpen={isWholesaleModalOpen}
+        onClose={() => setIsWholesaleModalOpen(false)}
+      />
+
+      {/* Admin / Wholesaler Add Product Modal */}
+      <AddProductModal
+        isOpen={isAddProductModalOpen}
+        onClose={() => setIsAddProductModalOpen(false)}
       />
 
       {/* Clean Footer */}

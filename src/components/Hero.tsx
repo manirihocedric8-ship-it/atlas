@@ -22,11 +22,13 @@ export const Hero: React.FC<HeroProps> = ({ onExplore, onSelectCategory }) => {
   const { products, addToCart, settings, promotions } = useApp();
 
   const activePromo = promotions.find((p) => p.is_active === 1);
-  const gasCylinder = products.find((p) => p.id === 'prod-gas-cylinder');
-  const electricCooker = products.find((p) => p.id === 'prod-electric-cooker');
-  const espressoMachine = products.find((p) => p.id === 'prod-espresso-machine');
+  const gasCylinder = products.find((p) => p.id === 'prod-gas-cylinder') || products[0];
+  const electricCooker = products.find((p) => p.id === 'prod-electric-cooker') || products[1];
+  const espressoMachine = products.find((p) => p.id === 'prod-espresso-machine') || products[2];
 
-  const whatsappNum = (settings.whatsapp || '250788900100').replace(/[^0-9]/g, '');
+  const whatsappNum = (settings.whatsapp || '250780679799').startsWith('250')
+    ? (settings.whatsapp || '250780679799').replace(/[^0-9]/g, '')
+    : `250${(settings.whatsapp || '0780679799').replace(/^0/, '')}`;
 
   return (
     <div className="bg-gradient-to-b from-slate-100/80 via-white to-slate-50 border-b border-slate-200">
@@ -103,6 +105,13 @@ export const Hero: React.FC<HeroProps> = ({ onExplore, onSelectCategory }) => {
                   <img
                     src={gasCylinder.image_url}
                     alt={gasCylinder.name}
+                    onError={(e) => {
+                      if (gasCylinder.image_url.startsWith('/src/assets/')) {
+                        e.currentTarget.src = gasCylinder.image_url.replace('/src/assets/', '/assets/');
+                      } else if (gasCylinder.image_url.startsWith('/assets/')) {
+                        e.currentTarget.src = gasCylinder.image_url.replace('/assets/', '/src/assets/');
+                      }
+                    }}
                     className="w-full h-full object-contain group-hover:scale-105 transition-transform"
                     referrerPolicy="no-referrer"
                   />
@@ -145,6 +154,13 @@ export const Hero: React.FC<HeroProps> = ({ onExplore, onSelectCategory }) => {
                   <img
                     src={electricCooker.image_url}
                     alt={electricCooker.name}
+                    onError={(e) => {
+                      if (electricCooker.image_url.startsWith('/src/assets/')) {
+                        e.currentTarget.src = electricCooker.image_url.replace('/src/assets/', '/assets/');
+                      } else if (electricCooker.image_url.startsWith('/assets/')) {
+                        e.currentTarget.src = electricCooker.image_url.replace('/assets/', '/src/assets/');
+                      }
+                    }}
                     className="w-full h-full object-contain group-hover:scale-105 transition-transform"
                     referrerPolicy="no-referrer"
                   />

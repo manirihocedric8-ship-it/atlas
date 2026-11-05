@@ -30,7 +30,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onViewDetails
 
   const handleWhatsAppOrder = (e: React.MouseEvent) => {
     e.stopPropagation();
-    const phone = (settings.whatsapp || '250788900100').replace(/[^0-9]/g, '');
+    const phone = (settings.whatsapp || '250780679799').startsWith('250')
+      ? (settings.whatsapp || '250780679799').replace(/[^0-9]/g, '')
+      : `250${(settings.whatsapp || '0780679799').replace(/^0/, '')}`;
     const message = encodeURIComponent(
       `Hello Atlas Store, I want to order "${product.name}" (SKU: ${product.sku}) priced at ${formatRWF(product.selling_price)}. Please confirm availability for Kigali delivery.`
     );
@@ -48,7 +50,16 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onViewDetails
           <img
             src={product.image_url}
             alt={product.name}
-            onError={() => setImageError(true)}
+            onError={(e) => {
+              const currentSrc = e.currentTarget.src;
+              if (product.image_url.startsWith('/src/assets/')) {
+                e.currentTarget.src = product.image_url.replace('/src/assets/', '/assets/');
+              } else if (product.image_url.startsWith('/assets/')) {
+                e.currentTarget.src = product.image_url.replace('/assets/', '/src/assets/');
+              } else {
+                setImageError(true);
+              }
+            }}
             referrerPolicy="no-referrer"
             className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
           />
@@ -98,6 +109,13 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onViewDetails
             <span className="text-slate-500 font-semibold">{product.brand}</span>
             <span className="font-mono text-[10px] text-slate-400">{product.sku}</span>
           </div>
+
+          {/* Wholesale Store tag if partner store product */}
+          {product.store_name && (
+            <div className="text-[10px] font-bold text-amber-700 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-md w-fit mb-1.5 flex items-center gap-1">
+              <span>🏪 {product.store_name}</span>
+            </div>
+          )}
 
           {/* Product Name */}
           <h3 className="text-sm font-bold text-slate-900 group-hover:text-orange-600 transition-colors line-clamp-2 leading-snug mb-2">

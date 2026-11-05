@@ -222,7 +222,51 @@ export function initDatabase() {
       details TEXT,
       created_at TEXT NOT NULL
     );
+
+    -- Wholesale Stores table (Wholesalers & Distributors in Rwanda)
+    CREATE TABLE IF NOT EXISTS wholesale_stores (
+      id TEXT PRIMARY KEY,
+      store_name TEXT NOT NULL,
+      owner_name TEXT NOT NULL,
+      phone TEXT NOT NULL,
+      email TEXT NOT NULL,
+      tin_number TEXT,
+      district TEXT NOT NULL,
+      address TEXT NOT NULL,
+      store_type TEXT NOT NULL CHECK(store_type IN ('importer', 'distributor', 'factory_rep', 'retail_chain')),
+      description TEXT,
+      is_verified INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL
+    );
+
+    -- Admin Cart Notifications table (real-time notification when anyone adds product to cart)
+    CREATE TABLE IF NOT EXISTS cart_notifications (
+      id TEXT PRIMARY KEY,
+      product_id TEXT NOT NULL,
+      product_name TEXT NOT NULL,
+      product_sku TEXT NOT NULL,
+      product_price INTEGER NOT NULL,
+      quantity INTEGER NOT NULL DEFAULT 1,
+      customer_session TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      is_read INTEGER NOT NULL DEFAULT 0,
+      FOREIGN KEY (product_id) REFERENCES products(id)
+    );
   `);
+
+  // Ensure store_id column in products
+  try {
+    db.exec('ALTER TABLE products ADD COLUMN store_id TEXT REFERENCES wholesale_stores(id);');
+  } catch (_e) {
+    // Column already exists
+  }
+
+  // Ensure store_id in users
+  try {
+    db.exec('ALTER TABLE users ADD COLUMN store_id TEXT;');
+  } catch (_e) {
+    // Column already exists
+  }
 
   seedInitialData();
   syncApplianceCatalog();
@@ -309,10 +353,11 @@ function seedInitialData() {
   const insertSetting = db.prepare('INSERT OR REPLACE INTO business_settings (key, value) VALUES (?, ?)');
   const defaultSettings: Record<string, string> = {
     business_name: 'Atlas Store Rwanda',
-    tagline: 'Appliances, Cooking Gas, Kitchenware & Electronics Hub',
-    phone: '+250 788 900 100',
-    whatsapp: '+250788900100',
-    email: 'info@atlasstore.rw',
+    tagline: 'Appliances, Cooking Gas, Kitchenware & Equipment Hub',
+    phone: '0780679799',
+    whatsapp: '0780679799',
+    callhelp: '0780679799',
+    email: 'manirihocedric8@gmail.com',
     address: 'CHIC Building, Ground Floor Suite G-12, KN 2 St, Nyarugenge, Kigali, Rwanda',
     opening_hours: 'Monday – Saturday: 08:00 – 20:30 | Sunday: 10:00 – 17:00',
     currency: 'RWF',
@@ -320,13 +365,53 @@ function seedInitialData() {
     delivery_fee_kigali: '2500',
     delivery_fee_upcountry: '6000',
     logo_text: 'ATLAS STORE',
-    momo_merchant_code: '*182*8*1*889900#',
+    momo_merchant_code: '*182*8*1*0780679799#',
+    momo_number: '0780679799',
+    momo_name: 'Cedric Maniriho / Atlas Store',
+    airtel_number: '0780679799',
+    airtel_name: 'Cedric Maniriho',
     bank_account_info: 'Bank of Kigali (BK) - Atlas Retail Ltd - A/C: 00045-09887766-12',
     allow_negative_stock: '0',
     low_stock_threshold_default: '5',
     about_mission: 'Atlas Store is your trusted destination in Kigali for cooking gas cylinders, electric cookers, refrigeration, commercial weighing scales, blenders, furniture, and verified home appliances with full local warranty.',
     about_founded: '2021'
   };
+
+  // Seed Initial Wholesale Stores
+  const insertStore = db.prepare(`
+    INSERT OR IGNORE INTO wholesale_stores (id, store_name, owner_name, phone, email, tin_number, district, address, store_type, description, is_verified, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  insertStore.run(
+    'store-chic-flagship',
+    'Atlas Main Hardware & Appliance Depot',
+    'Cedric Maniriho',
+    '0780679799',
+    'manirihocedric8@gmail.com',
+    '109845321',
+    'Nyarugenge',
+    'CHIC Building, Ground Floor Suite G-12, Kigali',
+    'distributor',
+    'Main flagship store and wholesale distribution hub in Kigali Central.',
+    1,
+    now
+  );
+
+  insertStore.run(
+    'store-gikondo-wholesale',
+    'Gikondo Commercial Appliance Wholesalers',
+    'Fabrice Mugisha',
+    '0788654321',
+    'orders@gikondowholesale.rw',
+    '108765432',
+    'Kicukiro',
+    'Gikondo Industrial Park, Warehouse 4B, Kigali',
+    'importer',
+    'Direct container imports of heavy-duty kitchen equipment, blenders & commercial scales.',
+    1,
+    now
+  );
 
   for (const [k, v] of Object.entries(defaultSettings)) {
     insertSetting.run(k, v);
@@ -336,7 +421,55 @@ function seedInitialData() {
 function syncApplianceCatalog() {
   const now = new Date().toISOString();
 
-  // Purge electronics like computers, phones, and smartwatches
+  // Ensure business settings are up to date
+  const updateSetting = db.prepare('INSERT OR REPLACE INTO business_settings (key, value) VALUES (?, ?)');
+  updateSetting.run('phone', '0780679799');
+  updateSetting.run('whatsapp', '0780679799');
+  updateSetting.run('callhelp', '0780679799');
+  updateSetting.run('email', 'manirihocedric8@gmail.com');
+  updateSetting.run('momo_merchant_code', '*182*8*1*0780679799#');
+  updateSetting.run('momo_number', '0780679799');
+  updateSetting.run('momo_name', 'Cedric Maniriho / Atlas Store');
+  updateSetting.run('airtel_number', '0780679799');
+  updateSetting.run('airtel_name', 'Cedric Maniriho');
+
+  // Seed Initial Wholesale Stores
+  const insertStore = db.prepare(`
+    INSERT OR IGNORE INTO wholesale_stores (id, store_name, owner_name, phone, email, tin_number, district, address, store_type, description, is_verified, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `);
+
+  insertStore.run(
+    'store-chic-flagship',
+    'Atlas Main Hardware & Appliance Depot',
+    'Cedric Maniriho',
+    '0780679799',
+    'manirihocedric8@gmail.com',
+    '109845321',
+    'Nyarugenge',
+    'CHIC Building, Ground Floor Suite G-12, Kigali',
+    'distributor',
+    'Main flagship store and wholesale distribution hub in Kigali Central.',
+    1,
+    now
+  );
+
+  insertStore.run(
+    'store-gikondo-wholesale',
+    'Gikondo Commercial Appliance Wholesalers',
+    'Fabrice Mugisha',
+    '0788654321',
+    'orders@gikondowholesale.rw',
+    '108765432',
+    'Kicukiro',
+    'Gikondo Industrial Park, Warehouse 4B, Kigali',
+    'importer',
+    'Direct container imports of heavy-duty kitchen equipment, blenders & commercial scales.',
+    1,
+    now
+  );
+
+  // Purge electronics like computers, phones, smartwatches, and headsets
   const deprecatedProductIds = [
     'prod-titan-x',
     'prod-aurora-14',
@@ -354,6 +487,15 @@ function syncApplianceCatalog() {
     db.prepare('DELETE FROM inventory_movements WHERE product_id = ?').run(id);
     db.prepare('DELETE FROM products WHERE id = ?').run(id);
   }
+
+  // Delete any accidental items containing phone, laptop, or headset
+  db.prepare(`
+    DELETE FROM products 
+    WHERE LOWER(name) LIKE '%laptop%' 
+       OR LOWER(name) LIKE '%headset%' 
+       OR LOWER(name) LIKE '%headphone%' 
+       OR LOWER(name) LIKE '%smartwatch%'
+  `).run();
 
   const deprecatedCategories = [
     'cat-smartphones',
@@ -515,7 +657,7 @@ function syncApplianceCatalog() {
       stock_quantity: 25,
       min_stock_level: 6,
       is_featured: 0,
-      image_url: '/src/assets/images/prod_steam_iron_1792663361824.jpg'
+      image_url: '/src/assets/images/prod_iron_table_1793085091239.jpg'
     },
     {
       id: 'prod-carwash-gun',
@@ -545,7 +687,7 @@ function syncApplianceCatalog() {
       stock_quantity: 38,
       min_stock_level: 8,
       is_featured: 0,
-      image_url: '/src/assets/images/prod_electric_cooker_1792663327882.jpg'
+      image_url: '/src/assets/images/prod_egg_pan_1793085080690.jpg'
     },
     {
       id: 'prod-plastic-chairs',
@@ -560,7 +702,7 @@ function syncApplianceCatalog() {
       stock_quantity: 40,
       min_stock_level: 10,
       is_featured: 0,
-      image_url: '/src/assets/images/hero_storefront_1792661874567.jpg'
+      image_url: '/src/assets/images/prod_plastic_chairs_1793085069918.jpg'
     },
     {
       id: 'prod-tv-stand',
@@ -575,7 +717,7 @@ function syncApplianceCatalog() {
       stock_quantity: 11,
       min_stock_level: 3,
       is_featured: 0,
-      image_url: '/src/assets/images/product_ultrabook_laptop_1792661874874.jpg'
+      image_url: '/src/assets/images/prod_tv_stand_1793085007414.jpg'
     },
     {
       id: 'prod-extension-cable',
@@ -590,7 +732,7 @@ function syncApplianceCatalog() {
       stock_quantity: 50,
       min_stock_level: 12,
       is_featured: 0,
-      image_url: '/src/assets/images/product_flagship_phone_1792661875230.jpg'
+      image_url: '/src/assets/images/prod_extension_cable_1793085018608.jpg'
     },
     {
       id: 'prod-cctv-camera',
@@ -605,7 +747,7 @@ function syncApplianceCatalog() {
       stock_quantity: 22,
       min_stock_level: 5,
       is_featured: 0,
-      image_url: '/src/assets/images/product_flagship_phone_1792661875230.jpg'
+      image_url: '/src/assets/images/prod_cctv_camera_1793085030526.jpg'
     },
     {
       id: 'prod-led-bulbs',
@@ -620,22 +762,22 @@ function syncApplianceCatalog() {
       stock_quantity: 65,
       min_stock_level: 15,
       is_featured: 0,
-      image_url: '/src/assets/images/product_flagship_phone_1792661875230.jpg'
+      image_url: '/src/assets/images/prod_led_bulb_1793085041521.jpg'
     },
     {
       id: 'prod-party-speaker',
-      name: 'Atlas SoundPro 60W Wireless Bluetooth Party Speaker',
+      name: 'Atlas SoundPro 60W Wireless Bluetooth Party Boombox Speaker',
       sku: 'ATL-ELC-027',
       barcode: '600980034116',
       category_id: 'cat-electronics',
       brand: 'Atlas Audio',
-      description: '60W portable party speaker with dual punchy bass radiators, wireless karaoke microphone, vibrant RGB music light rings, USB/TF playback, and 12-hour rechargeable battery.',
+      description: '60W portable party boombox speaker with dual punchy bass radiators, wireless microphone, vibrant RGB music light rings, USB/TF playback, and 12-hour rechargeable battery.',
       purchase_cost: 55000,
       selling_price: 85000,
       stock_quantity: 16,
       min_stock_level: 4,
       is_featured: 1,
-      image_url: '/src/assets/images/product_anc_headphones_1792661891604.jpg'
+      image_url: '/src/assets/images/prod_party_speaker_1793085054051.jpg'
     }
   ];
 

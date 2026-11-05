@@ -82,29 +82,29 @@ export const Footer: React.FC = () => {
 
           {/* Contact Details */}
           <div className="space-y-2">
-            <h4 className="font-bold text-white uppercase tracking-wider text-[11px]">Customer Support</h4>
+            <h4 className="font-bold text-white uppercase tracking-wider text-[11px]">Customer & Call Help</h4>
             <div className="space-y-1.5">
               <div className="flex items-center gap-2">
-                <Phone className="w-3.5 h-3.5 text-orange-400" />
-                <a href={`tel:${settings.phone || '+250788900100'}`} className="text-white hover:text-orange-400 font-mono transition-colors">
-                  {settings.phone || '+250 788 900 100'}
+                <Phone className="w-3.5 h-3.5 text-orange-400 shrink-0" />
+                <a href="tel:+250780679799" className="text-white hover:text-orange-400 font-mono font-bold transition-colors">
+                  {settings.phone || '0780679799'}
                 </a>
               </div>
               <div className="flex items-center gap-2">
-                <span className="w-3.5 h-3.5 text-emerald-400 text-center font-bold">W</span>
+                <span className="w-3.5 h-3.5 text-emerald-400 text-center font-bold shrink-0">W</span>
                 <a
-                  href={`https://wa.me/${(settings.whatsapp || '250788900100').replace(/[^0-9]/g, '')}`}
+                  href="https://wa.me/250780679799"
                   target="_blank"
                   rel="noreferrer"
                   className="text-emerald-400 hover:underline font-mono"
                 >
-                  {settings.whatsapp || '+250 788 900 100'}
+                  WhatsApp: 0780679799
                 </a>
               </div>
               <div className="flex items-center gap-2">
-                <Mail className="w-3.5 h-3.5 text-slate-400" />
-                <a href={`mailto:${settings.email || 'info@atlasstore.rw'}`} className="text-slate-300 hover:text-white font-mono transition-colors">
-                  {settings.email || 'info@atlasstore.rw'}
+                <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <a href="mailto:manirihocedric8@gmail.com" className="text-slate-300 hover:text-white font-mono transition-colors">
+                  {settings.email || 'manirihocedric8@gmail.com'}
                 </a>
               </div>
             </div>
@@ -147,13 +147,13 @@ export const Footer: React.FC = () => {
           <div>
             © {new Date().getFullYear()} {settings.business_name || 'Atlas Store Rwanda'}. All rights reserved. Prices in Rwandan Francs (RWF).
           </div>
-          <div className="flex items-center gap-3">
-            <span className="text-[10px] uppercase font-bold text-slate-500">Accepted Payments:</span>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="text-[10px] uppercase font-bold text-slate-400">Payment: 0780679799 (Cedric Maniriho)</span>
             <span className="px-2 py-0.5 rounded bg-yellow-950 text-yellow-300 border border-yellow-800/60 font-bold text-[10px]">
-              MTN MoMo
+              MTN MoMo: 0780679799
             </span>
             <span className="px-2 py-0.5 rounded bg-red-950 text-red-300 border border-red-800/60 font-bold text-[10px]">
-              Airtel Money
+              Airtel Money: 0780679799
             </span>
             <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-bold text-[10px]">
               Cash on Delivery

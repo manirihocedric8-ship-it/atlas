@@ -9,10 +9,13 @@ import {
   MessageCircle,
   Truck,
   Sparkles,
-  User
+  User,
+  Store,
+  Plus
 } from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
 import { formatRWF, Language } from '../utils/formatters.ts';
+import { NotificationBell } from './NotificationBell.tsx';
 
 interface HeaderProps {
   currentView: 'store' | 'admin';
@@ -42,13 +45,18 @@ export const Header: React.FC<HeaderProps> = ({
     setLanguage,
     promotions,
     categories,
-    settings
+    settings,
+    setIsWholesaleModalOpen,
+    setIsAddProductModalOpen
   } = useApp();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const activePromo = promotions.find((p) => p.is_active === 1);
 
-  const whatsappNum = (settings.whatsapp || '250788900100').replace(/[^0-9]/g, '');
+  const phoneDisplay = settings.phone || '0780679799';
+  const whatsappNum = (settings.whatsapp || '250780679799').startsWith('250')
+    ? (settings.whatsapp || '250780679799').replace(/[^0-9]/g, '')
+    : `250${(settings.whatsapp || '0780679799').replace(/^0/, '')}`;
 
   return (
     <header className="sticky top-0 z-40 bg-white border-b border-slate-200 shadow-xs">
@@ -67,14 +75,16 @@ export const Header: React.FC<HeaderProps> = ({
             </span>
           </div>
 
-          {/* Right: Phone, Showroom, Language & Staff */}
+          {/* Right: Phone / Call Help, Showroom, Language & Staff */}
           <div className="flex items-center gap-4 text-[11px] sm:text-xs">
             <a
-              href={`tel:${settings.phone || '+250788900100'}`}
+              href="tel:+250780679799"
               className="flex items-center gap-1 text-slate-300 hover:text-white transition-colors"
+              title="Call for Help & Inquiries: 0780679799"
             >
               <Phone className="w-3 h-3 text-orange-400" />
-              <span className="font-mono">{settings.phone || '+250 788 900 100'}</span>
+              <span>Call / Help:</span>
+              <span className="font-mono font-bold text-orange-400">{phoneDisplay}</span>
             </a>
 
             <span className="text-slate-600 hidden md:inline">|</span>
@@ -119,6 +129,30 @@ export const Header: React.FC<HeaderProps> = ({
 
             <span className="text-slate-600">|</span>
 
+            {/* Wholesale Partner Button */}
+            <button
+              onClick={() => setIsWholesaleModalOpen(true)}
+              className="text-[11px] text-amber-400 hover:text-amber-300 font-semibold flex items-center gap-1 transition-colors"
+              title="Wholesalers and distributors can register their store"
+            >
+              <Store className="w-3.5 h-3.5" />
+              <span>Wholesale Store</span>
+            </button>
+
+            <span className="text-slate-600">|</span>
+
+            {/* Quick Add Product Button */}
+            <button
+              onClick={() => setIsAddProductModalOpen(true)}
+              className="text-[11px] text-emerald-400 hover:text-emerald-300 font-bold flex items-center gap-1 transition-colors"
+              title="Add a new product to store catalog"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Product</span>
+            </button>
+
+            <span className="text-slate-600">|</span>
+
             {/* Staff / Admin Switcher */}
             {currentUser ? (
               <button
@@ -137,6 +171,9 @@ export const Header: React.FC<HeaderProps> = ({
                 <span>Staff Sign-In</span>
               </button>
             )}
+
+            {/* Admin Live Cart Activity Bell */}
+            <NotificationBell onOpenDashboard={() => setCurrentView('admin')} />
           </div>
         </div>
       </div>

@@ -1,4 +1,4 @@
-export type Role = 'admin' | 'manager' | 'salesperson' | 'stockkeeper';
+export type Role = 'admin' | 'manager' | 'salesperson' | 'stockkeeper' | 'wholesaler';
 
 export interface User {
   id: string;
@@ -8,6 +8,35 @@ export interface User {
   role: Role;
   phone?: string;
   isActive?: boolean;
+  store_id?: string;
+}
+
+export interface WholesaleStore {
+  id: string;
+  store_name: string;
+  owner_name: string;
+  phone: string;
+  email: string;
+  tin_number?: string;
+  district: string;
+  address: string;
+  store_type: 'importer' | 'distributor' | 'factory_rep' | 'retail_chain';
+  description?: string;
+  is_verified: number;
+  product_count?: number;
+  created_at: string;
+}
+
+export interface CartNotification {
+  id: string;
+  product_id: string;
+  product_name: string;
+  product_sku: string;
+  product_price: number;
+  quantity: number;
+  customer_session: string;
+  created_at: string;
+  is_read: number;
 }
 
 export interface Category {
@@ -16,6 +45,7 @@ export interface Category {
   slug: string;
   description: string;
   product_count?: number;
+  created_at?: string;
 }
 
 export interface Product {
@@ -25,6 +55,8 @@ export interface Product {
   barcode?: string;
   category_id: string;
   category_name?: string;
+  store_id?: string;
+  store_name?: string;
   brand: string;
   description: string;
   purchase_cost: number;
@@ -194,6 +226,11 @@ export interface BusinessSettings {
   delivery_fee_upcountry?: string;
   logo_text?: string;
   momo_merchant_code?: string;
+  momo_number?: string;
+  momo_name?: string;
+  airtel_number?: string;
+  airtel_name?: string;
+  callhelp?: string;
   bank_account_info?: string;
   allow_negative_stock?: string;
   low_stock_threshold_default?: string;

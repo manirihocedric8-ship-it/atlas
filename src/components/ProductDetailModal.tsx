@@ -38,7 +38,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
   };
 
   const handleWhatsApp = () => {
-    const phone = (settings.whatsapp || '250788900100').replace(/[^0-9]/g, '');
+    const phone = (settings.whatsapp || '250780679799').startsWith('250')
+      ? (settings.whatsapp || '250780679799').replace(/[^0-9]/g, '')
+      : `250${(settings.whatsapp || '0780679799').replace(/^0/, '')}`;
     const message = encodeURIComponent(
       `Hello Atlas Store, I want to purchase ${quantity}x "${product.name}" (SKU: ${product.sku}) for ${formatRWF(product.selling_price * quantity)}. Please confirm Kigali delivery.`
     );
@@ -64,7 +66,15 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
                 <img
                   src={product.image_url}
                   alt={product.name}
-                  onError={() => setImageError(true)}
+                  onError={(e) => {
+                    if (product.image_url.startsWith('/src/assets/')) {
+                      e.currentTarget.src = product.image_url.replace('/src/assets/', '/assets/');
+                    } else if (product.image_url.startsWith('/assets/')) {
+                      e.currentTarget.src = product.image_url.replace('/assets/', '/src/assets/');
+                    } else {
+                      setImageError(true);
+                    }
+                  }}
                   referrerPolicy="no-referrer"
                   className="w-full h-full object-contain"
                 />
@@ -215,7 +225,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
                 className="w-full py-2.5 px-4 rounded-xl font-bold text-xs text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
               >
                 <MessageCircle className="w-4 h-4 text-emerald-600" />
-                <span>Order via WhatsApp (+250 788 900 100)</span>
+                <span>Order via WhatsApp (0780679799)</span>
               </button>
             </div>
           </div>

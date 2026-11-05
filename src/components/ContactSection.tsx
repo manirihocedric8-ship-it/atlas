@@ -58,7 +58,9 @@ export const ContactSection: React.FC = () => {
     }
   };
 
-  const whatsappNum = (settings.whatsapp || '250788900100').replace(/[^0-9]/g, '');
+  const whatsappNum = (settings.whatsapp || '250780679799').startsWith('250')
+    ? (settings.whatsapp || '250780679799').replace(/[^0-9]/g, '')
+    : `250${(settings.whatsapp || '0780679799').replace(/^0/, '')}`;
 
   return (
     <section id="contact" className="py-16 lg:py-24 bg-slate-50 border-b border-slate-200">
@@ -80,7 +82,7 @@ export const ContactSection: React.FC = () => {
           <div className="lg:col-span-5 space-y-4">
             <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-5">
               <h3 className="text-base font-bold text-slate-900 pb-3 border-b border-slate-100">
-                Showroom Coordinates
+                Showroom & Contact Details
               </h3>
 
               <div className="flex items-start gap-3.5 text-xs">
@@ -106,10 +108,11 @@ export const ContactSection: React.FC = () => {
               <div className="flex items-start gap-3.5 text-xs">
                 <Phone className="w-5 h-5 text-orange-600 shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-bold text-slate-900">Direct Telephone</div>
-                  <a href={`tel:${settings.phone || '+250788900100'}`} className="text-orange-600 hover:text-orange-700 font-mono font-semibold">
-                    {settings.phone || '+250 788 900 100'}
+                  <div className="font-bold text-slate-900">Phone & Call Help Line</div>
+                  <a href="tel:+250780679799" className="text-orange-600 hover:text-orange-700 font-mono font-bold text-sm">
+                    {settings.phone || '0780679799'}
                   </a>
+                  <div className="text-[11px] text-slate-500">Available for orders, calls & WhatsApp</div>
                 </div>
               </div>
 
@@ -117,14 +120,28 @@ export const ContactSection: React.FC = () => {
                 <Mail className="w-5 h-5 text-orange-600 shrink-0 mt-0.5" />
                 <div>
                   <div className="font-bold text-slate-900">Official Email</div>
-                  <a href={`mailto:${settings.email || 'info@atlasstore.rw'}`} className="text-slate-600 hover:text-slate-900 font-mono">
-                    {settings.email || 'info@atlasstore.rw'}
+                  <a href="mailto:manirihocedric8@gmail.com" className="text-orange-600 hover:text-orange-700 font-mono font-semibold">
+                    {settings.email || 'manirihocedric8@gmail.com'}
                   </a>
                 </div>
               </div>
 
+              {/* Payment Details Box */}
+              <div className="p-3 bg-orange-50 border border-orange-200 rounded-xl space-y-1 text-xs">
+                <div className="font-bold text-orange-950 flex items-center justify-between">
+                  <span>MTN MoMo & Airtel Payment:</span>
+                  <span className="text-[10px] bg-orange-200 text-orange-800 px-1.5 py-0.2 rounded font-bold">VERIFIED</span>
+                </div>
+                <div className="font-mono font-bold text-orange-700 text-sm">
+                  0780679799
+                </div>
+                <div className="text-[11px] text-slate-700">
+                  Name: <strong>Cedric Maniriho</strong> / Atlas Store
+                </div>
+              </div>
+
               {/* Direct WhatsApp Action Button */}
-              <div className="pt-2">
+              <div className="pt-1">
                 <a
                   href={`https://wa.me/${whatsappNum}?text=Hello%20Atlas%20Store%2C%20I%20would%20like%20to%20inquire%20about%20your%20products%20and%20delivery%20in%20Kigali.`}
                   target="_blank"
@@ -132,7 +149,7 @@ export const ContactSection: React.FC = () => {
                   className="w-full py-3 px-4 rounded-xl font-bold text-xs text-white bg-emerald-600 hover:bg-emerald-700 transition-colors flex items-center justify-center gap-2 shadow-sm"
                 >
                   <MessageCircle className="w-4 h-4" />
-                  <span>Chat With Us on WhatsApp</span>
+                  <span>Chat on WhatsApp (0780679799)</span>
                 </a>
               </div>
             </div>

@@ -115,7 +115,24 @@ apiRouter.get('/auth/staff-accounts', (_req: Request, res: Response) => {
 
 apiRouter.post('/auth/switch-role', (req: Request, res: Response) => {
   const { role } = req.body;
-  const user = db.prepare('SELECT id, username, email, full_name, role FROM users WHERE role = ? LIMIT 1').get(role) as any;
+  let user = db.prepare('SELECT id, username, email, full_name, role FROM users WHERE role = ? LIMIT 1').get(role) as any;
+  if (!user && role === 'wholesaler') {
+    const now = new Date().toISOString();
+    user = {
+      id: 'usr-wholesaler',
+      username: 'wholesaler',
+      email: 'wholesale@atlasstore.rw',
+      full_name: 'Patrick Ntwari (Wholesale Partner)',
+      role: 'wholesaler'
+    };
+    try {
+      db.prepare(`
+        INSERT OR IGNORE INTO users (id, username, email, password_hash, full_name, role, phone, is_active, created_at)
+        VALUES (?, ?, ?, 'mock_hash', ?, ?, '+250 788 345 678', 1, ?)
+      `).run(user.id, user.username, user.email, user.full_name, user.role, now);
+    } catch (_e) {}
+  }
+
   if (!user) {
     return res.status(404).json({ error: 'Role account not found' });
   }
@@ -176,12 +193,13 @@ apiRouter.post('/categories', requireAuth, requireRole('admin', 'manager'), (req
 });
 
 apiRouter.get('/products', (req: Request, res: Response) => {
-  const { category, search, minPrice, maxPrice, sort, lowStockOnly, activeOnly } = req.query;
+  const { category, search, minPrice, maxPrice, sort, lowStockOnly, activeOnly, storeId } = req.query;
 
   let query = `
-    SELECT p.*, c.name as category_name
+    SELECT p.*, c.name as category_name, s.store_name as store_name
     FROM products p
     JOIN categories c ON p.category_id = c.id
+    LEFT JOIN wholesale_stores s ON p.store_id = s.id
     WHERE 1=1
   `;
   const params: any[] = [];
@@ -190,15 +208,20 @@ apiRouter.get('/products', (req: Request, res: Response) => {
     query += ` AND p.is_active = 1`;
   }
 
+  if (storeId && storeId !== 'all') {
+    query += ` AND p.store_id = ?`;
+    params.push(storeId);
+  }
+
   if (category && category !== 'all') {
     query += ` AND (p.category_id = ? OR c.slug = ?)`;
     params.push(category, category);
   }
 
   if (search) {
-    query += ` AND (p.name LIKE ? OR p.brand LIKE ? OR p.sku LIKE ? OR p.description LIKE ?)`;
+    query += ` AND (p.name LIKE ? OR p.brand LIKE ? OR p.sku LIKE ? OR p.description LIKE ? OR s.store_name LIKE ?)`;
     const s = `%${search}%`;
-    params.push(s, s, s, s);
+    params.push(s, s, s, s, s);
   }
 
   if (minPrice) {
@@ -235,9 +258,10 @@ apiRouter.get('/products', (req: Request, res: Response) => {
 
 apiRouter.get('/products/:id', (req: Request, res: Response) => {
   const product = db.prepare(`
-    SELECT p.*, c.name as category_name 
+    SELECT p.*, c.name as category_name, s.store_name as store_name
     FROM products p 
     JOIN categories c ON p.category_id = c.id 
+    LEFT JOIN wholesale_stores s ON p.store_id = s.id
     WHERE p.id = ?
   `).get(req.params.id) as any;
 
@@ -255,11 +279,11 @@ apiRouter.get('/products/:id', (req: Request, res: Response) => {
   res.json({ ...product, movements });
 });
 
-apiRouter.post('/products', requireAuth, requireRole('admin', 'manager'), (req: Request, res: Response) => {
+apiRouter.post('/products', requireAuth, requireRole('admin', 'manager', 'wholesaler'), (req: Request, res: Response) => {
   const {
     name, sku, barcode, category_id, brand, description,
     purchase_cost, selling_price, initial_stock, min_stock_level,
-    is_featured, image_url
+    is_featured, image_url, store_id
   } = req.body;
 
   if (!name || !sku || !category_id || selling_price === undefined) {
@@ -272,6 +296,7 @@ apiRouter.post('/products', requireAuth, requireRole('admin', 'manager'), (req: 
   const stock = Number(initial_stock) || 0;
   const cost = Number(purchase_cost) || 0;
   const price = Number(selling_price);
+  const assignedStoreId = store_id || user.store_id || null;
 
   db.exec('BEGIN TRANSACTION');
   try {
@@ -279,12 +304,13 @@ apiRouter.post('/products', requireAuth, requireRole('admin', 'manager'), (req: 
       INSERT INTO products (
         id, name, sku, barcode, category_id, brand, description,
         purchase_cost, selling_price, stock_quantity, min_stock_level,
-        is_featured, is_active, image_url, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
+        is_featured, is_active, image_url, store_id, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)
     `).run(
       id, name, sku, barcode || null, category_id, brand || 'Atlas', description || '',
       cost, price, stock, Number(min_stock_level) || 5,
-      is_featured ? 1 : 0, image_url || '/src/assets/images/product_flagship_phone_1792661875230.jpg',
+      is_featured ? 1 : 0, image_url || '/assets/images/prod_electric_cooker_1792663327882.jpg',
+      assignedStoreId,
       now, now
     );
 
@@ -301,7 +327,7 @@ apiRouter.post('/products', requireAuth, requireRole('admin', 'manager'), (req: 
 
     db.exec('COMMIT');
     logAudit(user.userId, user.fullName, 'CREATE_PRODUCT', 'products', id, `Created product ${name} (SKU: ${sku}) with ${stock} initial units`);
-    res.status(201).json({ id, name, sku, stock_quantity: stock });
+    res.status(201).json({ id, name, sku, stock_quantity: stock, store_id: assignedStoreId });
   } catch (err: any) {
     db.exec('ROLLBACK');
     res.status(400).json({ error: err.message || 'Failed to create product' });
@@ -693,6 +719,107 @@ apiRouter.put('/orders/:id/status', requireAuth, requireRole('admin', 'manager',
 apiRouter.get('/suppliers', requireAuth, (_req: Request, res: Response) => {
   const suppliers = db.prepare('SELECT * FROM suppliers ORDER BY name ASC').all();
   res.json(suppliers);
+});
+
+// ==========================================
+// 5.1 WHOLESALE STORES (Partners & Wholesalers)
+// ==========================================
+
+// Publicly list wholesale stores and their item counts
+apiRouter.get('/wholesale/stores', (_req: Request, res: Response) => {
+  const stores = db.prepare(`
+    SELECT s.*, COUNT(p.id) as product_count
+    FROM wholesale_stores s
+    LEFT JOIN products p ON s.id = p.store_id AND p.is_active = 1
+    GROUP BY s.id
+    ORDER BY s.is_verified DESC, s.created_at DESC
+  `).all();
+  res.json(stores);
+});
+
+// Wholesalers register their store
+apiRouter.post('/wholesale/stores', (req: Request, res: Response) => {
+  const {
+    store_name, owner_name, phone, email, tin_number, district, address, store_type, description
+  } = req.body;
+
+  if (!store_name || !owner_name || !phone || !district) {
+    return res.status(400).json({ error: 'Store name, owner name, phone, and district are required' });
+  }
+
+  const id = `store-${Date.now()}`;
+  const now = new Date().toISOString();
+
+  try {
+    db.prepare(`
+      INSERT INTO wholesale_stores (
+        id, store_name, owner_name, phone, email, tin_number, district, address, store_type, description, is_verified, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)
+    `).run(
+      id, store_name.trim(), owner_name.trim(), phone.trim(), email ? email.trim() : '',
+      tin_number ? tin_number.trim() : null, district, address ? address.trim() : district,
+      store_type || 'distributor', description ? description.trim() : '', now
+    );
+
+    logAudit(null, owner_name, 'REGISTER_WHOLESALE_STORE', 'wholesale_stores', id, `Registered wholesale store ${store_name} in ${district}`);
+    res.status(201).json({ id, store_name, success: true });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message || 'Failed to register wholesale store' });
+  }
+});
+
+// ==========================================
+// 5.2 REAL-TIME CART NOTIFICATIONS FOR ADMIN
+// ==========================================
+
+// Post cart notification when customer adds any item to cart
+apiRouter.post('/notifications/cart', (req: Request, res: Response) => {
+  const { product_id, quantity, customer_session } = req.body;
+  if (!product_id) return res.status(400).json({ error: 'Product ID is required' });
+
+  const product = db.prepare('SELECT id, name, sku, selling_price FROM products WHERE id = ?').get(product_id) as any;
+  if (!product) return res.status(404).json({ error: 'Product not found' });
+
+  const id = `notif-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+  const now = new Date().toISOString();
+  const qty = Number(quantity) || 1;
+  const session = customer_session || 'Customer';
+
+  try {
+    db.prepare(`
+      INSERT INTO cart_notifications (
+        id, product_id, product_name, product_sku, product_price, quantity, customer_session, created_at, is_read
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
+    `).run(id, product.id, product.name, product.sku, product.selling_price, qty, session, now);
+
+    res.status(201).json({ success: true, id });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+// Admin fetches cart notifications
+apiRouter.get('/notifications/cart', requireAuth, (_req: Request, res: Response) => {
+  const notifications = db.prepare(`
+    SELECT * FROM cart_notifications 
+    ORDER BY created_at DESC 
+    LIMIT 30
+  `).all();
+
+  const unreadCount = db.prepare('SELECT COUNT(*) as count FROM cart_notifications WHERE is_read = 0').get() as { count: number };
+  res.json({ notifications, unread_count: unreadCount.count });
+});
+
+// Admin marks notifications as read
+apiRouter.post('/notifications/cart/mark-read', requireAuth, (_req: Request, res: Response) => {
+  db.prepare('UPDATE cart_notifications SET is_read = 1 WHERE is_read = 0').run();
+  res.json({ success: true });
+});
+
+// Admin clears notification history
+apiRouter.delete('/notifications/cart', requireAuth, requireRole('admin', 'manager'), (_req: Request, res: Response) => {
+  db.prepare('DELETE FROM cart_notifications').run();
+  res.json({ success: true });
 });
 
 apiRouter.post('/suppliers', requireAuth, requireRole('admin', 'manager'), (req: Request, res: Response) => {
