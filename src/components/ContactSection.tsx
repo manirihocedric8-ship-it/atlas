@@ -152,8 +152,8 @@ export const ContactSection: React.FC = () => {
                 </div>
               </div>
 
-              {/* Direct WhatsApp Action Button */}
-              <div className="pt-1">
+              {/* Direct WhatsApp & Gmail Action Buttons */}
+              <div className="pt-1 space-y-2">
                 <a
                   href={`https://wa.me/${whatsappNum}?text=Hello%20Atlas%20Store%2C%20I%20would%20like%20to%20inquire%20about%20your%20products%20and%20delivery%20in%20Kigali.`}
                   target="_blank"
@@ -162,6 +162,14 @@ export const ContactSection: React.FC = () => {
                 >
                   <MessageCircle className="w-4 h-4" />
                   <span>Chat on WhatsApp (0780679799)</span>
+                </a>
+
+                <a
+                  href="mailto:manirihocedric8@gmail.com?subject=Atlas%20Store%20Inquiry%20%26%20Order&body=Hello%20Atlas%20Store%2C%20I%20am%20inquiring%20about%20appliances%20and%20delivery%20in%20Kigali."
+                  className="w-full py-2.5 px-4 rounded-xl font-bold text-xs text-slate-800 bg-white hover:bg-slate-50 border border-slate-300 transition-colors flex items-center justify-center gap-2 shadow-2xs"
+                >
+                  <Mail className="w-4 h-4 text-[#EA4335]" />
+                  <span>Email via Gmail (manirihocedric8@gmail.com)</span>
                 </a>
               </div>
             </div>

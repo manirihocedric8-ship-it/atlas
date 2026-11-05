@@ -5,6 +5,8 @@ import {
   sendPasswordResetEmail,
   updateProfile,
   onAuthStateChanged,
+  GoogleAuthProvider,
+  signInWithPopup,
   User as FirebaseUser
 } from 'firebase/auth';
 import { doc, getDoc, setDoc } from 'firebase/firestore';
@@ -68,11 +70,95 @@ export function formatAuthError(error: any): { message: string; isConsoleNotice:
       isConsoleNotice: false
     };
   }
+  if (code === 'auth/popup-closed-by-user') {
+    return {
+      message: 'Google Sign-In window was closed. Please try again.',
+      isConsoleNotice: false
+    };
+  }
+  if (code === 'auth/popup-blocked') {
+    return {
+      message: 'Pop-up window was blocked by your browser. Please allow pop-ups for this site to sign in with Google.',
+      isConsoleNotice: false
+    };
+  }
 
   return {
     message: rawMsg.replace('Firebase: ', ''),
     isConsoleNotice: false
   };
+}
+
+/**
+ * Sign In with Google / Gmail
+ */
+export async function signInWithGoogle(): Promise<AuthResult> {
+  try {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    const cred = await signInWithPopup(auth, provider);
+    const fbUser = cred.user;
+
+    let role: Role = 'customer';
+    const userEmail = (fbUser.email || '').toLowerCase();
+    let fullName = fbUser.displayName || userEmail.split('@')[0];
+    let phone: string | undefined = fbUser.phoneNumber || undefined;
+
+    // Check if store owner / admin
+    if (
+      userEmail === 'manirihocedric8@gmail.com' ||
+      userEmail === 'xedrixhuzo@gmail.com' ||
+      userEmail.includes('admin')
+    ) {
+      role = 'admin';
+    }
+
+    try {
+      const userDocRef = doc(db, 'users', fbUser.uid);
+      const userSnap = await getDoc(userDocRef);
+      if (userSnap.exists()) {
+        const data = userSnap.data();
+        if (data.role) role = data.role as Role;
+        if (data.fullName) fullName = data.fullName;
+        if (data.phone) phone = data.phone;
+      } else {
+        await setDoc(userDocRef, {
+          id: fbUser.uid,
+          email: userEmail,
+          fullName,
+          phone: phone || null,
+          role,
+          created_at: new Date().toISOString()
+        }, { merge: true });
+      }
+    } catch (e) {
+      console.warn('Firestore user profile sync notice:', e);
+    }
+
+    const appUser: User = {
+      id: fbUser.uid,
+      username: userEmail,
+      email: userEmail,
+      fullName,
+      role,
+      phone,
+      isActive: true,
+      createdAt: new Date().toISOString()
+    };
+
+    return {
+      success: true,
+      user: appUser,
+      firebaseUser: fbUser
+    };
+  } catch (err: any) {
+    const parsed = formatAuthError(err);
+    return {
+      success: false,
+      error: parsed.message,
+      isFirebaseConsoleInstructionNeeded: parsed.isConsoleNotice
+    };
+  }
 }
 
 /**
