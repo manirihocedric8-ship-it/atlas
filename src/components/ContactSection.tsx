@@ -121,7 +121,10 @@ export const ContactSection: React.FC = () => {
                 <Phone className="w-5 h-5 text-orange-600 shrink-0 mt-0.5" />
                 <div>
                   <div className="font-bold text-slate-900">Phone & Call Help Line</div>
-                  <a href="tel:+250780679799" className="text-orange-600 hover:text-orange-700 font-mono font-bold text-sm">
+                  <a
+                    href={`tel:+${(settings.phone || '0780679799').startsWith('250') ? (settings.phone || '0780679799').replace(/[^0-9]/g, '') : `250${(settings.phone || '0780679799').replace(/^0/, '').replace(/[^0-9]/g, '')}`}`}
+                    className="text-orange-600 hover:text-orange-700 font-mono font-bold text-sm"
+                  >
                     {settings.phone || '0780679799'}
                   </a>
                   <div className="text-[11px] text-slate-500">Available for orders, calls & WhatsApp</div>
@@ -132,7 +135,10 @@ export const ContactSection: React.FC = () => {
                 <Mail className="w-5 h-5 text-orange-600 shrink-0 mt-0.5" />
                 <div>
                   <div className="font-bold text-slate-900">Official Email</div>
-                  <a href="mailto:manirihocedric8@gmail.com" className="text-orange-600 hover:text-orange-700 font-mono font-semibold">
+                  <a
+                    href={`mailto:${settings.email || 'manirihocedric8@gmail.com'}`}
+                    className="text-orange-600 hover:text-orange-700 font-mono font-semibold"
+                  >
                     {settings.email || 'manirihocedric8@gmail.com'}
                   </a>
                 </div>
@@ -145,10 +151,10 @@ export const ContactSection: React.FC = () => {
                   <span className="text-[10px] bg-orange-200 text-orange-800 px-1.5 py-0.2 rounded font-bold">VERIFIED</span>
                 </div>
                 <div className="font-mono font-bold text-orange-700 text-sm">
-                  0780679799
+                  {settings.momo_number || '0780679799'}
                 </div>
                 <div className="text-[11px] text-slate-700">
-                  Name: <strong>Cedric Maniriho</strong> / Atlas Store
+                  Name: <strong>{settings.momo_name || 'Cedric Maniriho'}</strong> / {settings.logo_text || 'Atlas Store'}
                 </div>
               </div>
 
@@ -161,15 +167,15 @@ export const ContactSection: React.FC = () => {
                   className="w-full py-3 px-4 rounded-xl font-bold text-xs text-white bg-emerald-600 hover:bg-emerald-700 transition-colors flex items-center justify-center gap-2 shadow-sm"
                 >
                   <MessageCircle className="w-4 h-4" />
-                  <span>Chat on WhatsApp (0780679799)</span>
+                  <span>Chat on WhatsApp ({settings.whatsapp || settings.phone || '0780679799'})</span>
                 </a>
 
                 <a
-                  href="mailto:manirihocedric8@gmail.com?subject=Atlas%20Store%20Inquiry%20%26%20Order&body=Hello%20Atlas%20Store%2C%20I%20am%20inquiring%20about%20appliances%20and%20delivery%20in%20Kigali."
+                  href={`mailto:${settings.email || 'manirihocedric8@gmail.com'}?subject=Atlas%20Store%20Inquiry%20%26%20Order&body=Hello%20Atlas%20Store%2C%20I%20am%20inquiring%20about%20appliances%20and%20delivery%20in%20Kigali.`}
                   className="w-full py-2.5 px-4 rounded-xl font-bold text-xs text-slate-800 bg-white hover:bg-slate-50 border border-slate-300 transition-colors flex items-center justify-center gap-2 shadow-2xs"
                 >
                   <Mail className="w-4 h-4 text-[#EA4335]" />
-                  <span>Email via Gmail (manirihocedric8@gmail.com)</span>
+                  <span>Email via Gmail ({settings.email || 'manirihocedric8@gmail.com'})</span>
                 </a>
               </div>
             </div>

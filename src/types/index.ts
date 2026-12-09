@@ -232,6 +232,9 @@ export interface BusinessSettings {
   delivery_fee_kigali?: string;
   delivery_fee_upcountry?: string;
   logo_text?: string;
+  logo_subtext?: string;
+  logo_url?: string;
+  tin_number?: string;
   momo_merchant_code?: string;
   momo_number?: string;
   momo_name?: string;
@@ -243,6 +246,28 @@ export interface BusinessSettings {
   low_stock_threshold_default?: string;
   about_mission?: string;
   about_founded?: string;
+  showroom_image_url?: string;
+  footer_description?: string;
+  theme_preset?: string;
+  show_announcement?: string;
+  announcement_text?: string;
+  catalog_badge?: string;
+  catalog_title?: string;
+  catalog_subtitle?: string;
+  show_deals_section?: string;
+  deals_badge?: string;
+  deals_title?: string;
+  deals_right_badge?: string;
+  show_features_banner?: string;
+  feature_1_title?: string;
+  feature_1_sub?: string;
+  feature_2_title?: string;
+  feature_2_sub?: string;
+  feature_3_title?: string;
+  feature_3_sub?: string;
+  feature_4_title?: string;
+  feature_4_sub?: string;
+  admin_emails?: string;
   [key: string]: string | undefined;
 }
 

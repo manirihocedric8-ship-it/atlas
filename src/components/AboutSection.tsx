@@ -70,7 +70,7 @@ export const AboutSection: React.FC = () => {
           <div className="lg:col-span-5">
             <div className="rounded-2xl overflow-hidden border border-slate-200 shadow-lg bg-slate-100 aspect-[4/3] relative group">
               <img
-                src="/src/assets/images/hero_storefront_1792661874567.jpg"
+                src={settings.showroom_image_url || '/assets/images/hero_storefront_1792661874567.jpg'}
                 alt="Atlas Store Showroom Team and Facility in Kigali"
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 referrerPolicy="no-referrer"
@@ -82,7 +82,7 @@ export const AboutSection: React.FC = () => {
                   <span>Central Kigali Showroom & Distribution</span>
                 </div>
                 <div className="text-slate-300 text-[11px] mt-0.5">
-                  CHIC Complex Ground Floor Suite G-12, Nyarugenge, Kigali
+                  {settings.address || 'CHIC Complex Ground Floor Suite G-12, Nyarugenge, Kigali'}
                 </div>
               </div>
             </div>

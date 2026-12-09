@@ -1,0 +1,198 @@
+import React, { useState, useEffect } from 'react';
+import { X, Package, MapPin, Phone, CheckCircle2, Printer, Truck } from 'lucide-react';
+import { Order } from '../../types/index.ts';
+import { formatRWF, formatDate } from '../../utils/formatters.ts';
+import { useApp } from '../../context/AppContext.tsx';
+
+interface OrderDetailsModalProps {
+  orderId: string;
+  onClose: () => void;
+  onUpdated: () => void;
+  onPrintReceipt: (order: Order) => void;
+}
+
+export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
+  orderId,
+  onClose,
+  onUpdated,
+  onPrintReceipt
+}) => {
+  const { updateOrderStatus } = useApp();
+  const [order, setOrder] = useState<Order | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [updating, setUpdating] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      setLoading(true);
+      try {
+        const res = await fetch(`/api/orders/${orderId}`);
+        if (res.ok && active) {
+          setOrder(await res.json());
+        }
+      } catch {
+        // Ignore fetch error
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [orderId]);
+
+  const handleStatusChange = async (order_status?: string, payment_status?: string) => {
+    if (!order) return;
+    setError('');
+    setUpdating(true);
+    const res = await updateOrderStatus(order.id, { order_status, payment_status });
+    setUpdating(false);
+    if (!res.success) {
+      setError(res.error || 'Failed to update order');
+      return;
+    }
+    setOrder((prev) =>
+      prev
+        ? {
+            ...prev,
+            order_status: (order_status as Order['order_status']) || prev.order_status,
+            payment_status: (payment_status as Order['payment_status']) || prev.payment_status
+          }
+        : prev
+    );
+    onUpdated();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+      <div className="relative w-full max-w-2xl bg-[#0D1524] border border-[#233554] rounded-2xl shadow-2xl p-6 text-white space-y-5 my-8 text-xs">
+        <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+          <div>
+            <h3 className="font-bold text-base flex items-center gap-2">
+              <Package className="w-5 h-5 text-[#E5890A]" />
+              <span>Order Details {order ? `· ${order.order_number}` : ''}</span>
+            </h3>
+            {order && <p className="text-[11px] text-slate-400">{formatDate(order.created_at)}</p>}
+          </div>
+          <button onClick={onClose} className="text-slate-400 hover:text-white cursor-pointer">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {error && (
+          <div className="p-3 rounded-lg bg-rose-950/80 border border-rose-800 text-rose-200">{error}</div>
+        )}
+
+        {loading || !order ? (
+          <div className="py-12 text-center text-slate-400">Loading order details...</div>
+        ) : (
+          <div className="space-y-4">
+            {/* Customer & Delivery Info */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="p-3.5 rounded-xl bg-[#080E1A] border border-[#19273D] space-y-1">
+                <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Customer</div>
+                <div className="font-bold text-sm text-white">{order.customer_name}</div>
+                <div className="font-mono text-slate-300 flex items-center gap-1.5">
+                  <Phone className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>{order.customer_phone}</span>
+                </div>
+                {order.customer_email && <div className="text-slate-400">{order.customer_email}</div>}
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-[#080E1A] border border-[#19273D] space-y-1">
+                <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Delivery & Channel</div>
+                <div className="font-semibold text-white flex items-center gap-1.5">
+                  <MapPin className="w-3.5 h-3.5 text-[#E5890A]" />
+                  <span>{order.delivery_address}</span>
+                </div>
+                <div className="text-slate-400">
+                  District: <strong className="text-slate-200">{order.district}</strong> · Type:{' '}
+                  <span className="capitalize">{order.order_type.replace('_', ' ')}</span>
+                </div>
+                {order.notes && <div className="text-slate-400 italic">"{order.notes}"</div>}
+              </div>
+            </div>
+
+            {/* Line Items */}
+            <div className="rounded-xl bg-[#080E1A] border border-[#19273D] overflow-hidden">
+              <table className="w-full text-left">
+                <thead className="bg-[#0B1320] text-slate-400 uppercase text-[10px] border-b border-[#19273D]">
+                  <tr>
+                    <th className="py-2.5 px-3">Product</th>
+                    <th className="py-2.5 px-3 text-center">Qty</th>
+                    <th className="py-2.5 px-3 text-right">Unit Price</th>
+                    <th className="py-2.5 px-3 text-right">Line Total</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#19273D]">
+                  {(order.items || []).map((item) => (
+                    <tr key={item.id}>
+                      <td className="py-2.5 px-3">
+                        <div className="font-semibold text-white">{item.product_name}</div>
+                        <div className="text-[10px] font-mono text-slate-400">{item.product_sku}</div>
+                      </td>
+                      <td className="py-2.5 px-3 text-center font-mono font-bold">{item.quantity}</td>
+                      <td className="py-2.5 px-3 text-right font-mono">{formatRWF(item.unit_price)}</td>
+                      <td className="py-2.5 px-3 text-right font-mono font-bold text-[#E5890A]">
+                        {formatRWF(item.total_price)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Totals & Receive Controls */}
+            <div className="p-4 rounded-xl bg-[#080E1A] border border-[#19273D] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="text-slate-400">
+                  Order Total: <strong className="text-base font-mono text-[#E5890A] ml-1">{formatRWF(order.total_amount)}</strong>
+                </div>
+                <div className="text-[11px] text-slate-400">
+                  Method: <strong className="uppercase text-slate-200">{order.payment_method}</strong> · Delivery Fee: {formatRWF(order.delivery_fee)}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {order.order_status === 'pending' && (
+                  <button
+                    type="button"
+                    disabled={updating}
+                    onClick={() => handleStatusChange('processing', undefined)}
+                    className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Truck className="w-3.5 h-3.5" />
+                    <span>Accept / Process</span>
+                  </button>
+                )}
+
+                {order.order_status !== 'completed' && order.order_status !== 'returned' && order.order_status !== 'cancelled' && (
+                  <button
+                    type="button"
+                    disabled={updating}
+                    onClick={() => handleStatusChange('completed', 'paid')}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Receive / Complete Order</span>
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => onPrintReceipt(order)}
+                  className="px-3 py-1.5 rounded-lg bg-[#16233B] hover:bg-[#1E2E48] text-white font-semibold flex items-center gap-1.5 border border-[#233554] cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  <span>Receipt</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

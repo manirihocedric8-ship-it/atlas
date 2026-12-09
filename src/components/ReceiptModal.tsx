@@ -48,6 +48,15 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ order, onClose }) =>
         <div className="p-8 space-y-6 text-slate-100 print:text-black print:p-0">
           {/* Business Header */}
           <div className="text-center space-y-1 pb-4 border-b border-[#233554] print:border-slate-300">
+            {settings.logo_url && (
+              <div className="flex justify-center mb-2">
+                <img
+                  src={settings.logo_url}
+                  alt={settings.business_name || 'Atlas Store'}
+                  className="h-12 w-auto max-w-[160px] object-contain rounded-lg bg-white p-1"
+                />
+              </div>
+            )}
             <h2 className="text-xl font-bold tracking-tight text-white print:text-black">
               {settings.business_name || 'ATLAS STORE RWANDA'}
             </h2>
@@ -58,7 +67,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ order, onClose }) =>
               Call / WhatsApp: {settings.phone || '0780679799'} · Email: {settings.email || 'manirihocedric8@gmail.com'}
             </p>
             <p className="text-[11px] text-slate-500 font-mono">
-              MoMo / Airtel Payment: 0780679799 (Cedric Maniriho) · TIN: 108922340
+              MoMo / Airtel Payment: {settings.momo_number || '0780679799'} ({settings.momo_name || 'Cedric Maniriho'}) · TIN: {settings.tin_number || '108922340'}
             </p>
           </div>
 

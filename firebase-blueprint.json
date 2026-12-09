@@ -152,6 +152,41 @@
         "last_active_at": { "type": "string" },
         "updated_at": { "type": "string" }
       }
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Editable storefront branding, logo, address, and frontend sections configuration",
+      "type": "object",
+      "properties": {
+        "business_name": { "type": "string" },
+        "logo_text": { "type": "string" },
+        "logo_subtext": { "type": "string" },
+        "logo_url": { "type": "string" },
+        "tagline": { "type": "string" },
+        "phone": { "type": "string" },
+        "whatsapp": { "type": "string" },
+        "email": { "type": "string" },
+        "address": { "type": "string" },
+        "opening_hours": { "type": "string" },
+        "theme_preset": { "type": "string" },
+        "updated_at": { "type": "string" }
+      }
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Administrative and storefront activity audit log entry",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "user_id": { "type": "string" },
+        "user_name": { "type": "string" },
+        "action": { "type": "string" },
+        "entity_type": { "type": "string" },
+        "entity_id": { "type": "string" },
+        "details": { "type": "string" },
+        "created_at": { "type": "string" }
+      },
+      "required": ["action", "entity_type", "created_at"]
     }
   },
   "firestore": {
@@ -190,6 +225,14 @@
     "/visitor_stats/{statId}": {
       "schema": "VisitorStat",
       "description": "Aggregate website traffic statistics"
+    },
+    "/settings/{settingId}": {
+      "schema": "StoreSettings",
+      "description": "Storefront identity, address, logo, and frontend configuration"
+    },
+    "/audit_logs/{logId}": {
+      "schema": "AuditLog",
+      "description": "Complete audit trail of administrative and store actions"
     }
   }
 }

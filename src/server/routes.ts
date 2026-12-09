@@ -2,42 +2,96 @@ import { Router, Request, Response, NextFunction } from 'express';
 import { db } from './db.ts';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 
 export const apiRouter = Router();
 
-// Simple in-memory session token mapping for authorized staff
-// Maps token -> { userId, username, fullName, role }
-const activeSessions = new Map<string, {
+const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+
+const DEFAULT_ADMIN_GMAILS = ['xedrixhuzo@gmail.com', 'manirihocedric8@gmail.com'];
+
+function getAuthorizedAdminGmails(): Set<string> {
+  const allowed = new Set(DEFAULT_ADMIN_GMAILS.map((e) => e.toLowerCase()));
+  if (process.env.ADMIN_GMAILS) {
+    for (const e of process.env.ADMIN_GMAILS.split(',')) {
+      const cleaned = e.trim().toLowerCase();
+      if (cleaned) allowed.add(cleaned);
+    }
+  }
+  try {
+    const row = db.prepare("SELECT value FROM business_settings WHERE key = 'admin_emails'").get() as { value?: string } | undefined;
+    if (row?.value) {
+      for (const e of row.value.split(',')) {
+        const cleaned = e.trim().toLowerCase();
+        if (cleaned) allowed.add(cleaned);
+      }
+    }
+  } catch {
+    // Ignore DB read errors during bootstrap
+  }
+  return allowed;
+}
+
+interface SessionUser {
   userId: string;
   username: string;
+  email?: string;
   fullName: string;
-  role: 'admin' | 'manager' | 'salesperson' | 'stockkeeper';
-}>();
+  role: 'admin' | 'manager' | 'salesperson' | 'stockkeeper' | 'wholesaler';
+  exp?: number;
+}
+
+// In-memory session map + HMAC token signing
+const activeSessions = new Map<string, SessionUser>();
+
+function signSessionToken(payload: SessionUser): string {
+  const data = { ...payload, exp: Date.now() + 1000 * 60 * 60 * 24 }; // 24h expiry
+  const encoded = Buffer.from(JSON.stringify(data), 'utf8').toString('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(encoded).digest('base64url');
+  const token = `${encoded}.${sig}`;
+  activeSessions.set(token, data);
+  return token;
+}
+
+function verifySessionToken(token: string): SessionUser | null {
+  const cached = activeSessions.get(token);
+  if (cached) {
+    if (!cached.exp || cached.exp > Date.now()) return cached;
+    activeSessions.delete(token);
+  }
+
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
+  const expectedSig = crypto.createHmac('sha256', SESSION_SECRET).update(encoded).digest('base64url');
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
+
+  try {
+    const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as SessionUser;
+    if (parsed.exp && parsed.exp < Date.now()) return null;
+    activeSessions.set(token, parsed);
+    return parsed;
+  } catch {
+    return null;
+  }
+}
 
 // Auth Middleware
 function requireAuth(req: Request, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
-  const token = authHeader?.replace('Bearer ', '');
-  if (!token || !activeSessions.has(token)) {
-    // For convenience in dev, allow 'dev-session-admin' if token isn't provided
-    if (req.headers['x-staff-role']) {
-      const role = req.headers['x-staff-role'] as any;
-      const user = db.prepare('SELECT id, username, full_name, role FROM users WHERE role = ?').get(role) as any;
-      if (user) {
-        (req as any).user = {
-          userId: user.id,
-          username: user.username,
-          fullName: user.full_name,
-          role: user.role
-        };
-        return next();
-      }
+  const token = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (token) {
+    const sessionUser = verifySessionToken(token);
+    if (sessionUser) {
+      (req as any).user = sessionUser;
+      return next();
     }
-    return res.status(401).json({ error: 'Unauthorized: Staff authentication required' });
   }
-
-  (req as any).user = activeSessions.get(token);
-  next();
+  return res.status(401).json({ error: 'Unauthorized: Gmail admin authentication required' });
 }
 
 // Role Authorization Middleware
@@ -68,28 +122,92 @@ function logAudit(userId: string | null, userName: string | null, action: string
 // 1. AUTHENTICATION & STAFF SESSIONS
 // ==========================================
 
+// Gmail Admin Authentication (Required for Admin Panel)
+apiRouter.post('/auth/gmail-login', (req: Request, res: Response) => {
+  const { email, fullName } = req.body;
+  const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
+
+  if (!cleanEmail || !cleanEmail.endsWith('@gmail.com')) {
+    return res.status(400).json({ error: 'A valid @gmail.com address is required for Admin login.' });
+  }
+
+  const allowedGmails = getAuthorizedAdminGmails();
+  if (!allowedGmails.has(cleanEmail)) {
+    return res.status(403).json({
+      error: `Gmail account "${cleanEmail}" is not authorized as a Store Admin. Please use an authorized Admin Gmail.`
+    });
+  }
+
+  const now = new Date().toISOString();
+  const displayName =
+    (typeof fullName === 'string' && fullName.trim()) ||
+    (cleanEmail === 'xedrixhuzo@gmail.com'
+      ? 'Cedric H. (Admin)'
+      : cleanEmail === 'manirihocedric8@gmail.com'
+      ? 'Cedric Maniriho (Owner)'
+      : cleanEmail.split('@')[0]);
+
+  let user = db.prepare('SELECT id, username, email, full_name, role FROM users WHERE LOWER(email) = ?').get(cleanEmail) as any;
+  if (!user) {
+    const newId = `usr-gmail-${crypto.createHash('sha1').update(cleanEmail).digest('hex').slice(0, 10)}`;
+    db.prepare(`
+      INSERT INTO users (id, username, email, password_hash, full_name, role, is_active, created_at, last_login)
+      VALUES (?, ?, ?, 'firebase_gmail_oauth', ?, 'admin', 1, ?, ?)
+    `).run(newId, cleanEmail, cleanEmail, displayName, now, now);
+    user = { id: newId, username: cleanEmail, email: cleanEmail, full_name: displayName, role: 'admin' };
+  } else {
+    db.prepare('UPDATE users SET last_login = ?, full_name = COALESCE(?, full_name) WHERE id = ?').run(now, displayName, user.id);
+  }
+
+  const sessionPayload: SessionUser = {
+    userId: user.id,
+    username: user.username,
+    email: cleanEmail,
+    fullName: user.full_name || displayName,
+    role: 'admin'
+  };
+
+  const token = signSessionToken(sessionPayload);
+  logAudit(user.id, sessionPayload.fullName, 'ADMIN_GMAIL_LOGIN', 'users', user.id, `Admin authenticated via Gmail (${cleanEmail})`);
+
+  res.json({
+    token,
+    user: {
+      id: user.id,
+      username: user.username,
+      email: cleanEmail,
+      fullName: sessionPayload.fullName,
+      role: 'admin'
+    }
+  });
+});
+
 apiRouter.post('/auth/login', (req: Request, res: Response) => {
-  const { username, password } = req.body;
+  const { username } = req.body;
   if (!username) {
     return res.status(400).json({ error: 'Username or email is required' });
   }
 
+  const cleanInput = username.trim().toLowerCase();
   const user = db.prepare(`
     SELECT id, username, email, full_name, role, is_active FROM users 
-    WHERE (username = ? OR email = ?) AND is_active = 1
-  `).get(username.trim().toLowerCase(), username.trim().toLowerCase()) as any;
+    WHERE (LOWER(username) = ? OR LOWER(email) = ?) AND is_active = 1
+  `).get(cleanInput, cleanInput) as any;
 
   if (!user) {
     return res.status(401).json({ error: 'Invalid credentials or inactive account' });
   }
 
-  // Update last login
+  if (user.role === 'admin' && !String(user.email || '').toLowerCase().endsWith('@gmail.com')) {
+    return res.status(403).json({ error: 'Administrator accounts must sign in with an authorized @gmail.com account.' });
+  }
+
   db.prepare('UPDATE users SET last_login = ? WHERE id = ?').run(new Date().toISOString(), user.id);
 
-  const token = `tok-${user.id}-${Date.now()}`;
-  activeSessions.set(token, {
+  const token = signSessionToken({
     userId: user.id,
     username: user.username,
+    email: user.email,
     fullName: user.full_name,
     role: user.role
   });
@@ -108,13 +226,17 @@ apiRouter.post('/auth/login', (req: Request, res: Response) => {
   });
 });
 
-apiRouter.get('/auth/staff-accounts', (_req: Request, res: Response) => {
+apiRouter.get('/auth/staff-accounts', requireAuth, (_req: Request, res: Response) => {
   const users = db.prepare('SELECT id, username, email, full_name, role, phone, is_active, last_login FROM users').all();
   res.json(users);
 });
 
 apiRouter.post('/auth/switch-role', (req: Request, res: Response) => {
   const { role } = req.body;
+  if (role === 'admin') {
+    return res.status(403).json({ error: 'Admin login requires Gmail authentication.' });
+  }
+
   let user = db.prepare('SELECT id, username, email, full_name, role FROM users WHERE role = ? LIMIT 1').get(role) as any;
   if (!user && role === 'wholesaler') {
     const now = new Date().toISOString();
@@ -137,10 +259,10 @@ apiRouter.post('/auth/switch-role', (req: Request, res: Response) => {
     return res.status(404).json({ error: 'Role account not found' });
   }
 
-  const token = `tok-${user.id}-${Date.now()}`;
-  activeSessions.set(token, {
+  const token = signSessionToken({
     userId: user.id,
     username: user.username,
+    email: user.email,
     fullName: user.full_name,
     role: user.role
   });
@@ -161,6 +283,46 @@ apiRouter.get('/auth/me', requireAuth, (req: Request, res: Response) => {
   res.json({ user: (req as any).user });
 });
 
+// Secure image upload (for Logo, Products, Showroom banners)
+apiRouter.post('/upload', requireAuth, requireRole('admin', 'manager', 'wholesaler'), (req: Request, res: Response) => {
+  const { dataUrl, folder } = req.body;
+  if (typeof dataUrl !== 'string') {
+    return res.status(400).json({ error: 'Image file data is required' });
+  }
+
+  const match = dataUrl.match(/^data:image\/(png|jpeg|jpg|webp|gif);base64,([A-Za-z0-9+/=]+)$/);
+  if (!match) {
+    return res.status(400).json({ error: 'Unsupported image format. Use PNG, JPG, WebP, or GIF.' });
+  }
+
+  const ext = match[1] === 'jpeg' ? 'jpg' : match[1];
+  const buffer = Buffer.from(match[2], 'base64');
+  if (buffer.length > 5 * 1024 * 1024) {
+    return res.status(400).json({ error: 'Image file size must be 5MB or smaller.' });
+  }
+
+  const safeFolder = folder === 'logos' || folder === 'banners' ? folder : 'products';
+  const uploadBase = path.resolve(process.cwd(), 'public', 'uploads');
+  const targetDir = path.resolve(uploadBase, safeFolder);
+  if (!targetDir.startsWith(uploadBase + path.sep)) {
+    return res.status(400).json({ error: 'Invalid upload directory' });
+  }
+
+  fs.mkdirSync(targetDir, { recursive: true });
+  const safeFilename = `${safeFolder}-${Date.now()}-${crypto.randomUUID().slice(0, 8)}.${ext}`;
+  const resolvedFile = path.resolve(targetDir, safeFilename);
+  if (!resolvedFile.startsWith(targetDir + path.sep)) {
+    return res.status(400).json({ error: 'Invalid upload path' });
+  }
+
+  fs.writeFileSync(resolvedFile, buffer);
+  const publicUrl = `/uploads/${safeFolder}/${safeFilename}`;
+  const user = (req as any).user;
+  logAudit(user?.userId || null, user?.fullName || 'Admin', 'UPLOAD_IMAGE', 'media', safeFilename, `Uploaded image (${safeFolder}) -> ${publicUrl}`);
+
+  res.status(201).json({ success: true, url: publicUrl });
+});
+
 // ==========================================
 // 2. PRODUCTS & CATEGORIES
 // ==========================================
@@ -176,19 +338,126 @@ apiRouter.get('/categories', (_req: Request, res: Response) => {
   res.json(categories);
 });
 
-apiRouter.post('/categories', requireAuth, requireRole('admin', 'manager'), (req: Request, res: Response) => {
-  const { name, description } = req.body;
-  if (!name) return res.status(400).json({ error: 'Category name is required' });
+apiRouter.post('/categories', requireAuth, requireRole('admin', 'manager', 'wholesaler'), (req: Request, res: Response) => {
+  const { name, description, id: providedId, slug: providedSlug } = req.body;
+  const trimmedName = typeof name === 'string' ? name.trim() : '';
+  if (!trimmedName) {
+    return res.status(400).json({ error: 'Category name is required' });
+  }
 
-  const id = `cat-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
-  const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  const slug =
+    (typeof providedSlug === 'string' && providedSlug.trim()) ||
+    trimmedName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') ||
+    `cat-${Date.now()}`;
+  const id = (typeof providedId === 'string' && providedId.trim()) || `cat-${slug}`;
   const now = new Date().toISOString();
+  const user = (req as any).user;
 
   try {
-    db.prepare('INSERT INTO categories (id, name, slug, description, created_at) VALUES (?, ?, ?, ?, ?)').run(id, name, slug, description || '', now);
-    res.status(201).json({ id, name, slug, description });
+    const existing = db
+      .prepare('SELECT id FROM categories WHERE id = ? OR slug = ? OR LOWER(name) = LOWER(?)')
+      .get(id, slug, trimmedName) as any;
+
+    if (existing) {
+      return res.status(409).json({ error: 'A category with this name already exists' });
+    }
+
+    db.prepare('INSERT INTO categories (id, name, slug, description, created_at) VALUES (?, ?, ?, ?, ?)').run(
+      id,
+      trimmedName,
+      slug,
+      typeof description === 'string' ? description.trim() : '',
+      now
+    );
+
+    const created = {
+      id,
+      name: trimmedName,
+      slug,
+      description: typeof description === 'string' ? description.trim() : '',
+      product_count: 0,
+      created_at: now
+    };
+
+    logAudit(user?.userId || null, user?.fullName || 'Store Admin', 'CREATE_CATEGORY', 'categories', id, `Created category ${trimmedName}`);
+    res.status(201).json({ ...created, category: created });
   } catch (err: any) {
     res.status(400).json({ error: err.message || 'Failed to create category' });
+  }
+});
+
+apiRouter.put('/categories/:id', requireAuth, requireRole('admin', 'manager'), (req: Request, res: Response) => {
+  const { id } = req.params;
+  const { name, description } = req.body;
+  const trimmedName = typeof name === 'string' ? name.trim() : '';
+  if (!trimmedName) {
+    return res.status(400).json({ error: 'Category name is required' });
+  }
+
+  const slug =
+    trimmedName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '') || id;
+  const user = (req as any).user;
+
+  try {
+    const existing = db.prepare('SELECT id FROM categories WHERE id = ?').get(id) as any;
+    if (!existing) {
+      return res.status(404).json({ error: 'Category not found' });
+    }
+
+    const dup = db
+      .prepare('SELECT id FROM categories WHERE (slug = ? OR LOWER(name) = LOWER(?)) AND id != ?')
+      .get(slug, trimmedName, id) as any;
+    if (dup) {
+      return res.status(409).json({ error: 'Another category with this name already exists' });
+    }
+
+    db.prepare('UPDATE categories SET name = ?, slug = ?, description = ? WHERE id = ?').run(
+      trimmedName,
+      slug,
+      typeof description === 'string' ? description.trim() : '',
+      id
+    );
+
+    const updated = db.prepare(`
+      SELECT c.*, COUNT(p.id) as product_count
+      FROM categories c
+      LEFT JOIN products p ON c.id = p.category_id AND p.is_active = 1
+      WHERE c.id = ?
+      GROUP BY c.id
+    `).get(id);
+
+    logAudit(user?.userId || null, user?.fullName || 'Admin', 'UPDATE_CATEGORY', 'categories', id, `Updated category to "${trimmedName}"`);
+    res.json({ success: true, category: updated });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message || 'Failed to update category' });
+  }
+});
+
+apiRouter.delete('/categories/:id', requireAuth, requireRole('admin', 'manager'), (req: Request, res: Response) => {
+  const { id } = req.params;
+  const user = (req as any).user;
+
+  try {
+    const usage = db.prepare('SELECT COUNT(*) as count FROM products WHERE category_id = ?').get(id) as any;
+    if (usage && usage.count > 0) {
+      return res.status(400).json({ error: `Cannot delete category while ${usage.count} product(s) are assigned to it.` });
+    }
+
+    const result = db.prepare('DELETE FROM categories WHERE id = ?').run(id);
+    if (result.changes === 0) {
+      return res.status(404).json({ error: 'Category not found' });
+    }
+
+    logAudit(user?.userId || null, user?.fullName || 'Store Admin', 'DELETE_CATEGORY', 'categories', id, `Deleted empty category ${id}`);
+    res.json({ success: true, id });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message || 'Failed to delete category' });
   }
 });
 
@@ -326,25 +595,41 @@ apiRouter.post('/products', requireAuth, requireRole('admin', 'manager', 'wholes
     }
 
     db.exec('COMMIT');
+    const createdProduct = db.prepare(`
+      SELECT p.*, c.name as category_name, s.store_name as store_name
+      FROM products p
+      LEFT JOIN categories c ON p.category_id = c.id
+      LEFT JOIN wholesale_stores s ON p.store_id = s.id
+      WHERE p.id = ?
+    `).get(id);
     logAudit(user.userId, user.fullName, 'CREATE_PRODUCT', 'products', id, `Created product ${name} (SKU: ${sku}) with ${stock} initial units`);
-    res.status(201).json({ id, name, sku, stock_quantity: stock, store_id: assignedStoreId });
+    res.status(201).json({ id, name, sku, stock_quantity: stock, store_id: assignedStoreId, product: createdProduct });
   } catch (err: any) {
     db.exec('ROLLBACK');
     res.status(400).json({ error: err.message || 'Failed to create product' });
   }
 });
 
-apiRouter.put('/products/:id', requireAuth, requireRole('admin', 'manager'), (req: Request, res: Response) => {
+apiRouter.put('/products/:id', requireAuth, requireRole('admin', 'manager', 'wholesaler'), (req: Request, res: Response) => {
   const { id } = req.params;
   const {
     name, sku, barcode, category_id, brand, description,
-    purchase_cost, selling_price, min_stock_level, is_featured, is_active, image_url
+    purchase_cost, selling_price, stock_quantity, min_stock_level, is_featured, is_active, image_url, store_id
   } = req.body;
 
   const now = new Date().toISOString();
   const user = (req as any).user;
 
+  db.exec('BEGIN TRANSACTION');
   try {
+    const existing = db.prepare('SELECT * FROM products WHERE id = ?').get(id) as any;
+    if (!existing) {
+      db.exec('ROLLBACK');
+      return res.status(404).json({ error: 'Product not found' });
+    }
+
+    const nextStock = stock_quantity !== undefined && stock_quantity !== null ? Number(stock_quantity) : existing.stock_quantity;
+
     db.prepare(`
       UPDATE products SET
         name = COALESCE(?, name),
@@ -355,24 +640,90 @@ apiRouter.put('/products/:id', requireAuth, requireRole('admin', 'manager'), (re
         description = COALESCE(?, description),
         purchase_cost = COALESCE(?, purchase_cost),
         selling_price = COALESCE(?, selling_price),
+        stock_quantity = ?,
         min_stock_level = COALESCE(?, min_stock_level),
         is_featured = COALESCE(?, is_featured),
         is_active = COALESCE(?, is_active),
         image_url = COALESCE(?, image_url),
+        store_id = COALESCE(?, store_id),
         updated_at = ?
       WHERE id = ?
     `).run(
-      name, sku, barcode, category_id, brand, description,
-      purchase_cost, selling_price, min_stock_level,
+      name ?? null,
+      sku ?? null,
+      barcode ?? null,
+      category_id ?? null,
+      brand ?? null,
+      description ?? null,
+      purchase_cost !== undefined ? Number(purchase_cost) : null,
+      selling_price !== undefined ? Number(selling_price) : null,
+      nextStock,
+      min_stock_level !== undefined ? Number(min_stock_level) : null,
       is_featured === undefined ? null : (is_featured ? 1 : 0),
       is_active === undefined ? null : (is_active ? 1 : 0),
-      image_url, now, id
+      image_url ?? null,
+      store_id === '' ? null : (store_id ?? null),
+      now,
+      id
     );
 
-    logAudit(user.userId, user.fullName, 'UPDATE_PRODUCT', 'products', id, `Updated product details`);
-    res.json({ success: true, id });
+    if (nextStock !== existing.stock_quantity) {
+      const delta = nextStock - existing.stock_quantity;
+      db.prepare(`
+        INSERT INTO inventory_movements (
+          id, product_id, movement_type, quantity_delta, previous_quantity,
+          new_quantity, unit_cost, reason, notes, user_id, user_name, created_at
+        ) VALUES (?, ?, 'manual_adjustment', ?, ?, ?, ?, 'Product Edit Stock Update', 'Updated from Admin Product Editor', ?, ?, ?)
+      `).run(
+        `mov-${Date.now()}-${Math.random().toString(36).substring(2, 5)}`,
+        id, delta, existing.stock_quantity, nextStock,
+        purchase_cost !== undefined ? Number(purchase_cost) : existing.purchase_cost,
+        user.userId, user.fullName, now
+      );
+    }
+
+    db.exec('COMMIT');
+    const updatedProduct = db.prepare(`
+      SELECT p.*, c.name as category_name, s.store_name as store_name
+      FROM products p
+      LEFT JOIN categories c ON p.category_id = c.id
+      LEFT JOIN wholesale_stores s ON p.store_id = s.id
+      WHERE p.id = ?
+    `).get(id);
+
+    logAudit(user.userId, user.fullName, 'UPDATE_PRODUCT', 'products', id, `Updated product "${name || existing.name}" (SKU: ${sku || existing.sku})`);
+    res.json({ success: true, id, product: updatedProduct });
   } catch (err: any) {
+    db.exec('ROLLBACK');
     res.status(400).json({ error: err.message || 'Failed to update product' });
+  }
+});
+
+apiRouter.delete('/products/:id', requireAuth, requireRole('admin', 'manager'), (req: Request, res: Response) => {
+  const { id } = req.params;
+  const user = (req as any).user;
+
+  try {
+    const existing = db.prepare('SELECT id, name, sku FROM products WHERE id = ?').get(id) as any;
+    if (!existing) {
+      return res.status(404).json({ error: 'Product not found' });
+    }
+
+    const orderRefs = db.prepare('SELECT COUNT(*) as count FROM order_items WHERE product_id = ?').get(id) as { count: number };
+    const poRefs = db.prepare('SELECT COUNT(*) as count FROM purchase_order_items WHERE product_id = ?').get(id) as { count: number };
+
+    if ((orderRefs?.count || 0) > 0 || (poRefs?.count || 0) > 0) {
+      db.prepare('UPDATE products SET is_active = 0, updated_at = ? WHERE id = ?').run(new Date().toISOString(), id);
+      logAudit(user.userId, user.fullName, 'ARCHIVE_PRODUCT', 'products', id, `Archived product "${existing.name}" (linked to past orders)`);
+      return res.json({ success: true, id, archived: true });
+    }
+
+    db.prepare('DELETE FROM inventory_movements WHERE product_id = ?').run(id);
+    db.prepare('DELETE FROM products WHERE id = ?').run(id);
+    logAudit(user.userId, user.fullName, 'DELETE_PRODUCT', 'products', id, `Deleted product "${existing.name}" (SKU: ${existing.sku})`);
+    res.json({ success: true, id, deleted: true });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message || 'Failed to delete product' });
   }
 });
 
@@ -792,6 +1143,7 @@ apiRouter.post('/notifications/cart', (req: Request, res: Response) => {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
     `).run(id, product.id, product.name, product.sku, product.selling_price, qty, session, now);
 
+    logAudit(null, session, 'ADD_TO_CART', 'cart_notifications', id, `Shopper added ${qty}x ${product.name} to cart`);
     res.status(201).json({ success: true, id });
   } catch (err: any) {
     res.status(400).json({ error: err.message });
@@ -1144,7 +1496,8 @@ apiRouter.post('/inquiries', (req: Request, res: Response) => {
       INSERT INTO inquiries (id, name, email, phone, subject, message, status, created_at)
       VALUES (?, ?, ?, ?, ?, ?, 'new', ?)
     `).run(id, name, email, phone || null, subject || 'General Customer Inquiry', message, now);
-    res.status(201).json({ success: true, message: 'Your message has been received! Atlas Store team will contact you shortly.' });
+    logAudit(null, name, 'SUBMIT_INQUIRY', 'inquiries', id, `Customer inquiry: ${subject || 'General'} (${email})`);
+    res.status(201).json({ success: true, inquiry: { id }, message: 'Your message has been received! Atlas Store team will contact you shortly.' });
   } catch (err: any) {
     res.status(400).json({ error: err.message });
   }
@@ -1157,7 +1510,9 @@ apiRouter.get('/inquiries', requireAuth, (_req: Request, res: Response) => {
 
 apiRouter.put('/inquiries/:id/status', requireAuth, (req: Request, res: Response) => {
   const { status, notes } = req.body;
+  const user = (req as any).user;
   db.prepare('UPDATE inquiries SET status = ?, notes = COALESCE(?, notes) WHERE id = ?').run(status, notes, req.params.id);
+  logAudit(user?.userId || null, user?.fullName || 'Admin', 'UPDATE_INQUIRY', 'inquiries', req.params.id, `Marked inquiry status as ${status}`);
   res.json({ success: true });
 });
 
@@ -1290,8 +1645,30 @@ apiRouter.get('/reports/best-sellers', requireAuth, (_req: Request, res: Respons
 });
 
 apiRouter.get('/reports/audit-logs', requireAuth, requireRole('admin', 'manager'), (_req: Request, res: Response) => {
-  const logs = db.prepare('SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 100').all();
+  const logs = db.prepare('SELECT * FROM audit_logs ORDER BY created_at DESC LIMIT 200').all();
   res.json(logs);
+});
+
+apiRouter.post('/reports/audit-logs', requireAuth, requireRole('admin', 'manager'), (req: Request, res: Response) => {
+  const { action, entity_type, details } = req.body;
+  const cleanDetails = typeof details === 'string' ? details.trim() : '';
+  if (!cleanDetails) {
+    return res.status(400).json({ error: 'Log details are required' });
+  }
+
+  const user = (req as any).user;
+  const id = `aud-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
+  const now = new Date().toISOString();
+  const cleanAction = (typeof action === 'string' && action.trim()) ? action.trim().toUpperCase().replace(/[^A-Z0-9_]/g, '_') : 'ADMIN_NOTE';
+  const cleanEntity = (typeof entity_type === 'string' && entity_type.trim()) ? entity_type.trim() : 'operations';
+
+  db.prepare(`
+    INSERT INTO audit_logs (id, user_id, user_name, action, entity_type, entity_id, details, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(id, user?.userId || null, user?.fullName || 'Admin', cleanAction, cleanEntity, null, cleanDetails, now);
+
+  const created = db.prepare('SELECT * FROM audit_logs WHERE id = ?').get(id);
+  res.status(201).json({ success: true, log: created });
 });
 
 // CSV Inventory Export

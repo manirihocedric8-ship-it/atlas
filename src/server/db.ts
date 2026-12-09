@@ -9,11 +9,30 @@ if (!fs.existsSync(DATA_DIR)) {
 }
 
 const DB_PATH = path.join(DATA_DIR, 'atlas_store.db');
-export const db = new DatabaseSync(DB_PATH);
 
-// Enable WAL mode & foreign keys for performance and integrity
-db.exec('PRAGMA journal_mode = WAL;');
-db.exec('PRAGMA foreign_keys = ON;');
+function openDatabase(): DatabaseSync {
+  const tryInit = () => {
+    const instance = new DatabaseSync(DB_PATH);
+    instance.exec('PRAGMA journal_mode = WAL;');
+    instance.exec('PRAGMA foreign_keys = ON;');
+    return instance;
+  };
+
+  try {
+    return tryInit();
+  } catch (err) {
+    console.warn('SQLite database malformed, recreating clean store DB:', err);
+    for (const suffix of ['', '-wal', '-shm']) {
+      const target = `${DB_PATH}${suffix}`;
+      if (fs.existsSync(target)) {
+        fs.unlinkSync(target);
+      }
+    }
+    return tryInit();
+  }
+}
+
+export const db = openDatabase();
 
 export function initDatabase() {
   db.exec(`

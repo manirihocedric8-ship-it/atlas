@@ -42,7 +42,9 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
     isStaffModalOpen,
     setIsStaffModalOpen,
     currentUser,
+    authToken,
     loginStaff,
+    loginWithGmail,
     logoutStaff,
     switchStaffRole
   } = useApp();
@@ -73,27 +75,43 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
     }
   };
 
-  // Direct 1-Click Sign In with Gmail (bypasses domain restrictions, syncs to Firestore)
+  // Direct 1-Click Sign In with Gmail (verifies admin Gmail with server Bearer token)
   const handleDirectGmail = async (targetEmail: string, customName?: string) => {
     setError('');
     setSuccessMsg('');
     setShowDomainNotice(false);
-    setLoading(true);
+    const clean = targetEmail.trim().toLowerCase();
+    if (!clean.endsWith('@gmail.com')) {
+      setError('Please enter a valid @gmail.com email address.');
+      return;
+    }
 
+    setLoading(true);
     try {
-      const res = await signInDirectWithGmail(targetEmail, customName);
-      if (res.success && res.user) {
-        loginStaff(res.user, 'firebase-direct-gmail-token');
-        setSuccessMsg(`Welcome, ${res.user.fullName || res.user.email}! Signed in successfully with Gmail.`);
+      const serverAuth = await loginWithGmail(clean, customName);
+      if (serverAuth.success && serverAuth.user) {
+        // Sync Firestore profile non-blocking
+        signInDirectWithGmail(clean, serverAuth.user.fullName).catch(() => {});
+        setSuccessMsg(`Welcome, ${serverAuth.user.fullName || serverAuth.user.email}! Admin session verified via Gmail.`);
         setTimeout(() => {
           setIsStaffModalOpen(false);
-          if (res.user?.role !== 'customer') {
-            onOpenDashboard();
-          }
+          onOpenDashboard();
+        }, 650);
+        return;
+      }
+
+      // If not an authorized Admin Gmail, allow standard customer Gmail login without admin permissions
+      const res = await signInDirectWithGmail(clean, customName);
+      if (res.success && res.user) {
+        const customerUser = { ...res.user, role: 'customer' as Role };
+        loginStaff(customerUser, '');
+        setSuccessMsg(`Signed in as customer (${customerUser.email}).`);
+        setTimeout(() => {
+          setIsStaffModalOpen(false);
         }, 700);
         return;
       }
-      setError(res.error || 'Failed to sign in with Gmail.');
+      setError(serverAuth.error || res.error || 'Failed to sign in with Gmail.');
     } catch (err: any) {
       setError(err.message || 'Direct Gmail sign in failed.');
     } finally {
@@ -112,20 +130,29 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
     try {
       const res = await signInWithGoogle();
       if (res.success && res.user) {
-        loginStaff(res.user, 'firebase-google-token');
-        setSuccessMsg(`Welcome, ${res.user.fullName || res.user.email}!`);
+        const cleanEmail = (res.user.email || '').toLowerCase();
+        if (cleanEmail.endsWith('@gmail.com')) {
+          const serverAuth = await loginWithGmail(cleanEmail, res.user.fullName);
+          if (serverAuth.success && serverAuth.user) {
+            setSuccessMsg(`Welcome, ${serverAuth.user.fullName || serverAuth.user.email}!`);
+            setTimeout(() => {
+              setIsStaffModalOpen(false);
+              onOpenDashboard();
+            }, 600);
+            return;
+          }
+        }
+
+        const customerUser = { ...res.user, role: 'customer' as Role };
+        loginStaff(customerUser, '');
+        setSuccessMsg(`Welcome, ${customerUser.fullName || customerUser.email}!`);
         setTimeout(() => {
           setIsStaffModalOpen(false);
-          if (res.user?.role !== 'customer') {
-            onOpenDashboard();
-          }
         }, 600);
         return;
       }
 
-      // Check if domain is not yet authorized in Firebase Console
       if (res.isUnauthorizedDomain || res.error?.includes('unauthorized-domain') || res.error?.includes('Domain')) {
-        // Do NOT show red error banner! Smoothly open direct Gmail sign-in
         setError('');
         setShowDomainNotice(true);
         return;
@@ -154,42 +181,50 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
     setLoading(true);
 
     try {
-      // 1. Authenticate with Firebase Email/Password
-      const res = await signInUserWithEmail(email, password);
+      const cleanEmail = email.trim().toLowerCase();
+      const res = await signInUserWithEmail(cleanEmail, password);
 
       if (res.success && res.user) {
-        loginStaff(res.user, 'firebase-session-token');
-        setSuccessMsg(`Welcome back, ${res.user.fullName || res.user.email}!`);
+        if (cleanEmail.endsWith('@gmail.com')) {
+          const serverAuth = await loginWithGmail(cleanEmail, res.user.fullName);
+          if (serverAuth.success && serverAuth.user) {
+            setSuccessMsg(`Welcome back, ${serverAuth.user.fullName || serverAuth.user.email}!`);
+            setTimeout(() => {
+              setIsStaffModalOpen(false);
+              onOpenDashboard();
+            }, 600);
+            return;
+          }
+        }
+
+        const customerUser = { ...res.user, role: 'customer' as Role };
+        loginStaff(customerUser, '');
+        setSuccessMsg(`Welcome back, ${customerUser.fullName || customerUser.email}!`);
         setTimeout(() => {
           setIsStaffModalOpen(false);
-          if (res.user?.role !== 'customer') {
-            onOpenDashboard();
-          }
         }, 600);
         return;
       }
 
-      // If Firebase returned error
       if (res.isFirebaseConsoleInstructionNeeded) {
         setShowFirebaseConsoleHelp(true);
       }
 
-      // Try local fallback if server demo credentials were entered (e.g. admin@atlasstore.rw)
       const localRes = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: email, password })
+        body: JSON.stringify({ username: cleanEmail, password })
       });
 
+      const localData = await localRes.json();
       if (localRes.ok) {
-        const localData = await localRes.json();
         loginStaff(localData.user, localData.token);
         setIsStaffModalOpen(false);
         onOpenDashboard();
         return;
       }
 
-      setError(res.error || 'Failed to sign in with email. Please verify your credentials.');
+      setError(localData.error || res.error || 'Failed to sign in with email. Please verify your credentials.');
     } catch (err: any) {
       setError(err.message || 'An unexpected error occurred during sign in.');
     } finally {
@@ -222,7 +257,7 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
       const res = await registerUserWithEmail(fullName, email, password, phone, 'customer');
 
       if (res.success && res.user) {
-        loginStaff(res.user, 'firebase-session-token');
+        loginStaff(res.user, '');
         setSuccessMsg(`Account created successfully! Welcome, ${res.user.fullName}`);
         setTimeout(() => {
           setIsStaffModalOpen(false);
@@ -268,9 +303,14 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
   };
 
   const handleQuickRole = async (role: Role) => {
+    setError('');
     setLoading(true);
-    await switchStaffRole(role);
+    const res = await switchStaffRole(role);
     setLoading(false);
+    if (!res.success) {
+      setError(res.error || 'Failed to switch role');
+      return;
+    }
     setIsStaffModalOpen(false);
     onOpenDashboard();
   };
@@ -281,12 +321,6 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
   };
 
   const rolesList: { role: Role; title: string; email: string; desc: string }[] = [
-    {
-      role: 'admin',
-      title: 'Owner / Administrator',
-      email: 'admin@atlasstore.rw',
-      desc: 'Full store access, financial reports, settings & inventory'
-    },
     {
       role: 'manager',
       title: 'Store Manager',
@@ -359,6 +393,17 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
             </div>
 
             <div className="space-y-2">
+              {currentUser.role === 'admin' && !authToken && currentUser.email?.toLowerCase().endsWith('@gmail.com') && (
+                <button
+                  onClick={() => handleDirectGmail(currentUser.email, currentUser.fullName)}
+                  disabled={loading}
+                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+                >
+                  <Shield className="w-4 h-4" />
+                  <span>{loading ? 'Verifying...' : 'Verify Admin Gmail Session'}</span>
+                </button>
+              )}
+
               {currentUser.role !== 'customer' && (
                 <button
                   onClick={() => {

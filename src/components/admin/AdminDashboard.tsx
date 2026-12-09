@@ -1,17 +1,22 @@
 import React, { useState, useEffect } from 'react';
 import {
   LayoutDashboard, Package, ShoppingCart, Truck, Users,
-  Settings, FileText, Plus, Search, AlertTriangle, ArrowUpDown,
+  Settings, FileText, Plus, Search, AlertTriangle,
   CheckCircle, RefreshCw, Download, Upload, Barcode, Printer,
-  Eye, DollarSign, ShieldAlert, ArrowLeft, Save, Edit3, X,
-  Store, Bell, Globe, Activity, TrendingUp, Smartphone, Monitor,
-  Clock, ExternalLink, MessageSquare, Send, Volume2
+  Eye, DollarSign, ArrowLeft, Edit3, X, Trash2,
+  Store, Globe, Activity, TrendingUp, Smartphone, Monitor,
+  Clock, MessageSquare, Volume2, FolderPlus, LogOut, PackageCheck, Palette
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import { NotificationBell } from '../NotificationBell.tsx';
+import { AdminGmailGate } from './AdminGmailGate.tsx';
+import { EditProductModal } from './EditProductModal.tsx';
+import { ActionsLogTab } from './ActionsLogTab.tsx';
+import { FrontendSettingsTab } from './FrontendSettingsTab.tsx';
+import { OrderDetailsModal } from './OrderDetailsModal.tsx';
 import {
   Product, Category, Order, Supplier, Customer, PurchaseOrder,
-  InventoryMovement, OverviewStats, AuditLog, Inquiry, Role, WholesaleStore
+  InventoryMovement, OverviewStats, AuditLog, Inquiry
 } from '../../types/index.ts';
 import { formatRWF, formatDate } from '../../utils/formatters.ts';
 import {
@@ -20,25 +25,49 @@ import {
   playCartAlertChime,
   VisitorAnalyticsSummary
 } from '../../services/visitorTracking.ts';
+import { saveProductToFirestore } from '../../services/firestoreSync.ts';
 
 interface AdminDashboardProps {
   onBackToStore: () => void;
 }
 
-type AdminTab = 'overview' | 'visitors' | 'products' | 'wholesale_stores' | 'pos' | 'orders' | 'purchases' | 'suppliers' | 'customers' | 'inquiries' | 'marketing' | 'reports' | 'settings';
+type AdminTab =
+  | 'overview'
+  | 'actions'
+  | 'visitors'
+  | 'products'
+  | 'wholesale_stores'
+  | 'pos'
+  | 'orders'
+  | 'purchases'
+  | 'suppliers'
+  | 'customers'
+  | 'inquiries'
+  | 'reports'
+  | 'settings';
 
 export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore }) => {
   const {
     currentUser,
     authToken,
+    logoutStaff,
     categories,
     settings,
     refreshData,
     setCompletedOrder,
     cartNotifications,
     unreadCartNotifCount,
-    markNotificationsRead
+    setIsAddCategoryModalOpen,
+    deleteProduct,
+    updateOrderStatus
   } = useApp();
+
+  const isVerifiedAdmin = Boolean(
+    currentUser &&
+      currentUser.role === 'admin' &&
+      currentUser.email?.toLowerCase().endsWith('@gmail.com') &&
+      authToken
+  );
 
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [stats, setStats] = useState<OverviewStats | null>(null);
@@ -58,6 +87,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
 
   // Modals state
   const [isAddProductOpen, setIsAddProductOpen] = useState(false);
+  const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+  const [viewingOrderId, setViewingOrderId] = useState<string | null>(null);
   const [isAdjustStockOpen, setIsAdjustStockOpen] = useState(false);
   const [adjustTargetProduct, setAdjustTargetProduct] = useState<Product | null>(null);
   const [isAddSupplierOpen, setIsAddSupplierOpen] = useState(false);
@@ -66,18 +97,20 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
   const [payTargetSupplier, setPayTargetSupplier] = useState<Supplier | null>(null);
   const [barcodePrintProduct, setBarcodePrintProduct] = useState<Product | null>(null);
 
-  // Forms state
+  // Forms / filters state
   const [searchProd, setSearchProd] = useState('');
   const [filterCategory, setFilterCategory] = useState('all');
+  const [orderStatusFilter, setOrderStatusFilter] = useState('all');
+  const [orderSearch, setOrderSearch] = useState('');
 
   // Load Dashboard Data
   const loadDashboardData = async () => {
+    if (!authToken) return;
     try {
       setLoading(true);
       const headers = {
         'Content-Type': 'application/json',
-        Authorization: authToken ? `Bearer ${authToken}` : '',
-        'x-staff-role': currentUser?.role || 'admin'
+        Authorization: `Bearer ${authToken}`
       };
 
       const [statsRes, prodsRes, ordRes, suppRes, purRes, custRes, inqRes, movRes, audRes] = await Promise.all([
@@ -121,11 +154,16 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
   };
 
   useEffect(() => {
+    if (!isVerifiedAdmin) return;
     loadDashboardData();
     loadVisitorStats();
     const interval = setInterval(loadVisitorStats, 10000);
     return () => clearInterval(interval);
-  }, [authToken, currentUser]);
+  }, [authToken, isVerifiedAdmin]);
+
+  if (!isVerifiedAdmin) {
+    return <AdminGmailGate onBackToStore={onBackToStore} />;
+  }
 
   // Handle Return Order (Transactional Restock)
   const handleReturnOrder = async (orderId: string, orderNumber: string) => {
@@ -137,8 +175,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: authToken ? `Bearer ${authToken}` : '',
-          'x-staff-role': currentUser?.role || 'admin'
+          Authorization: `Bearer ${authToken}`
         },
         body: JSON.stringify({ reason })
       });
@@ -153,6 +190,35 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
     }
   };
 
+  // Handle Receive / Update Customer Order
+  const handleOrderStatusUpdate = async (orderId: string, order_status?: string, payment_status?: string, label?: string) => {
+    const res = await updateOrderStatus(orderId, { order_status, payment_status });
+    if (!res.success) {
+      setErrorMsg(res.error || 'Failed to update order status');
+      return;
+    }
+    setSuccessMsg(label || 'Order status updated and synced.');
+    await loadDashboardData();
+  };
+
+  // Handle Delete / Archive Product
+  const handleDeleteProduct = async (product: Product) => {
+    if (!confirm(`Remove "${product.name}"? If linked to past orders it will be archived; otherwise it will be permanently deleted.`)) {
+      return;
+    }
+    const res = await deleteProduct(product.id);
+    if (!res.success) {
+      setErrorMsg(res.error || 'Failed to delete product');
+      return;
+    }
+    setSuccessMsg(
+      res.archived
+        ? `"${product.name}" archived from public storefront (preserved for order history).`
+        : `"${product.name}" permanently deleted.`
+    );
+    await loadDashboardData();
+  };
+
   // Handle Receive PO Goods (Transactional Restock)
   const handleReceivePO = async (poId: string, poNumber: string) => {
     if (!confirm(`Confirm receipt of all goods for ${poNumber}? This will immediately increment active inventory and log warehouse intake.`)) {
@@ -164,8 +230,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: authToken ? `Bearer ${authToken}` : '',
-          'x-staff-role': currentUser?.role || 'admin'
+          Authorization: `Bearer ${authToken}`
         }
       });
       const data = await res.json();
@@ -179,9 +244,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
     }
   };
 
-  // Export CSV
-  const handleExportCSV = () => {
-    window.location.href = '/api/reports/export-inventory-csv';
+  // Export CSV with authenticated request
+  const handleExportCSV = async () => {
+    try {
+      const res = await fetch('/api/reports/export-inventory-csv', {
+        headers: { Authorization: `Bearer ${authToken}` }
+      });
+      if (!res.ok) throw new Error('Export failed');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'atlas_inventory_export.csv';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (e: any) {
+      setErrorMsg(e.message || 'CSV export failed');
+    }
   };
 
   // Filtered Products
@@ -192,6 +273,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
       p.brand.toLowerCase().includes(searchProd.toLowerCase());
     const matchesCat = filterCategory === 'all' || p.category_id === filterCategory;
     return matchesSearch && matchesCat;
+  });
+
+  // Filtered Orders
+  const displayedOrders = ordersList.filter((ord) => {
+    const matchesStatus = orderStatusFilter === 'all' || ord.order_status === orderStatusFilter;
+    const q = orderSearch.trim().toLowerCase();
+    const matchesQuery =
+      !q ||
+      ord.order_number.toLowerCase().includes(q) ||
+      ord.customer_name.toLowerCase().includes(q) ||
+      ord.customer_phone.toLowerCase().includes(q);
+    return matchesStatus && matchesQuery;
   });
 
   return (
@@ -231,8 +324,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
           </button>
           <NotificationBell onOpenDashboard={() => {}} />
           <span className="text-slate-400 hidden sm:inline">
-            Logged in: <strong className="text-white">{currentUser?.fullName}</strong>
+            Gmail Admin: <strong className="text-white">{currentUser?.email}</strong>
           </span>
+          <button
+            onClick={logoutStaff}
+            className="p-1.5 rounded-lg bg-[#142033] hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 border border-[#233554] transition-colors flex items-center gap-1 cursor-pointer"
+            title="Sign Out"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+          </button>
         </div>
       </div>
 
@@ -248,6 +348,23 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
           >
             <LayoutDashboard className="w-4 h-4" />
             <span>Overview & Analytics</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('actions')}
+            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+              activeTab === 'actions' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <Activity className="w-4 h-4" />
+              <span>Every Action & Logs</span>
+            </div>
+            <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded font-bold ${
+              activeTab === 'actions' ? 'bg-slate-950 text-white' : 'bg-[#142033] text-slate-300 border border-[#233554]'
+            }`}>
+              {auditLogs.length}
+            </span>
           </button>
 
           <button
@@ -390,8 +507,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
               activeTab === 'settings' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
             }`}
           >
-            <Settings className="w-4 h-4" />
-            <span>Business Settings</span>
+            <Palette className="w-4 h-4" />
+            <span>Frontend, Logo & Address</span>
           </button>
         </div>
 
@@ -410,6 +527,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
               <span>{successMsg}</span>
               <button onClick={() => setSuccessMsg('')}><X className="w-4 h-4" /></button>
             </div>
+          )}
+
+          {/* TAB 1.5: EVERY STORE ACTION & MANUAL LOGS */}
+          {activeTab === 'actions' && (
+            <ActionsLogTab
+              auditLogs={auditLogs}
+              onRefresh={loadDashboardData}
+            />
           )}
 
           {/* TAB 1: OVERVIEW & ANALYTICS */}
@@ -1088,15 +1213,59 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                   </button>
 
                   {['admin', 'manager'].includes(currentUser?.role || '') && (
-                    <button
-                      onClick={() => setIsAddProductOpen(true)}
-                      className="px-4 py-2 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm"
-                    >
-                      <Plus className="w-4 h-4" />
-                      <span>New Product</span>
-                    </button>
+                    <>
+                      <button
+                        onClick={() => setIsAddCategoryModalOpen(true)}
+                        className="px-3.5 py-2 rounded-xl bg-[#142033] hover:bg-[#1E2E48] text-orange-300 text-xs font-semibold flex items-center gap-1.5 transition-colors border border-[#233554] cursor-pointer"
+                      >
+                        <FolderPlus className="w-4 h-4" />
+                        <span>New Category</span>
+                      </button>
+
+                      <button
+                        onClick={() => setIsAddProductOpen(true)}
+                        className="px-4 py-2 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>New Product</span>
+                      </button>
+                    </>
                   )}
                 </div>
+              </div>
+
+              {/* Categories Overview Strip */}
+              <div className="p-3.5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] uppercase tracking-wider font-bold text-slate-400 mr-1">
+                    Categories ({categories.length}):
+                  </span>
+                  {categories.map((c) => {
+                    const count = productsList.filter((p) => p.category_id === c.id).length;
+                    return (
+                      <button
+                        key={c.id}
+                        type="button"
+                        onClick={() => setFilterCategory(filterCategory === c.id ? 'all' : c.id)}
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer border ${
+                          filterCategory === c.id
+                            ? 'bg-[#E5890A] text-slate-950 border-[#E5890A]'
+                            : 'bg-[#080E1A] text-slate-300 border-[#1E2E48] hover:border-[#2E456B]'
+                        }`}
+                      >
+                        {c.name} ({count})
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsAddCategoryModalOpen(true)}
+                  className="text-[11px] font-bold text-[#E5890A] hover:underline flex items-center gap-1 cursor-pointer shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add / Manage Categories</span>
+                </button>
               </div>
 
               {/* Products Table */}
@@ -1154,21 +1323,36 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                             <td className="py-3 px-4 text-right">
                               <div className="flex items-center justify-end gap-1.5">
                                 <button
+                                  onClick={() => setEditingProduct(p)}
+                                  className="px-2.5 py-1 rounded-lg bg-[#16253E] hover:bg-[#203456] text-orange-300 text-[11px] font-semibold border border-[#2B436B] flex items-center gap-1 transition-colors cursor-pointer"
+                                  title="Edit product details & image"
+                                >
+                                  <Edit3 className="w-3 h-3" />
+                                  <span>Edit</span>
+                                </button>
+                                <button
                                   onClick={() => {
                                     setAdjustTargetProduct(p);
                                     setIsAdjustStockOpen(true);
                                   }}
-                                  className="px-2.5 py-1 rounded-lg bg-[#142033] hover:bg-[#1E2E48] text-slate-200 text-[11px] font-medium border border-[#233554] transition-colors"
+                                  className="px-2.5 py-1 rounded-lg bg-[#142033] hover:bg-[#1E2E48] text-slate-200 text-[11px] font-medium border border-[#233554] transition-colors cursor-pointer"
                                   title="Audited stock adjustment"
                                 >
-                                  Adjust Stock
+                                  Stock
                                 </button>
                                 <button
                                   onClick={() => setBarcodePrintProduct(p)}
-                                  className="p-1 rounded-lg bg-[#142033] hover:bg-[#1E2E48] text-slate-300 hover:text-white border border-[#233554]"
+                                  className="p-1.5 rounded-lg bg-[#142033] hover:bg-[#1E2E48] text-slate-300 hover:text-white border border-[#233554] cursor-pointer"
                                   title="Print Barcode Label"
                                 >
                                   <Barcode className="w-3.5 h-3.5" />
+                                </button>
+                                <button
+                                  onClick={() => handleDeleteProduct(p)}
+                                  className="p-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900 text-rose-300 border border-rose-800/70 cursor-pointer"
+                                  title="Delete or Archive Product"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
                                 </button>
                               </div>
                             </td>
@@ -1261,12 +1445,38 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
             />
           )}
 
-          {/* TAB 4: ORDERS & SALES LIST */}
+          {/* TAB 4: ORDERS & RECEIVE ORDERS */}
           {activeTab === 'orders' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
-                <h3 className="text-base font-bold text-white">Sales & Customer Orders ({ordersList.length})</h3>
-                <span className="text-xs text-slate-400">Strictly recorded in database with stock deduction</span>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#1E2E48]">
+                <div>
+                  <h3 className="text-base font-bold text-white">Sales & Receive Orders ({displayedOrders.length})</h3>
+                  <span className="text-xs text-slate-400">Accept, receive, track payment, print receipts, or restock returned orders</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative">
+                    <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                    <input
+                      type="text"
+                      value={orderSearch}
+                      onChange={(e) => setOrderSearch(e.target.value)}
+                      placeholder="Order # or customer..."
+                      className="pl-8 pr-3 py-1.5 bg-[#0D1524] border border-[#233554] rounded-xl text-xs text-white"
+                    />
+                  </div>
+                  <select
+                    value={orderStatusFilter}
+                    onChange={(e) => setOrderStatusFilter(e.target.value)}
+                    className="px-3 py-1.5 bg-[#0D1524] border border-[#233554] rounded-xl text-xs text-white"
+                  >
+                    <option value="all">All Statuses</option>
+                    <option value="pending">Pending</option>
+                    <option value="processing">Processing</option>
+                    <option value="completed">Completed / Received</option>
+                    <option value="cancelled">Cancelled</option>
+                    <option value="returned">Returned</option>
+                  </select>
+                </div>
               </div>
 
               <div className="rounded-2xl bg-[#0D1524] border border-[#1E2E48] overflow-hidden">
@@ -1279,12 +1489,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                         <th className="py-3 px-4">Channel / Type</th>
                         <th className="py-3 px-4">Payment</th>
                         <th className="py-3 px-4 text-right">Total Amount</th>
-                        <th className="py-3 px-4 text-center">Status</th>
+                        <th className="py-3 px-4 text-center">Order Status</th>
                         <th className="py-3 px-4 text-right">Actions</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-[#19273D]">
-                      {ordersList.map((ord) => (
+                      {displayedOrders.map((ord) => (
                         <tr key={ord.id} className="hover:bg-[#111C2E] transition-colors">
                           <td className="py-3 px-4">
                             <span className="font-mono font-bold text-white">{ord.order_number}</span>
@@ -1301,44 +1511,81 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                           </td>
                           <td className="py-3 px-4">
                             <div className="uppercase font-medium text-slate-300">{ord.payment_method}</div>
-                            <span className={`text-[10px] font-semibold uppercase ${
-                              ord.payment_status === 'paid' ? 'text-emerald-400' : 'text-amber-400'
-                            }`}>
-                              {ord.payment_status}
-                            </span>
+                            <select
+                              value={ord.payment_status}
+                              onChange={(e) => handleOrderStatusUpdate(ord.id, undefined, e.target.value, `Updated ${ord.order_number} payment to ${e.target.value}`)}
+                              className={`mt-1 bg-[#080E1A] border border-[#233554] rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                                ord.payment_status === 'paid' ? 'text-emerald-400' : 'text-amber-400'
+                              }`}
+                            >
+                              <option value="pending">pending</option>
+                              <option value="partial">partial</option>
+                              <option value="paid">paid</option>
+                              <option value="refunded">refunded</option>
+                            </select>
                           </td>
                           <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-[#E5890A]">
                             {formatRWF(ord.total_amount)}
                           </td>
                           <td className="py-3 px-4 text-center">
-                            <span className={`px-2 py-0.5 rounded text-[11px] font-medium capitalize ${
-                              ord.order_status === 'completed' ? 'bg-emerald-950 text-emerald-300 border border-emerald-800' :
-                              ord.order_status === 'returned' ? 'bg-rose-950 text-rose-300 border border-rose-800' :
-                              'bg-amber-950 text-amber-300 border border-amber-800'
-                            }`}>
-                              {ord.order_status}
-                            </span>
+                            <select
+                              value={ord.order_status}
+                              disabled={ord.order_status === 'returned'}
+                              onChange={(e) => handleOrderStatusUpdate(ord.id, e.target.value, undefined, `Order ${ord.order_number} marked as ${e.target.value}`)}
+                              className={`px-2 py-1 rounded text-[11px] font-bold capitalize border cursor-pointer ${
+                                ord.order_status === 'completed'
+                                  ? 'bg-emerald-950 text-emerald-300 border-emerald-800'
+                                  : ord.order_status === 'returned' || ord.order_status === 'cancelled'
+                                  ? 'bg-rose-950 text-rose-300 border-rose-800'
+                                  : 'bg-amber-950 text-amber-300 border-amber-800'
+                              }`}
+                            >
+                              <option value="pending">pending</option>
+                              <option value="processing">processing</option>
+                              <option value="completed">completed</option>
+                              <option value="cancelled">cancelled</option>
+                              {ord.order_status === 'returned' && <option value="returned">returned</option>}
+                            </select>
                           </td>
                           <td className="py-3 px-4 text-right">
-                            <div className="flex items-center justify-end gap-2">
+                            <div className="flex items-center justify-end gap-1.5">
+                              {ord.order_status !== 'completed' && ord.order_status !== 'returned' && ord.order_status !== 'cancelled' && (
+                                <button
+                                  onClick={() => handleOrderStatusUpdate(ord.id, 'completed', 'paid', `Order ${ord.order_number} received & completed!`)}
+                                  className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+                                  title="Receive & Complete Order"
+                                >
+                                  <PackageCheck className="w-3.5 h-3.5" />
+                                  <span>Receive</span>
+                                </button>
+                              )}
+
+                              <button
+                                onClick={() => setViewingOrderId(ord.id)}
+                                className="p-1.5 rounded-lg bg-[#142033] hover:bg-[#1E2E48] text-sky-300 border border-[#233554] cursor-pointer"
+                                title="View Order Items"
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                              </button>
+
                               <button
                                 onClick={async () => {
                                   const r = await fetch(`/api/orders/${ord.id}`);
                                   if (r.ok) setCompletedOrder(await r.json());
                                 }}
-                                className="p-1.5 rounded-lg bg-[#142033] hover:bg-[#1E2E48] text-slate-300 hover:text-white border border-[#233554]"
+                                className="p-1.5 rounded-lg bg-[#142033] hover:bg-[#1E2E48] text-slate-300 hover:text-white border border-[#233554] cursor-pointer"
                                 title="Print Receipt"
                               >
                                 <Printer className="w-3.5 h-3.5" />
                               </button>
 
-                              {ord.order_status !== 'returned' && ['admin', 'manager'].includes(currentUser?.role || '') && (
+                              {ord.order_status !== 'returned' && (
                                 <button
                                   onClick={() => handleReturnOrder(ord.id, ord.order_number)}
-                                  className="px-2 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-200 border border-rose-800 text-[11px]"
+                                  className="px-2 py-1 rounded-lg bg-rose-950/80 hover:bg-rose-900 text-rose-200 border border-rose-800 text-[11px] cursor-pointer"
                                   title="Return items and restock inventory"
                                 >
-                                  Return & Restock
+                                  Return
                                 </button>
                               )}
                             </div>
@@ -1563,12 +1810,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                           onClick={async () => {
                             await fetch(`/api/inquiries/${inq.id}/status`, {
                               method: 'PUT',
-                              headers: { 'Content-Type': 'application/json' },
+                              headers: {
+                                'Content-Type': 'application/json',
+                                Authorization: `Bearer ${authToken}`
+                              },
                               body: JSON.stringify({ status: 'resolved' })
                             });
                             loadDashboardData();
                           }}
-                          className="px-2.5 py-1 rounded bg-[#16233B] hover:bg-[#1E2E48] text-emerald-300"
+                          className="px-2.5 py-1 rounded bg-[#16233B] hover:bg-[#1E2E48] text-emerald-300 cursor-pointer"
                         >
                           Mark as Resolved
                         </button>
@@ -1654,12 +1904,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
             </div>
           )}
 
-          {/* TAB 10: BUSINESS SETTINGS */}
+          {/* TAB 10: FRONTEND & BUSINESS SETTINGS */}
           {activeTab === 'settings' && (
-            <BusinessSettingsModule
+            <FrontendSettingsTab
               settings={settings}
               onSaved={async () => {
-                setSuccessMsg('Business settings updated successfully!');
+                setSuccessMsg('Frontend & business settings published!');
                 await refreshData();
               }}
             />
@@ -1677,6 +1927,37 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
             setSuccessMsg('Product registered successfully!');
             await loadDashboardData();
             await refreshData();
+          }}
+        />
+      )}
+
+      {/* MODAL 1B: EDIT PRODUCT */}
+      {editingProduct && (
+        <EditProductModal
+          product={editingProduct}
+          categories={categories}
+          onClose={() => setEditingProduct(null)}
+          onUpdated={async () => {
+            setEditingProduct(null);
+            setSuccessMsg('Product updated successfully!');
+            await loadDashboardData();
+            await refreshData();
+          }}
+        />
+      )}
+
+      {/* MODAL 1C: ORDER DETAILS & RECEIVE */}
+      {viewingOrderId && (
+        <OrderDetailsModal
+          orderId={viewingOrderId}
+          onClose={() => setViewingOrderId(null)}
+          onUpdated={async () => {
+            setSuccessMsg('Order status updated!');
+            await loadDashboardData();
+          }}
+          onPrintReceipt={(ord) => {
+            setViewingOrderId(null);
+            setCompletedOrder(ord);
           }}
         />
       )}
@@ -1761,6 +2042,7 @@ const POSModule: React.FC<{
   customers: Customer[];
   onOrderCompleted: (order: Order) => void;
 }> = ({ products, customers, onOrderCompleted }) => {
+  const { authToken } = useApp();
   const [cart, setCart] = useState<{ product: Product; quantity: number }[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCustName, setSelectedCustName] = useState('Walk-in Customer');
@@ -1807,9 +2089,12 @@ const POSModule: React.FC<{
     setIsSubmitting(true);
 
     try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (authToken) headers.Authorization = `Bearer ${authToken}`;
+
       const res = await fetch('/api/orders', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           customer_name: selectedCustName.trim(),
           customer_phone: selectedCustPhone.trim(),
@@ -1827,7 +2112,7 @@ const POSModule: React.FC<{
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
 
-      const ordRes = await fetch(`/api/orders/${data.order.id}`);
+      const ordRes = await fetch(`/api/orders/${data.order.id}`, { headers });
       if (ordRes.ok) {
         onOrderCompleted(await ordRes.json());
       }
@@ -1980,41 +2265,95 @@ const AddProductModal: React.FC<{
   onClose: () => void;
   onAdded: () => void;
 }> = ({ categories, onClose, onAdded }) => {
+  const { addCategory, authToken, uploadImage } = useApp();
   const [name, setName] = useState('');
   const [sku, setSku] = useState(`ATL-${Math.floor(100 + Math.random() * 900)}`);
   const [barcode, setBarcode] = useState(`6009800${Math.floor(10000 + Math.random() * 90000)}`);
   const [categoryId, setCategoryId] = useState(categories[0]?.id || '');
+  const [showNewCat, setShowNewCat] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
+  const [addingCat, setAddingCat] = useState(false);
   const [brand, setBrand] = useState('Atlas');
   const [description, setDescription] = useState('');
   const [purchaseCost, setPurchaseCost] = useState('');
   const [sellingPrice, setSellingPrice] = useState('');
   const [initialStock, setInitialStock] = useState('10');
   const [minStock, setMinStock] = useState('5');
-  const [imageUrl, setImageUrl] = useState('/src/assets/images/prod_electric_cooker_1792663327882.jpg');
+  const [imageUrl, setImageUrl] = useState('/assets/images/prod_electric_cooker_1792663327882.jpg');
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [isFeatured, setIsFeatured] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
+  const handleUploadPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Image must be 5MB or smaller.');
+      return;
+    }
+    setError('');
+    setUploadingImage(true);
+    const reader = new FileReader();
+    reader.onload = async () => {
+      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
+      if (!dataUrl) {
+        setUploadingImage(false);
+        return;
+      }
+      const res = await uploadImage(dataUrl, 'products');
+      setUploadingImage(false);
+      if (res.success && res.url) {
+        setImageUrl(res.url);
+      } else {
+        setError(res.error || 'Failed to upload image');
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleCreateInlineCat = async () => {
+    if (!newCatName.trim()) return;
+    setError('');
+    setAddingCat(true);
+    const res = await addCategory({ name: newCatName.trim() });
+    setAddingCat(false);
+    if (res.success && res.category) {
+      setCategoryId(res.category.id);
+      setNewCatName('');
+      setShowNewCat(false);
+    } else {
+      setError(res.error || 'Failed to add category');
+    }
+  };
+
   const sampleImages = [
-    { label: 'Cooker', url: '/src/assets/images/prod_electric_cooker_1792663327882.jpg' },
-    { label: 'Gas Cylinder', url: '/src/assets/images/prod_gas_cylinder_1792663326617.jpg' },
-    { label: 'Espresso', url: '/src/assets/images/prod_espresso_machine_1792663328711.jpg' },
-    { label: 'Fridge', url: '/src/assets/images/prod_double_door_fridge_1792663342712.jpg' },
-    { label: 'Balance Scale', url: '/src/assets/images/prod_digital_balance_1792663343618.jpg' },
-    { label: 'Steam Iron', url: '/src/assets/images/prod_steam_iron_1792663361824.jpg' },
-    { label: 'Blender', url: '/src/assets/images/prod_heavy_blender_1792663343470.jpg' },
-    { label: 'Car Wash Gun', url: '/src/assets/images/prod_carwash_gun_1792663362618.jpg' },
+    { label: 'Cooker', url: '/assets/images/prod_electric_cooker_1792663327882.jpg' },
+    { label: 'Gas Cylinder', url: '/assets/images/prod_gas_cylinder_1792663326617.jpg' },
+    { label: 'Espresso', url: '/assets/images/prod_espresso_machine_1792663328711.jpg' },
+    { label: 'Fridge', url: '/assets/images/prod_double_door_fridge_1792663342712.jpg' },
+    { label: 'Balance Scale', url: '/assets/images/prod_digital_balance_1792663343618.jpg' },
+    { label: 'Steam Iron', url: '/assets/images/prod_steam_iron_1792663361824.jpg' },
+    { label: 'Blender', url: '/assets/images/prod_heavy_blender_1792663343470.jpg' },
+    { label: 'Car Wash Gun', url: '/assets/images/prod_carwash_gun_1792663362618.jpg' },
   ];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!authToken) {
+      setError('Admin Gmail authentication is required.');
+      return;
+    }
     setError('');
     setSubmitting(true);
 
     try {
       const res = await fetch('/api/products', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`
+        },
         body: JSON.stringify({
           name: name.trim(),
           sku: sku.trim(),
@@ -2033,6 +2372,9 @@ const AddProductModal: React.FC<{
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
+      if (data.product) {
+        await saveProductToFirestore(data.product);
+      }
       onAdded();
     } catch (err: any) {
       setError(err.message || 'Failed to add product');
@@ -2101,16 +2443,45 @@ const AddProductModal: React.FC<{
             </div>
 
             <div>
-              <label className="block text-slate-300 font-medium mb-1">Category *</label>
-              <select
-                value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
-                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
-              >
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-slate-300 font-medium">Category *</label>
+                <button
+                  type="button"
+                  onClick={() => setShowNewCat((v) => !v)}
+                  className="text-[11px] font-bold text-[#E5890A] hover:underline cursor-pointer"
+                >
+                  {showNewCat ? 'Cancel' : '+ New Category'}
+                </button>
+              </div>
+              {showNewCat ? (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={newCatName}
+                    onChange={(e) => setNewCatName(e.target.value)}
+                    placeholder="Category name..."
+                    className="flex-1 min-w-0 px-2.5 py-2 bg-[#080E1A] border border-[#E5890A] rounded-lg text-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleCreateInlineCat}
+                    disabled={addingCat || !newCatName.trim()}
+                    className="px-2.5 py-2 rounded-lg bg-[#E5890A] text-slate-950 font-bold text-[11px] cursor-pointer disabled:opacity-50"
+                  >
+                    {addingCat ? '...' : 'Add'}
+                  </button>
+                </div>
+              ) : (
+                <select
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                  className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+                >
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+              )}
             </div>
           </div>
 
@@ -2175,7 +2546,20 @@ const AddProductModal: React.FC<{
           </div>
 
           <div>
-            <label className="block text-slate-300 font-medium mb-1">Choose Product Image</label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-slate-300 font-medium">Choose or Upload Product Image</label>
+              <label className="px-3 py-1.5 rounded-lg bg-[#16233B] hover:bg-[#1E2E48] border border-[#2B436B] text-white font-semibold text-[11px] flex items-center gap-1.5 cursor-pointer">
+                <Upload className="w-3.5 h-3.5 text-[#E5890A]" />
+                <span>{uploadingImage ? 'Uploading...' : 'Upload Photo'}</span>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  onChange={handleUploadPhoto}
+                  disabled={uploadingImage}
+                  className="hidden"
+                />
+              </label>
+            </div>
             <div className="grid grid-cols-4 gap-2 mb-2">
               {sampleImages.map((img) => (
                 <button
@@ -2191,12 +2575,19 @@ const AddProductModal: React.FC<{
                 </button>
               ))}
             </div>
-            <input
-              type="text"
-              value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
-              className="w-full px-3 py-1.5 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono text-[11px]"
-            />
+            <div className="flex items-center gap-2">
+              <img
+                src={imageUrl}
+                alt=""
+                className="w-10 h-10 rounded-lg object-cover border border-[#233554] bg-[#050A14] shrink-0"
+              />
+              <input
+                type="text"
+                value={imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+                className="flex-1 px-3 py-1.5 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono text-[11px]"
+              />
+            </div>
           </div>
 
           <div className="flex items-center gap-2 pt-2">
@@ -2242,6 +2633,7 @@ const AdjustStockModal: React.FC<{
   onClose: () => void;
   onAdjusted: () => void;
 }> = ({ product, onClose, onAdjusted }) => {
+  const { authToken } = useApp();
   const [delta, setDelta] = useState('1');
   const [type, setType] = useState<'purchase_received' | 'damage_writeoff' | 'expired_writeoff' | 'manual_adjustment'>('manual_adjustment');
   const [reason, setReason] = useState('Monthly physical inventory count audit');
@@ -2254,6 +2646,10 @@ const AdjustStockModal: React.FC<{
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!authToken) {
+      setError('Admin Gmail authentication is required.');
+      return;
+    }
     setError('');
     setSubmitting(true);
 
@@ -2262,7 +2658,10 @@ const AdjustStockModal: React.FC<{
     try {
       const res = await fetch('/api/inventory/adjust', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`
+        },
         body: JSON.stringify({
           product_id: product.id,
           quantity_delta: actualDelta,
@@ -2376,6 +2775,7 @@ const CreatePOModal: React.FC<{
   onClose: () => void;
   onCreated: () => void;
 }> = ({ suppliers, products, onClose, onCreated }) => {
+  const { authToken } = useApp();
   const [supplierId, setSupplierId] = useState(suppliers[0]?.id || '');
   const [selectedProdId, setSelectedProdId] = useState(products[0]?.id || '');
   const [qty, setQty] = useState('10');
@@ -2385,11 +2785,15 @@ const CreatePOModal: React.FC<{
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!authToken) return;
     setSubmitting(true);
     try {
       const res = await fetch('/api/purchases', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`
+        },
         body: JSON.stringify({
           supplier_id: supplierId,
           notes,
@@ -2500,6 +2904,7 @@ const AddSupplierModal: React.FC<{
   onClose: () => void;
   onAdded: () => void;
 }> = ({ onClose, onAdded }) => {
+  const { authToken } = useApp();
   const [name, setName] = useState('');
   const [contact, setContact] = useState('');
   const [phone, setPhone] = useState('');
@@ -2508,9 +2913,13 @@ const AddSupplierModal: React.FC<{
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!authToken) return;
     const res = await fetch('/api/suppliers', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`
+      },
       body: JSON.stringify({ name, contact_person: contact, phone, email, address })
     });
     if (res.ok) onAdded();
@@ -2564,13 +2973,18 @@ const PaySupplierModal: React.FC<{
   onClose: () => void;
   onPaid: () => void;
 }> = ({ supplier, onClose, onPaid }) => {
+  const { authToken } = useApp();
   const [amount, setAmount] = useState(String(supplier.balance_owed));
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!authToken) return;
     const res = await fetch(`/api/suppliers/${supplier.id}/pay`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${authToken}`
+      },
       body: JSON.stringify({ amount: Number(amount) })
     });
     if (res.ok) onPaid();
@@ -2637,197 +3051,6 @@ const BarcodeLabelModal: React.FC<{
           </button>
         </div>
       </div>
-    </div>
-  );
-};
-
-// ----------------------------------------------------------------------
-// SUB-COMPONENT: BUSINESS SETTINGS MODULE
-// ----------------------------------------------------------------------
-const BusinessSettingsModule: React.FC<{
-  settings: any;
-  onSaved: () => void;
-}> = ({ settings, onSaved }) => {
-  const [formData, setFormData] = useState<Record<string, string>>({
-    business_name: settings.business_name || '',
-    tagline: settings.tagline || '',
-    phone: settings.phone || '',
-    whatsapp: settings.whatsapp || '',
-    email: settings.email || '',
-    address: settings.address || '',
-    opening_hours: settings.opening_hours || '',
-    momo_merchant_code: settings.momo_merchant_code || '',
-    bank_account_info: settings.bank_account_info || '',
-    delivery_fee_kigali: settings.delivery_fee_kigali || '2500',
-    delivery_fee_upcountry: settings.delivery_fee_upcountry || '6000',
-    logo_text: settings.logo_text || 'ATLAS STORE'
-  });
-  const [saving, setSaving] = useState(false);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    try {
-      const res = await fetch('/api/settings', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
-      });
-      if (res.ok) onSaved();
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <div className="p-6 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-6">
-      <div className="pb-4 border-b border-[#1E2E48]">
-        <h3 className="text-base font-bold text-white">Store Identity & Commercial Parameters</h3>
-        <p className="text-xs text-slate-400">Configure business information, branding, and local Rwandan payment details without touching code</p>
-      </div>
-
-      <form onSubmit={handleSubmit} className="space-y-4 text-xs">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-slate-300 font-medium mb-1">Business Name</label>
-            <input
-              type="text"
-              value={formData.business_name}
-              onChange={(e) => setFormData({ ...formData, business_name: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
-            />
-          </div>
-
-          <div>
-            <label className="block text-slate-300 font-medium mb-1">Header Wordmark / Logo Text</label>
-            <input
-              type="text"
-              value={formData.logo_text}
-              onChange={(e) => setFormData({ ...formData, logo_text: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-bold"
-            />
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-slate-300 font-medium mb-1">Marketing Tagline</label>
-          <input
-            type="text"
-            value={formData.tagline}
-            onChange={(e) => setFormData({ ...formData, tagline: e.target.value })}
-            className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
-          />
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div>
-            <label className="block text-slate-300 font-medium mb-1">Phone Number</label>
-            <input
-              type="text"
-              value={formData.phone}
-              onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
-            />
-          </div>
-
-          <div>
-            <label className="block text-slate-300 font-medium mb-1">WhatsApp Direct Number</label>
-            <input
-              type="text"
-              value={formData.whatsapp}
-              onChange={(e) => setFormData({ ...formData, whatsapp: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
-            />
-          </div>
-
-          <div>
-            <label className="block text-slate-300 font-medium mb-1">Email</label>
-            <input
-              type="email"
-              value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-slate-300 font-medium mb-1">Physical Address (Rwanda)</label>
-            <input
-              type="text"
-              value={formData.address}
-              onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
-            />
-          </div>
-
-          <div>
-            <label className="block text-slate-300 font-medium mb-1">Showroom Opening Hours</label>
-            <input
-              type="text"
-              value={formData.opening_hours}
-              onChange={(e) => setFormData({ ...formData, opening_hours: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-slate-300 font-medium mb-1">MTN MoMo Merchant Dial Code</label>
-            <input
-              type="text"
-              value={formData.momo_merchant_code}
-              onChange={(e) => setFormData({ ...formData, momo_merchant_code: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
-            />
-          </div>
-
-          <div>
-            <label className="block text-slate-300 font-medium mb-1">Bank of Kigali (BK) Account Details</label>
-            <input
-              type="text"
-              value={formData.bank_account_info}
-              onChange={(e) => setFormData({ ...formData, bank_account_info: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
-            />
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="block text-slate-300 font-medium mb-1">Kigali Delivery Fee (RWF)</label>
-            <input
-              type="number"
-              value={formData.delivery_fee_kigali}
-              onChange={(e) => setFormData({ ...formData, delivery_fee_kigali: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
-            />
-          </div>
-
-          <div>
-            <label className="block text-slate-300 font-medium mb-1">Upcountry Delivery Fee (RWF)</label>
-            <input
-              type="number"
-              value={formData.delivery_fee_upcountry}
-              onChange={(e) => setFormData({ ...formData, delivery_fee_upcountry: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
-            />
-          </div>
-        </div>
-
-        <div className="pt-4 border-t border-[#1E2E48] flex justify-end">
-          <button
-            type="submit"
-            disabled={saving}
-            className="px-6 py-2.5 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 font-bold flex items-center gap-2 shadow-sm"
-          >
-            <Save className="w-4 h-4" />
-            <span>{saving ? 'Saving...' : 'Save Business Settings'}</span>
-          </button>
-        </div>
-      </form>
     </div>
   );
 };

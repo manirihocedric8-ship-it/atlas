@@ -1,15 +1,40 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode, useCallback } from 'react';
-import { Product, Category, CartItem, User, Order, BusinessSettings, Promotion, Role, WholesaleStore, CartNotification } from '../types/index.ts';
+import {
+  Product,
+  Category,
+  CartItem,
+  User,
+  Order,
+  BusinessSettings,
+  Promotion,
+  Role,
+  WholesaleStore,
+  CartNotification,
+  AuditLog
+} from '../types/index.ts';
 import { Language, translations } from '../utils/formatters.ts';
 import { initialProducts, initialCategories, initialSettings } from '../data/initialCatalog.ts';
-import { 
-  seedProductsToFirestoreIfEmpty, 
-  saveCartNotificationToFirestore, 
-  subscribeToFirestoreCartNotifications, 
+import {
+  seedProductsToFirestoreIfEmpty,
+  saveProductToFirestore,
+  deleteProductFromFirestore,
+  saveCartNotificationToFirestore,
+  subscribeToFirestoreCartNotifications,
   markCartNotificationReadInFirestore,
-  saveWholesaleStoreToFirestore
+  saveWholesaleStoreToFirestore,
+  getFirestoreCategories,
+  saveCategoryToFirestore,
+  deleteCategoryFromFirestore,
+  seedCategoriesToFirestoreIfEmpty,
+  updateOrderStatusInFirestore,
+  saveSettingsToFirestore,
+  getFirestoreSettings,
+  saveAuditLogToFirestore
 } from '../services/firestoreSync.ts';
+import { listenToAuthState } from '../services/authService.ts';
 import { trackPageView, playCartAlertChime } from '../services/visitorTracking.ts';
+
+export type StorePage = 'home' | 'guarantee' | 'feedback' | 'about' | 'contact';
 
 interface AppContextType {
   language: Language;
@@ -30,8 +55,9 @@ interface AppContextType {
   currentUser: User | null;
   authToken: string | null;
   loginStaff: (user: User, token: string) => void;
+  loginWithGmail: (email: string, fullName?: string) => Promise<{ success: boolean; user?: User; token?: string; error?: string }>;
   logoutStaff: () => void;
-  switchStaffRole: (role: Role) => Promise<void>;
+  switchStaffRole: (role: Role) => Promise<{ success: boolean; error?: string }>;
   isCartOpen: boolean;
   setIsCartOpen: (open: boolean) => void;
   isStaffModalOpen: boolean;
@@ -49,16 +75,37 @@ interface AppContextType {
   setIsWholesaleModalOpen: (open: boolean) => void;
   isAddProductModalOpen: boolean;
   setIsAddProductModalOpen: (open: boolean) => void;
+  isAddCategoryModalOpen: boolean;
+  setIsAddCategoryModalOpen: (open: boolean) => void;
+  uploadImage: (dataUrl: string, folder?: 'products' | 'logos' | 'banners') => Promise<{ success: boolean; url?: string; error?: string }>;
+  addCategory: (data: { name: string; description?: string }) => Promise<{ success: boolean; category?: Category; error?: string }>;
+  updateCategory: (categoryId: string, data: { name: string; description?: string }) => Promise<{ success: boolean; category?: Category; error?: string }>;
+  deleteCategory: (categoryId: string) => Promise<{ success: boolean; error?: string }>;
+  updateProduct: (productId: string, data: Partial<Product>) => Promise<{ success: boolean; product?: Product; error?: string }>;
+  deleteProduct: (productId: string) => Promise<{ success: boolean; archived?: boolean; deleted?: boolean; error?: string }>;
+  updateOrderStatus: (orderId: string, updates: { order_status?: string; payment_status?: string }) => Promise<{ success: boolean; error?: string }>;
+  saveSettings: (newSettings: BusinessSettings) => Promise<{ success: boolean; error?: string }>;
+  addAuditLog: (data: { action: string; entity_type: string; details: string }) => Promise<{ success: boolean; log?: AuditLog; error?: string }>;
   addWholesaleStore: (storeData: Partial<WholesaleStore>) => Promise<boolean>;
   isFirebaseConnected: boolean;
   latestCartAlert: { product: Product; quantity: number } | null;
   setLatestCartAlert: (alert: { product: Product; quantity: number } | null) => void;
+  activePage: StorePage;
+  navigateToPage: (page: StorePage) => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [language, setLanguage] = useState<Language>('en');
+  const [activePage, setActivePage] = useState<StorePage>('home');
+  const navigateToPage = (page: StorePage) => {
+    setActivePage(page);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
   const [products, setProducts] = useState<Product[]>(initialProducts);
   const [categories, setCategories] = useState<Category[]>(initialCategories);
   const [promotions, setPromotions] = useState<Promotion[]>([]);
@@ -79,9 +126,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       return null;
     }
   });
-  const [authToken, setAuthToken] = useState<string | null>(() => {
-    return localStorage.getItem('atlas_staff_token') || null;
-  });
+  // Keep verified server bearer token strictly in memory (not localStorage)
+  const [authToken, setAuthToken] = useState<string | null>(null);
 
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
@@ -94,6 +140,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [unreadCartNotifCount, setUnreadCartNotifCount] = useState(0);
   const [isWholesaleModalOpen, setIsWholesaleModalOpen] = useState(false);
   const [isAddProductModalOpen, setIsAddProductModalOpen] = useState(false);
+  const [isAddCategoryModalOpen, setIsAddCategoryModalOpen] = useState(false);
   const [latestCartAlert, setLatestCartAlert] = useState<{ product: Product; quantity: number } | null>(null);
 
   // Automatically track page visit on website open
@@ -110,27 +157,103 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   }, [cart]);
 
+  const loginStaff = useCallback((user: User, token: string) => {
+    setCurrentUser(user);
+    setAuthToken(token || null);
+    try {
+      localStorage.setItem('atlas_staff_user', JSON.stringify(user));
+    } catch {
+      // Ignore storage failure
+    }
+  }, []);
+
+  const logoutStaff = useCallback(() => {
+    setCurrentUser(null);
+    setAuthToken(null);
+    try {
+      localStorage.removeItem('atlas_staff_user');
+      localStorage.removeItem('atlas_staff_token');
+    } catch {
+      // Ignore storage failure
+    }
+  }, []);
+
+  const loginWithGmail = useCallback(
+    async (
+      email: string,
+      fullName?: string
+    ): Promise<{ success: boolean; user?: User; token?: string; error?: string }> => {
+      try {
+        const res = await fetch('/api/auth/gmail-login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: email.trim().toLowerCase(), fullName })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          return { success: false, error: data.error || 'Gmail authentication failed' };
+        }
+        loginStaff(data.user, data.token);
+        return { success: true, user: data.user, token: data.token };
+      } catch (err: any) {
+        return { success: false, error: err.message || 'Network error during Gmail login' };
+      }
+    },
+    [loginStaff]
+  );
+
+  // Silently re-issue server Bearer token on reload if Firebase Google session is active
+  useEffect(() => {
+    const unsubscribe = listenToAuthState(async (fbUser) => {
+      if (fbUser?.email && fbUser.email.toLowerCase().endsWith('@gmail.com') && !authToken) {
+        await loginWithGmail(fbUser.email, fbUser.displayName || undefined);
+      }
+    });
+    return () => unsubscribe();
+  }, [authToken, loginWithGmail]);
+
   // Fetch initial data
   const refreshData = useCallback(async () => {
     try {
       setIsLoading(true);
-      const [prodRes, catRes, promoRes, setRes, storeRes] = await Promise.all([
+      const [prodRes, catRes, promoRes, setRes, storeRes, fsSettings] = await Promise.all([
         fetch('/api/products?activeOnly=true'),
         fetch('/api/categories'),
         fetch('/api/marketing/promotions'),
         fetch('/api/settings'),
-        fetch('/api/wholesale/stores')
+        fetch('/api/wholesale/stores'),
+        getFirestoreSettings().catch(() => null)
       ]);
 
       if (prodRes.ok) {
         const loadedProducts = await prodRes.json();
         setProducts(loadedProducts);
-        // Sync catalog to Firebase Firestore
         seedProductsToFirestoreIfEmpty(loadedProducts || initialProducts);
       }
-      if (catRes.ok) setCategories(await catRes.json());
+      if (catRes.ok) {
+        const loadedCategories: Category[] = await catRes.json();
+        setCategories(loadedCategories);
+        seedCategoriesToFirestoreIfEmpty(loadedCategories.length > 0 ? loadedCategories : initialCategories);
+
+        getFirestoreCategories()
+          .then((fsCats) => {
+            if (fsCats.length === 0) return;
+            const localIds = new Set(loadedCategories.map((c) => c.id));
+            const missing = fsCats.filter((c) => !localIds.has(c.id));
+            if (missing.length > 0) {
+              const merged = [...loadedCategories, ...missing].sort((a, b) => a.name.localeCompare(b.name));
+              setCategories(merged);
+            }
+          })
+          .catch(() => {});
+      }
       if (promoRes.ok) setPromotions(await promoRes.json());
-      if (setRes.ok) setSettings(await setRes.json());
+      if (setRes.ok) {
+        const apiSettings = await setRes.json();
+        setSettings({ ...initialSettings, ...(fsSettings || {}), ...apiSettings });
+      } else if (fsSettings) {
+        setSettings({ ...initialSettings, ...fsSettings });
+      }
       if (storeRes.ok) setWholesaleStores(await storeRes.json());
     } catch (err) {
       console.error('Failed to load initial store data:', err);
@@ -149,10 +272,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     const unsubscribe = subscribeToFirestoreCartNotifications((firestoreNotifs) => {
       if (firestoreNotifs && firestoreNotifs.length > 0) {
         setCartNotifications(firestoreNotifs);
-        const unreadCount = firestoreNotifs.filter(n => !n.is_read).length;
+        const unreadCount = firestoreNotifs.filter((n) => !n.is_read).length;
         setUnreadCartNotifCount(unreadCount);
 
-        // Sound alert chime if new cart notification arrives
         if (unreadCount > prevCount && prevCount > 0) {
           playCartAlertChime();
         }
@@ -162,14 +284,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return () => unsubscribe();
   }, []);
 
-  // Poll backend for cart notifications as redundancy
+  // Poll authenticated backend for cart notifications when signed in
   const fetchCartNotifications = useCallback(async () => {
+    if (!authToken) return;
     try {
-      const headers: Record<string, string> = {};
-      if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
-      headers['x-staff-role'] = currentUser?.role || 'admin';
-
-      const res = await fetch('/api/notifications/cart', { headers });
+      const res = await fetch('/api/notifications/cart', {
+        headers: { Authorization: `Bearer ${authToken}` }
+      });
       if (res.ok) {
         const data = await res.json();
         if (data.notifications && data.notifications.length > 0) {
@@ -177,38 +298,318 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           setUnreadCartNotifCount(data.unread_count || 0);
         }
       }
-    } catch (_err) {
+    } catch {
       // Ignore polling errors
     }
-  }, [authToken, currentUser]);
+  }, [authToken]);
 
   useEffect(() => {
+    if (!authToken) return;
     fetchCartNotifications();
     const timer = setInterval(fetchCartNotifications, 8000);
     return () => clearInterval(timer);
-  }, [fetchCartNotifications]);
+  }, [authToken, fetchCartNotifications]);
 
   const markNotificationsRead = async () => {
     try {
-      // Mark in Firestore
       for (const n of cartNotifications) {
         if (!n.is_read) {
           markCartNotificationReadInFirestore(n.id).catch(() => {});
         }
       }
 
-      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-      if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
-      headers['x-staff-role'] = currentUser?.role || 'admin';
-
-      await fetch('/api/notifications/cart/mark-read', {
-        method: 'POST',
-        headers
-      });
+      if (authToken) {
+        await fetch('/api/notifications/cart/mark-read', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`
+          }
+        });
+      }
       setUnreadCartNotifCount(0);
       setCartNotifications((prev) => prev.map((n) => ({ ...n, is_read: 1 })));
     } catch (err) {
       console.error('Failed to mark notifications read:', err);
+    }
+  };
+
+  const uploadImage = async (
+    dataUrl: string,
+    folder: 'products' | 'logos' | 'banners' = 'products'
+  ): Promise<{ success: boolean; url?: string; error?: string }> => {
+    if (!authToken) {
+      return { success: false, error: 'Please sign in with your Admin Gmail to upload images.' };
+    }
+    try {
+      const res = await fetch('/api/upload', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`
+        },
+        body: JSON.stringify({ dataUrl, folder })
+      });
+      const result = await res.json();
+      if (!res.ok) {
+        return { success: false, error: result.error || 'Image upload failed' };
+      }
+      return { success: true, url: result.url };
+    } catch (err: any) {
+      return { success: false, error: err.message || 'Image upload failed' };
+    }
+  };
+
+  const addCategory = async (data: {
+    name: string;
+    description?: string;
+  }): Promise<{ success: boolean; category?: Category; error?: string }> => {
+    if (!authToken) {
+      return { success: false, error: 'Admin Gmail sign-in is required to create categories.' };
+    }
+    try {
+      const res = await fetch('/api/categories', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`
+        },
+        body: JSON.stringify({
+          name: data.name.trim(),
+          description: data.description?.trim() || ''
+        })
+      });
+
+      const result = await res.json();
+      if (!res.ok) {
+        return { success: false, error: result.error || 'Failed to add category' };
+      }
+
+      const createdCategory: Category = result.category || {
+        id: result.id,
+        name: result.name,
+        slug: result.slug,
+        description: result.description || '',
+        product_count: 0,
+        created_at: result.created_at || new Date().toISOString()
+      };
+
+      saveCategoryToFirestore(createdCategory).catch(() => {});
+      await refreshData();
+      return { success: true, category: createdCategory };
+    } catch (e: any) {
+      return { success: false, error: e.message || 'Failed to add category' };
+    }
+  };
+
+  const updateCategory = async (
+    categoryId: string,
+    data: { name: string; description?: string }
+  ): Promise<{ success: boolean; category?: Category; error?: string }> => {
+    if (!authToken) {
+      return { success: false, error: 'Admin Gmail sign-in is required to edit categories.' };
+    }
+    try {
+      const res = await fetch(`/api/categories/${categoryId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`
+        },
+        body: JSON.stringify({
+          name: data.name.trim(),
+          description: data.description?.trim() || ''
+        })
+      });
+      const result = await res.json();
+      if (!res.ok) {
+        return { success: false, error: result.error || 'Failed to update category' };
+      }
+      if (result.category) {
+        saveCategoryToFirestore(result.category).catch(() => {});
+      }
+      await refreshData();
+      return { success: true, category: result.category };
+    } catch (e: any) {
+      return { success: false, error: e.message || 'Failed to update category' };
+    }
+  };
+
+  const deleteCategory = async (categoryId: string): Promise<{ success: boolean; error?: string }> => {
+    if (!authToken) {
+      return { success: false, error: 'Admin Gmail sign-in is required to delete categories.' };
+    }
+    try {
+      const res = await fetch(`/api/categories/${categoryId}`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`
+        }
+      });
+      const result = await res.json();
+      if (!res.ok) {
+        return { success: false, error: result.error || 'Failed to delete category' };
+      }
+
+      deleteCategoryFromFirestore(categoryId).catch(() => {});
+      await refreshData();
+      return { success: true };
+    } catch (e: any) {
+      return { success: false, error: e.message || 'Failed to delete category' };
+    }
+  };
+
+  const updateProduct = async (
+    productId: string,
+    data: Partial<Product>
+  ): Promise<{ success: boolean; product?: Product; error?: string }> => {
+    if (!authToken) {
+      return { success: false, error: 'Admin Gmail sign-in is required to edit products.' };
+    }
+    try {
+      const res = await fetch(`/api/products/${productId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`
+        },
+        body: JSON.stringify(data)
+      });
+      const result = await res.json();
+      if (!res.ok) {
+        return { success: false, error: result.error || 'Failed to update product' };
+      }
+      if (result.product) {
+        saveProductToFirestore(result.product).catch(() => {});
+      }
+      await refreshData();
+      return { success: true, product: result.product };
+    } catch (e: any) {
+      return { success: false, error: e.message || 'Failed to update product' };
+    }
+  };
+
+  const deleteProduct = async (
+    productId: string
+  ): Promise<{ success: boolean; archived?: boolean; deleted?: boolean; error?: string }> => {
+    if (!authToken) {
+      return { success: false, error: 'Admin Gmail sign-in is required to remove products.' };
+    }
+    try {
+      const res = await fetch(`/api/products/${productId}`, {
+        method: 'DELETE',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`
+        }
+      });
+      const result = await res.json();
+      if (!res.ok) {
+        return { success: false, error: result.error || 'Failed to delete product' };
+      }
+      if (result.archived) {
+        const existing = products.find((p) => p.id === productId);
+        if (existing) {
+          saveProductToFirestore({ ...existing, is_active: 0 }).catch(() => {});
+        }
+      } else {
+        deleteProductFromFirestore(productId).catch(() => {});
+      }
+      await refreshData();
+      return { success: true, archived: result.archived, deleted: result.deleted };
+    } catch (e: any) {
+      return { success: false, error: e.message || 'Failed to delete product' };
+    }
+  };
+
+  const updateOrderStatus = async (
+    orderId: string,
+    updates: { order_status?: string; payment_status?: string }
+  ): Promise<{ success: boolean; error?: string }> => {
+    if (!authToken) {
+      return { success: false, error: 'Admin Gmail sign-in is required to update orders.' };
+    }
+    try {
+      const res = await fetch(`/api/orders/${orderId}/status`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`
+        },
+        body: JSON.stringify(updates)
+      });
+      const result = await res.json();
+      if (!res.ok) {
+        return { success: false, error: result.error || 'Failed to update order status' };
+      }
+      updateOrderStatusInFirestore(orderId, updates).catch(() => {});
+      return { success: true };
+    } catch (e: any) {
+      return { success: false, error: e.message || 'Failed to update order status' };
+    }
+  };
+
+  const saveSettings = async (newSettings: BusinessSettings): Promise<{ success: boolean; error?: string }> => {
+    if (!authToken) {
+      return { success: false, error: 'Admin Gmail sign-in is required to save settings.' };
+    }
+    try {
+      const cleanPayload: Record<string, string> = {};
+      for (const [k, v] of Object.entries(newSettings)) {
+        if (v !== undefined && v !== null) {
+          cleanPayload[k] = String(v);
+        }
+      }
+      const res = await fetch('/api/settings', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`
+        },
+        body: JSON.stringify(cleanPayload)
+      });
+      const result = await res.json();
+      if (!res.ok) {
+        return { success: false, error: result.error || 'Failed to save settings' };
+      }
+      const merged = { ...settings, ...cleanPayload };
+      setSettings(merged);
+      saveSettingsToFirestore(merged).catch(() => {});
+      await refreshData();
+      return { success: true };
+    } catch (e: any) {
+      return { success: false, error: e.message || 'Failed to save settings' };
+    }
+  };
+
+  const addAuditLog = async (data: {
+    action: string;
+    entity_type: string;
+    details: string;
+  }): Promise<{ success: boolean; log?: AuditLog; error?: string }> => {
+    if (!authToken) {
+      return { success: false, error: 'Admin Gmail sign-in is required to add log entries.' };
+    }
+    try {
+      const res = await fetch('/api/reports/audit-logs', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`
+        },
+        body: JSON.stringify(data)
+      });
+      const result = await res.json();
+      if (!res.ok) {
+        return { success: false, error: result.error || 'Failed to add log entry' };
+      }
+      if (result.log) {
+        saveAuditLogToFirestore(result.log).catch(() => {});
+      }
+      return { success: true, log: result.log };
+    } catch (e: any) {
+      return { success: false, error: e.message || 'Failed to add log entry' };
     }
   };
 
@@ -222,7 +623,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       if (res.ok) {
         const data = await res.json();
         if (data.store) {
-          // Persist to Firestore
           saveWholesaleStoreToFirestore(data.store).catch(() => {});
         }
         await refreshData();
@@ -250,7 +650,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       }
     });
 
-    // Notify Admin in real-time in both Backend & Firebase Firestore!
     const notifItem: CartNotification = {
       id: `cart-notif-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
       product_id: product.id,
@@ -268,11 +667,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       created_at: new Date().toISOString()
     };
 
-    // Play Web Audio chime & set live floating toast notification
     playCartAlertChime();
     setLatestCartAlert({ product, quantity });
-
-    // Save to Firestore
     saveCartNotificationToFirestore(notifItem).catch((e) => console.warn('Firestore cart notif:', e));
 
     try {
@@ -284,10 +680,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           quantity,
           customer_session: notifItem.customer_session
         })
-      }).then(() => {
-        fetchCartNotifications();
-      }).catch((e) => console.error('Cart notification failed:', e));
-    } catch (_e) {
+      })
+        .then(() => {
+          fetchCartNotifications();
+        })
+        .catch((e) => console.error('Cart notification failed:', e));
+    } catch {
       // Non-blocking notification
     }
 
@@ -321,33 +719,24 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
   const cartTotal = cart.reduce((sum, item) => sum + item.product.selling_price * item.quantity, 0);
 
-  const loginStaff = (user: User, token: string) => {
-    setCurrentUser(user);
-    setAuthToken(token);
-    localStorage.setItem('atlas_staff_user', JSON.stringify(user));
-    localStorage.setItem('atlas_staff_token', token);
-  };
-
-  const logoutStaff = () => {
-    setCurrentUser(null);
-    setAuthToken(null);
-    localStorage.removeItem('atlas_staff_user');
-    localStorage.removeItem('atlas_staff_token');
-  };
-
-  const switchStaffRole = async (role: Role) => {
+  const switchStaffRole = async (role: Role): Promise<{ success: boolean; error?: string }> => {
+    if (role === 'admin') {
+      return { success: false, error: 'Admin login requires Gmail authentication.' };
+    }
     try {
       const res = await fetch('/api/auth/switch-role', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ role })
       });
+      const data = await res.json();
       if (res.ok) {
-        const data = await res.json();
         loginStaff(data.user, data.token);
+        return { success: true };
       }
-    } catch (e) {
-      console.error('Failed to switch staff role:', e);
+      return { success: false, error: data.error || 'Role switch failed' };
+    } catch (e: any) {
+      return { success: false, error: e.message || 'Role switch failed' };
     }
   };
 
@@ -374,6 +763,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         currentUser,
         authToken,
         loginStaff,
+        loginWithGmail,
         logoutStaff,
         switchStaffRole,
         isCartOpen,
@@ -393,10 +783,23 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         setIsWholesaleModalOpen,
         isAddProductModalOpen,
         setIsAddProductModalOpen,
+        isAddCategoryModalOpen,
+        setIsAddCategoryModalOpen,
+        uploadImage,
+        addCategory,
+        updateCategory,
+        deleteCategory,
+        updateProduct,
+        deleteProduct,
+        updateOrderStatus,
+        saveSettings,
+        addAuditLog,
         addWholesaleStore,
         isFirebaseConnected: true,
         latestCartAlert,
-        setLatestCartAlert
+        setLatestCartAlert,
+        activePage,
+        navigateToPage
       }}
     >
       {children}

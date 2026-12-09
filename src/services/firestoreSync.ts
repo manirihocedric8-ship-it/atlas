@@ -1,21 +1,26 @@
 import { 
   collection, 
   doc, 
+  getDoc,
   getDocs, 
   setDoc, 
   updateDoc, 
+  deleteDoc,
   onSnapshot, 
   query, 
   orderBy, 
   limit 
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase.ts';
-import { Product, WholesaleStore, CartNotification, Order } from '../types/index.ts';
+import { Product, Category, WholesaleStore, CartNotification, Order, BusinessSettings, AuditLog } from '../types/index.ts';
 
 const PRODUCTS_COLLECTION = 'products';
+const CATEGORIES_COLLECTION = 'categories';
 const STORES_COLLECTION = 'wholesale_stores';
 const NOTIFICATIONS_COLLECTION = 'cart_notifications';
 const ORDERS_COLLECTION = 'orders';
+const SETTINGS_COLLECTION = 'settings';
+const AUDIT_LOGS_COLLECTION = 'audit_logs';
 
 /**
  * Fetch products directly from Firestore
@@ -197,3 +202,137 @@ export async function saveInquiryToFirestore(inquiry: {
   }
 }
 
+/**
+ * Fetch categories from Firestore
+ */
+export async function getFirestoreCategories(): Promise<Category[]> {
+  try {
+    const snap = await getDocs(collection(db, CATEGORIES_COLLECTION));
+    const items: Category[] = [];
+    snap.forEach((d) => {
+      items.push({ id: d.id, ...d.data() } as Category);
+    });
+    return items;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.READ, CATEGORIES_COLLECTION);
+    return [];
+  }
+}
+
+/**
+ * Save or update a category in Firestore
+ */
+export async function saveCategoryToFirestore(category: Category): Promise<void> {
+  try {
+    const docRef = doc(db, CATEGORIES_COLLECTION, category.id);
+    await setDoc(docRef, {
+      id: category.id,
+      name: category.name,
+      slug: category.slug,
+      description: category.description || '',
+      created_at: category.created_at || new Date().toISOString()
+    }, { merge: true });
+    console.log(`Category ${category.name} saved to Firebase Firestore.`);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `${CATEGORIES_COLLECTION}/${category.id}`);
+  }
+}
+
+/**
+ * Delete a category from Firestore
+ */
+export async function deleteCategoryFromFirestore(categoryId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, CATEGORIES_COLLECTION, categoryId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `${CATEGORIES_COLLECTION}/${categoryId}`);
+  }
+}
+
+/**
+ * Seed initial categories to Firestore if empty
+ */
+export async function seedCategoriesToFirestoreIfEmpty(categories: Category[]): Promise<void> {
+  try {
+    const existing = await getFirestoreCategories();
+    if (existing.length === 0 && categories.length > 0) {
+      for (const cat of categories) {
+        await saveCategoryToFirestore(cat);
+      }
+    }
+  } catch (err) {
+    console.warn('Firestore category seeding notice:', err);
+  }
+}
+
+/**
+ * Delete product from Firestore
+ */
+export async function deleteProductFromFirestore(productId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, PRODUCTS_COLLECTION, productId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, `${PRODUCTS_COLLECTION}/${productId}`);
+  }
+}
+
+/**
+ * Update order status in Firestore
+ */
+export async function updateOrderStatusInFirestore(
+  orderId: string,
+  updates: { order_status?: string; payment_status?: string }
+): Promise<void> {
+  try {
+    const docRef = doc(db, ORDERS_COLLECTION, orderId);
+    await setDoc(docRef, { ...updates, updated_at: new Date().toISOString() }, { merge: true });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `${ORDERS_COLLECTION}/${orderId}`);
+  }
+}
+
+/**
+ * Save Storefront & Business Settings to Firestore
+ */
+export async function saveSettingsToFirestore(settingsData: BusinessSettings): Promise<void> {
+  try {
+    const docRef = doc(db, SETTINGS_COLLECTION, 'storefront');
+    await setDoc(docRef, {
+      ...settingsData,
+      updated_at: new Date().toISOString()
+    }, { merge: true });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `${SETTINGS_COLLECTION}/storefront`);
+  }
+}
+
+/**
+ * Load Storefront & Business Settings from Firestore
+ */
+export async function getFirestoreSettings(): Promise<BusinessSettings | null> {
+  try {
+    const snap = await getDoc(doc(db, SETTINGS_COLLECTION, 'storefront'));
+    if (snap.exists()) {
+      return snap.data() as BusinessSettings;
+    }
+    return null;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.READ, `${SETTINGS_COLLECTION}/storefront`);
+    return null;
+  }
+}
+
+/**
+ * Save Audit Log Entry to Firestore
+ */
+export async function saveAuditLogToFirestore(log: AuditLog): Promise<void> {
+  try {
+    const docRef = doc(db, AUDIT_LOGS_COLLECTION, log.id);
+    await setDoc(docRef, {
+      ...log,
+      created_at: log.created_at || new Date().toISOString()
+    }, { merge: true });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `${AUDIT_LOGS_COLLECTION}/${log.id}`);
+  }
+}
