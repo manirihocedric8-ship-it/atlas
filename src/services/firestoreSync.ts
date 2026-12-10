@@ -383,3 +383,121 @@ export async function saveAuditLogToFirestore(log: AuditLog): Promise<void> {
     handleFirestoreError(error, OperationType.WRITE, `${AUDIT_LOGS_COLLECTION}/${log.id}`);
   }
 }
+
+/**
+ * Fetch orders directly from Firestore
+ */
+export async function getFirestoreOrders(): Promise<Order[]> {
+  try {
+    const q = query(collection(db, ORDERS_COLLECTION), orderBy('created_at', 'desc'), limit(150));
+    const snap = await getDocs(q);
+    const list: Order[] = [];
+    snap.forEach((d) => {
+      list.push({ id: d.id, ...d.data() } as Order);
+    });
+    return list;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.READ, ORDERS_COLLECTION);
+    return [];
+  }
+}
+
+/**
+ * Fetch single order from Firestore by ID
+ */
+export async function getFirestoreOrderById(orderId: string): Promise<Order | null> {
+  try {
+    const snap = await getDoc(doc(db, ORDERS_COLLECTION, orderId));
+    if (snap.exists()) {
+      return { id: snap.id, ...snap.data() } as Order;
+    }
+    return null;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.READ, `${ORDERS_COLLECTION}/${orderId}`);
+    return null;
+  }
+}
+
+/**
+ * Fetch customer inquiries directly from Firestore
+ */
+export async function getFirestoreInquiries(): Promise<any[]> {
+  try {
+    const q = query(collection(db, 'inquiries'), orderBy('created_at', 'desc'), limit(100));
+    const snap = await getDocs(q);
+    const list: any[] = [];
+    snap.forEach((d) => {
+      list.push({ id: d.id, ...d.data() });
+    });
+    return list;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.READ, 'inquiries');
+    return [];
+  }
+}
+
+/**
+ * Update inquiry status in Firestore
+ */
+export async function updateInquiryStatusInFirestore(inquiryId: string, status: string): Promise<void> {
+  try {
+    await setDoc(doc(db, 'inquiries', inquiryId), { status }, { merge: true });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `inquiries/${inquiryId}`);
+  }
+}
+
+/**
+ * Fetch audit logs directly from Firestore
+ */
+export async function getFirestoreAuditLogs(): Promise<AuditLog[]> {
+  try {
+    const q = query(collection(db, AUDIT_LOGS_COLLECTION), orderBy('created_at', 'desc'), limit(200));
+    const snap = await getDocs(q);
+    const list: AuditLog[] = [];
+    snap.forEach((d) => {
+      list.push({ id: d.id, ...d.data() } as AuditLog);
+    });
+    return list;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.READ, AUDIT_LOGS_COLLECTION);
+    return [];
+  }
+}
+
+/**
+ * Fetch recent cart notifications from Firestore
+ */
+export async function getFirestoreCartNotifications(): Promise<CartNotification[]> {
+  try {
+    const q = query(collection(db, NOTIFICATIONS_COLLECTION), orderBy('created_at', 'desc'), limit(30));
+    const snap = await getDocs(q);
+    const list: CartNotification[] = [];
+    snap.forEach((d) => {
+      list.push({ id: d.id, ...d.data() } as CartNotification);
+    });
+    return list;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.READ, NOTIFICATIONS_COLLECTION);
+    return [];
+  }
+}
+
+/**
+ * Fetch recent order notifications from Firestore
+ */
+export async function getFirestoreOrderNotifications(): Promise<OrderNotification[]> {
+  try {
+    const q = query(collection(db, ORDER_NOTIFICATIONS_COLLECTION), orderBy('created_at', 'desc'), limit(30));
+    const snap = await getDocs(q);
+    const list: OrderNotification[] = [];
+    snap.forEach((d) => {
+      list.push({ id: d.id, ...d.data() } as OrderNotification);
+    });
+    return list;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.READ, ORDER_NOTIFICATIONS_COLLECTION);
+    return [];
+  }
+}
+

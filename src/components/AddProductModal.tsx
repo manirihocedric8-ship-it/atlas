@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, Plus, Package, Image as ImageIcon, Sparkles, CheckCircle2, FolderPlus, Upload, Lock } from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
-import { saveProductToFirestore } from '../services/firestoreSync.ts';
+import { saveProductToFirestore, saveAuditLogToFirestore } from '../services/firestoreSync.ts';
 
 interface AddProductModalProps {
   isOpen: boolean;
@@ -129,28 +129,71 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, onClos
 
     try {
       setSubmitting(true);
-      const res = await fetch('/api/products', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`
-        },
-        body: JSON.stringify({
-          name: name.trim(),
-          sku: sku.trim().toUpperCase(),
-          barcode: barcode.trim() || undefined,
-          brand: brand.trim(),
+      const prodPayload = {
+        name: name.trim(),
+        sku: sku.trim().toUpperCase(),
+        barcode: barcode.trim() || undefined,
+        brand: brand.trim(),
+        category_id: categoryId,
+        store_id: storeId || undefined,
+        purchase_cost: Number(purchaseCost) || Math.round(Number(sellingPrice) * 0.75),
+        selling_price: Number(sellingPrice),
+        initial_stock: Number(initialStock) || 0,
+        min_stock_level: Number(minStockLevel) || 3,
+        description: description.trim() || `${name.trim()} - genuine quality equipment with warranty and immediate Kigali dispatch.`,
+        image_url: imageUrl,
+        is_featured: isFeatured ? 1 : 0
+      };
+
+      const res = authToken.startsWith('cloud-session-')
+        ? null
+        : await fetch('/api/products', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${authToken}`
+            },
+            body: JSON.stringify(prodPayload)
+          }).catch(() => null);
+
+      if (!res || res.status === 404) {
+        const now = new Date().toISOString();
+        const catObj = categories.find((c) => c.id === categoryId);
+        const cloudProd: any = {
+          id: `prod-${Date.now()}`,
+          name: prodPayload.name,
+          sku: prodPayload.sku,
+          barcode: prodPayload.barcode,
+          brand: prodPayload.brand,
           category_id: categoryId,
-          store_id: storeId || undefined,
-          purchase_cost: Number(purchaseCost) || Math.round(Number(sellingPrice) * 0.75),
-          selling_price: Number(sellingPrice),
-          initial_stock: Number(initialStock) || 0,
-          min_stock_level: Number(minStockLevel) || 3,
-          description: description.trim() || `${name.trim()} - genuine quality equipment with warranty and immediate Kigali dispatch.`,
-          image_url: imageUrl,
-          is_featured: isFeatured ? 1 : 0
-        })
-      });
+          category_name: catObj?.name || 'Appliances',
+          store_id: prodPayload.store_id,
+          purchase_cost: prodPayload.purchase_cost,
+          selling_price: prodPayload.selling_price,
+          stock_quantity: prodPayload.initial_stock,
+          min_stock_level: prodPayload.min_stock_level,
+          description: prodPayload.description,
+          image_url: prodPayload.image_url,
+          is_featured: prodPayload.is_featured,
+          is_active: 1,
+          created_at: now,
+          updated_at: now
+        };
+        await saveProductToFirestore(cloudProd);
+        saveAuditLogToFirestore({
+          id: `aud-${Date.now()}`,
+          user_id: 'usr-wamamaye',
+          user_name: 'Admin',
+          action: 'CREATE_PRODUCT',
+          entity_type: 'products',
+          entity_id: cloudProd.id,
+          details: `Added product: ${cloudProd.name} (${cloudProd.sku})`,
+          created_at: now
+        }).catch(() => {});
+        await refreshData();
+        setIsSuccess(true);
+        return;
+      }
 
       const data = await res.json();
       if (!res.ok) {

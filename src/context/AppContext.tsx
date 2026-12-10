@@ -17,15 +17,19 @@ import { Language, translations } from '../utils/formatters.ts';
 import { initialProducts, initialCategories, initialSettings } from '../data/initialCatalog.ts';
 import {
   seedProductsToFirestoreIfEmpty,
+  getFirestoreProducts,
   saveProductToFirestore,
   deleteProductFromFirestore,
   saveCartNotificationToFirestore,
+  getFirestoreCartNotifications,
   subscribeToFirestoreCartNotifications,
   markCartNotificationReadInFirestore,
   saveOrderNotificationToFirestore,
+  getFirestoreOrderNotifications,
   subscribeToFirestoreOrderNotifications,
   markOrderNotificationReadInFirestore,
   saveWholesaleStoreToFirestore,
+  getFirestoreWholesaleStores,
   getFirestoreCategories,
   saveCategoryToFirestore,
   deleteCategoryFromFirestore,
@@ -35,12 +39,43 @@ import {
   getFirestoreSettings,
   saveAuditLogToFirestore
 } from '../services/firestoreSync.ts';
+import { verifyStaticAdminCredentials } from '../services/authService.ts';
+import { updateOrderStatusInBrowserSupabase } from '../services/supabaseClient.ts';
 import {
   trackPageView,
   playCartAlertChime,
   playOrderAlertChime,
   triggerWebBrowserNotification
 } from '../services/visitorTracking.ts';
+
+async function compressDataUrlForCloud(dataUrl: string, maxDim = 760, quality = 0.78): Promise<string> {
+  if (typeof document === 'undefined' || !dataUrl.startsWith('data:image/')) return dataUrl;
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+        const width = Math.max(1, Math.round((img.width || 1) * scale));
+        const height = Math.max(1, Math.round((img.height || 1) * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(dataUrl);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, width, height);
+        const compressed = canvas.toDataURL('image/jpeg', quality);
+        resolve(compressed.length < dataUrl.length ? compressed : dataUrl);
+      } catch {
+        resolve(dataUrl);
+      }
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
 
 export type StorePage = 'home' | 'guarantee' | 'feedback' | 'about' | 'contact';
 
@@ -209,18 +244,33 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       try {
         const payload = JSON.stringify({ username: username.trim(), password: password.trim() });
         const endpoints = ['/api/auth/login', '/api/auth/admin-login', '/api/admin/login'];
-        let res = await fetch(endpoints[0], {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: payload
-        });
-        for (let i = 1; i < endpoints.length && res.status === 404; i++) {
-          res = await fetch(endpoints[i], {
+        let res: Response | null = null;
+        try {
+          res = await fetch(endpoints[0], {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: payload
           });
+          for (let i = 1; i < endpoints.length && res.status === 404; i++) {
+            res = await fetch(endpoints[i], {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: payload
+            });
+          }
+        } catch {
+          res = null;
         }
+
+        if (!res || res.status === 404) {
+          const staticAuth = await verifyStaticAdminCredentials(username, password);
+          if (!staticAuth.success || !staticAuth.user || !staticAuth.token) {
+            return { success: false, error: staticAuth.error || 'Invalid admin username or password.' };
+          }
+          loginStaff(staticAuth.user, staticAuth.token);
+          return { success: true, user: staticAuth.user, token: staticAuth.token };
+        }
+
         const rawText = await res.text();
         let data: any = {};
         try {
@@ -229,18 +279,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           data = {};
         }
         if (!res.ok) {
-          if (res.status === 404) {
-            return {
-              success: false,
-              error: data.error || 'Login API endpoint was not found (404). Please reload the page or restart/republish the app server.'
-            };
-          }
           return { success: false, error: data.error || `Authentication failed (${res.status})` };
         }
         loginStaff(data.user, data.token);
         return { success: true, user: data.user, token: data.token };
       } catch (err: any) {
-        return { success: false, error: err.message || 'Network error during login' };
+        return { success: false, error: err.message || 'Authentication failed' };
       }
     },
     [loginStaff]
@@ -256,25 +300,35 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     []
   );
 
-  // Fetch initial data
+  // Fetch initial data (Express API first, with seamless Firestore fallback for static hosting like Netlify)
   const refreshData = useCallback(async () => {
     try {
       setIsLoading(true);
+      const safeFetch = (url: string) => fetch(url).catch(() => null);
       const [prodRes, catRes, promoRes, setRes, storeRes, fsSettings] = await Promise.all([
-        fetch('/api/products?activeOnly=true'),
-        fetch('/api/categories'),
-        fetch('/api/marketing/promotions'),
-        fetch('/api/settings'),
-        fetch('/api/wholesale/stores'),
+        safeFetch('/api/products?activeOnly=true'),
+        safeFetch('/api/categories'),
+        safeFetch('/api/marketing/promotions'),
+        safeFetch('/api/settings'),
+        safeFetch('/api/wholesale/stores'),
         getFirestoreSettings().catch(() => null)
       ]);
 
-      if (prodRes.ok) {
+      if (prodRes && prodRes.ok) {
         const loadedProducts = await prodRes.json();
         setProducts(loadedProducts);
         seedProductsToFirestoreIfEmpty(loadedProducts || initialProducts);
+      } else {
+        const fsProds = await getFirestoreProducts();
+        if (fsProds.length > 0) {
+          setProducts(fsProds.filter((p) => p.is_active !== 0));
+        } else {
+          setProducts(initialProducts);
+          seedProductsToFirestoreIfEmpty(initialProducts);
+        }
       }
-      if (catRes.ok) {
+
+      if (catRes && catRes.ok) {
         const loadedCategories: Category[] = await catRes.json();
         setCategories(loadedCategories);
         seedCategoriesToFirestoreIfEmpty(loadedCategories.length > 0 ? loadedCategories : initialCategories);
@@ -290,15 +344,46 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             }
           })
           .catch(() => {});
+      } else {
+        const fsCats = await getFirestoreCategories();
+        if (fsCats.length > 0) {
+          setCategories(fsCats.sort((a, b) => a.name.localeCompare(b.name)));
+        } else {
+          setCategories(initialCategories);
+          seedCategoriesToFirestoreIfEmpty(initialCategories);
+        }
       }
-      if (promoRes.ok) setPromotions(await promoRes.json());
-      if (setRes.ok) {
+
+      if (promoRes && promoRes.ok) {
+        setPromotions(await promoRes.json());
+      } else {
+        setPromotions([
+          {
+            id: 'promo-kigali-2026',
+            title: 'Kigali Kitchen & Gas Super Promo',
+            subtitle: 'Use code KIGALI2026 for 10% OFF appliances & gas bundles',
+            promo_code: 'KIGALI2026',
+            discount_percent: 10,
+            badge_text: '10% OFF',
+            is_active: 1,
+            created_at: new Date().toISOString()
+          }
+        ]);
+      }
+
+      if (setRes && setRes.ok) {
         const apiSettings = await setRes.json();
         setSettings({ ...initialSettings, ...(fsSettings || {}), ...apiSettings });
       } else if (fsSettings) {
         setSettings({ ...initialSettings, ...fsSettings });
       }
-      if (storeRes.ok) setWholesaleStores(await storeRes.json());
+
+      if (storeRes && storeRes.ok) {
+        setWholesaleStores(await storeRes.json());
+      } else {
+        const fsStores = await getFirestoreWholesaleStores();
+        if (fsStores.length > 0) setWholesaleStores(fsStores);
+      }
     } catch (err) {
       console.error('Failed to load initial store data:', err);
     } finally {
@@ -364,10 +449,26 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return () => unsubscribe();
   }, []);
 
-  // Poll authenticated backend for cart & order notifications when signed in
+  // Poll authenticated backend (or Firestore directly in cloud-session mode) for cart & order notifications
   const fetchCartNotifications = useCallback(async () => {
     if (!authToken) return;
     try {
+      if (authToken.startsWith('cloud-session-')) {
+        const [fsCart, fsOrder] = await Promise.all([
+          getFirestoreCartNotifications(),
+          getFirestoreOrderNotifications()
+        ]);
+        if (fsCart.length > 0) {
+          setCartNotifications(fsCart);
+          setUnreadCartNotifCount(fsCart.filter((n) => !n.is_read).length);
+        }
+        if (fsOrder.length > 0) {
+          setOrderNotifications(fsOrder);
+          setUnreadOrderNotifCount(fsOrder.filter((n) => !n.is_read).length);
+        }
+        return;
+      }
+
       const [cartRes, orderRes] = await Promise.all([
         fetch('/api/notifications/cart', {
           headers: { Authorization: `Bearer ${authToken}` }
@@ -436,14 +537,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         }
       }
 
-      if (authToken) {
+      if (authToken && !authToken.startsWith('cloud-session-')) {
         await fetch('/api/notifications/cart/mark-read', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${authToken}`
           }
-        });
+        }).catch(() => {});
       }
       setUnreadCartNotifCount(0);
       setCartNotifications((prev) => prev.map((n) => ({ ...n, is_read: 1 })));
@@ -460,14 +561,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         }
       }
 
-      if (authToken) {
+      if (authToken && !authToken.startsWith('cloud-session-')) {
         await fetch('/api/notifications/orders/mark-read', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${authToken}`
           }
-        });
+        }).catch(() => {});
       }
       setUnreadOrderNotifCount(0);
       setOrderNotifications((prev) => prev.map((n) => ({ ...n, is_read: 1 })));
@@ -519,24 +620,31 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     folder: 'products' | 'logos' | 'banners' = 'products'
   ): Promise<{ success: boolean; url?: string; error?: string }> => {
     if (!authToken) {
-      return { success: false, error: 'Please sign in with your Admin Gmail to upload images.' };
+      return { success: false, error: 'Please sign in as Admin to upload images.' };
     }
     try {
-      const res = await fetch('/api/upload', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`
-        },
-        body: JSON.stringify({ dataUrl, folder })
-      });
-      const result = await res.json();
-      if (!res.ok) {
-        return { success: false, error: result.error || 'Image upload failed' };
+      if (!authToken.startsWith('cloud-session-')) {
+        const res = await fetch('/api/upload', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`
+          },
+          body: JSON.stringify({ dataUrl, folder })
+        });
+        if (res.status !== 404) {
+          const result = await res.json();
+          if (!res.ok) {
+            return { success: false, error: result.error || 'Image upload failed' };
+          }
+          return { success: true, url: result.url };
+        }
       }
-      return { success: true, url: result.url };
-    } catch (err: any) {
-      return { success: false, error: err.message || 'Image upload failed' };
+      const compressed = await compressDataUrlForCloud(dataUrl);
+      return { success: true, url: compressed };
+    } catch {
+      const compressed = await compressDataUrlForCloud(dataUrl);
+      return { success: true, url: compressed };
     }
   };
 
@@ -545,38 +653,62 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     description?: string;
   }): Promise<{ success: boolean; category?: Category; error?: string }> => {
     if (!authToken) {
-      return { success: false, error: 'Admin Gmail sign-in is required to create categories.' };
+      return { success: false, error: 'Admin sign-in is required to create categories.' };
     }
-    try {
-      const res = await fetch('/api/categories', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`
-        },
-        body: JSON.stringify({
-          name: data.name.trim(),
-          description: data.description?.trim() || ''
-        })
-      });
+    const cleanName = data.name.trim();
+    const cleanDesc = data.description?.trim() || '';
+    const slug = cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `cat-${Date.now()}`;
+    const fallbackCategory: Category = {
+      id: `cat-${slug}-${Date.now().toString(36).slice(-4)}`,
+      name: cleanName,
+      slug,
+      description: cleanDesc,
+      product_count: 0,
+      created_at: new Date().toISOString()
+    };
 
-      const result = await res.json();
-      if (!res.ok) {
-        return { success: false, error: result.error || 'Failed to add category' };
+    try {
+      if (!authToken.startsWith('cloud-session-')) {
+        const res = await fetch('/api/categories', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`
+          },
+          body: JSON.stringify({ name: cleanName, description: cleanDesc })
+        });
+        if (res.status !== 404) {
+          const result = await res.json();
+          if (!res.ok) {
+            return { success: false, error: result.error || 'Failed to add category' };
+          }
+          const createdCategory: Category = result.category || {
+            id: result.id,
+            name: result.name,
+            slug: result.slug,
+            description: result.description || '',
+            product_count: 0,
+            created_at: result.created_at || new Date().toISOString()
+          };
+          saveCategoryToFirestore(createdCategory).catch(() => {});
+          await refreshData();
+          return { success: true, category: createdCategory };
+        }
       }
 
-      const createdCategory: Category = result.category || {
-        id: result.id,
-        name: result.name,
-        slug: result.slug,
-        description: result.description || '',
-        product_count: 0,
-        created_at: result.created_at || new Date().toISOString()
-      };
-
-      saveCategoryToFirestore(createdCategory).catch(() => {});
-      await refreshData();
-      return { success: true, category: createdCategory };
+      await saveCategoryToFirestore(fallbackCategory);
+      await saveAuditLogToFirestore({
+        id: `aud-${Date.now()}`,
+        user_id: currentUser?.id || 'usr-wamamaye',
+        user_name: currentUser?.fullName || 'Admin',
+        action: 'CREATE_CATEGORY',
+        entity_type: 'categories',
+        entity_id: fallbackCategory.id,
+        details: `Created category: ${fallbackCategory.name}`,
+        created_at: new Date().toISOString()
+      }).catch(() => {});
+      setCategories((prev) => [...prev, fallbackCategory].sort((a, b) => a.name.localeCompare(b.name)));
+      return { success: true, category: fallbackCategory };
     } catch (e: any) {
       return { success: false, error: e.message || 'Failed to add category' };
     }
@@ -587,29 +719,45 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     data: { name: string; description?: string }
   ): Promise<{ success: boolean; category?: Category; error?: string }> => {
     if (!authToken) {
-      return { success: false, error: 'Admin Gmail sign-in is required to edit categories.' };
+      return { success: false, error: 'Admin sign-in is required to edit categories.' };
     }
+    const cleanName = data.name.trim();
+    const cleanDesc = data.description?.trim() || '';
     try {
-      const res = await fetch(`/api/categories/${categoryId}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`
-        },
-        body: JSON.stringify({
-          name: data.name.trim(),
-          description: data.description?.trim() || ''
-        })
-      });
-      const result = await res.json();
-      if (!res.ok) {
-        return { success: false, error: result.error || 'Failed to update category' };
+      if (!authToken.startsWith('cloud-session-')) {
+        const res = await fetch(`/api/categories/${categoryId}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`
+          },
+          body: JSON.stringify({ name: cleanName, description: cleanDesc })
+        });
+        if (res.status !== 404) {
+          const result = await res.json();
+          if (!res.ok) {
+            return { success: false, error: result.error || 'Failed to update category' };
+          }
+          if (result.category) {
+            saveCategoryToFirestore(result.category).catch(() => {});
+          }
+          await refreshData();
+          return { success: true, category: result.category };
+        }
       }
-      if (result.category) {
-        saveCategoryToFirestore(result.category).catch(() => {});
-      }
-      await refreshData();
-      return { success: true, category: result.category };
+
+      const existing = categories.find((c) => c.id === categoryId);
+      const updated: Category = {
+        id: categoryId,
+        name: cleanName,
+        slug: cleanName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || existing?.slug || categoryId,
+        description: cleanDesc,
+        product_count: existing?.product_count || 0,
+        created_at: existing?.created_at || new Date().toISOString()
+      };
+      await saveCategoryToFirestore(updated);
+      setCategories((prev) => prev.map((c) => (c.id === categoryId ? updated : c)));
+      return { success: true, category: updated };
     } catch (e: any) {
       return { success: false, error: e.message || 'Failed to update category' };
     }
@@ -617,23 +765,30 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const deleteCategory = async (categoryId: string): Promise<{ success: boolean; error?: string }> => {
     if (!authToken) {
-      return { success: false, error: 'Admin Gmail sign-in is required to delete categories.' };
+      return { success: false, error: 'Admin sign-in is required to delete categories.' };
     }
     try {
-      const res = await fetch(`/api/categories/${categoryId}`, {
-        method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`
+      if (!authToken.startsWith('cloud-session-')) {
+        const res = await fetch(`/api/categories/${categoryId}`, {
+          method: 'DELETE',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`
+          }
+        });
+        if (res.status !== 404) {
+          const result = await res.json();
+          if (!res.ok) {
+            return { success: false, error: result.error || 'Failed to delete category' };
+          }
+          deleteCategoryFromFirestore(categoryId).catch(() => {});
+          await refreshData();
+          return { success: true };
         }
-      });
-      const result = await res.json();
-      if (!res.ok) {
-        return { success: false, error: result.error || 'Failed to delete category' };
       }
 
-      deleteCategoryFromFirestore(categoryId).catch(() => {});
-      await refreshData();
+      await deleteCategoryFromFirestore(categoryId);
+      setCategories((prev) => prev.filter((c) => c.id !== categoryId));
       return { success: true };
     } catch (e: any) {
       return { success: false, error: e.message || 'Failed to delete category' };
@@ -645,26 +800,47 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     data: Partial<Product>
   ): Promise<{ success: boolean; product?: Product; error?: string }> => {
     if (!authToken) {
-      return { success: false, error: 'Admin Gmail sign-in is required to edit products.' };
+      return { success: false, error: 'Admin sign-in is required to edit products.' };
     }
     try {
-      const res = await fetch(`/api/products/${productId}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`
-        },
-        body: JSON.stringify(data)
-      });
-      const result = await res.json();
-      if (!res.ok) {
-        return { success: false, error: result.error || 'Failed to update product' };
+      if (!authToken.startsWith('cloud-session-')) {
+        const res = await fetch(`/api/products/${productId}`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`
+          },
+          body: JSON.stringify(data)
+        });
+        if (res.status !== 404) {
+          const result = await res.json();
+          if (!res.ok) {
+            return { success: false, error: result.error || 'Failed to update product' };
+          }
+          if (result.product) {
+            saveProductToFirestore(result.product).catch(() => {});
+          }
+          await refreshData();
+          return { success: true, product: result.product };
+        }
       }
-      if (result.product) {
-        saveProductToFirestore(result.product).catch(() => {});
-      }
-      await refreshData();
-      return { success: true, product: result.product };
+
+      const existing = products.find((p) => p.id === productId);
+      if (!existing) return { success: false, error: 'Product not found' };
+      const updatedProd: Product = { ...existing, ...data, updated_at: new Date().toISOString() };
+      await saveProductToFirestore(updatedProd);
+      await saveAuditLogToFirestore({
+        id: `aud-${Date.now()}`,
+        user_id: currentUser?.id || 'usr-wamamaye',
+        user_name: currentUser?.fullName || 'Admin',
+        action: 'UPDATE_PRODUCT',
+        entity_type: 'products',
+        entity_id: productId,
+        details: `Updated product: ${updatedProd.name}`,
+        created_at: new Date().toISOString()
+      }).catch(() => {});
+      setProducts((prev) => prev.map((p) => (p.id === productId ? updatedProd : p)));
+      return { success: true, product: updatedProd };
     } catch (e: any) {
       return { success: false, error: e.message || 'Failed to update product' };
     }
@@ -674,30 +850,38 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     productId: string
   ): Promise<{ success: boolean; archived?: boolean; deleted?: boolean; error?: string }> => {
     if (!authToken) {
-      return { success: false, error: 'Admin Gmail sign-in is required to remove products.' };
+      return { success: false, error: 'Admin sign-in is required to remove products.' };
     }
     try {
-      const res = await fetch(`/api/products/${productId}`, {
-        method: 'DELETE',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`
+      if (!authToken.startsWith('cloud-session-')) {
+        const res = await fetch(`/api/products/${productId}`, {
+          method: 'DELETE',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`
+          }
+        });
+        if (res.status !== 404) {
+          const result = await res.json();
+          if (!res.ok) {
+            return { success: false, error: result.error || 'Failed to delete product' };
+          }
+          if (result.archived) {
+            const existing = products.find((p) => p.id === productId);
+            if (existing) {
+              saveProductToFirestore({ ...existing, is_active: 0 }).catch(() => {});
+            }
+          } else {
+            deleteProductFromFirestore(productId).catch(() => {});
+          }
+          await refreshData();
+          return { success: true, archived: result.archived, deleted: result.deleted };
         }
-      });
-      const result = await res.json();
-      if (!res.ok) {
-        return { success: false, error: result.error || 'Failed to delete product' };
       }
-      if (result.archived) {
-        const existing = products.find((p) => p.id === productId);
-        if (existing) {
-          saveProductToFirestore({ ...existing, is_active: 0 }).catch(() => {});
-        }
-      } else {
-        deleteProductFromFirestore(productId).catch(() => {});
-      }
-      await refreshData();
-      return { success: true, archived: result.archived, deleted: result.deleted };
+
+      await deleteProductFromFirestore(productId);
+      setProducts((prev) => prev.filter((p) => p.id !== productId));
+      return { success: true, deleted: true };
     } catch (e: any) {
       return { success: false, error: e.message || 'Failed to delete product' };
     }
@@ -708,22 +892,41 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     updates: { order_status?: string; payment_status?: string; tracking_stage?: string; tracking_notes?: string }
   ): Promise<{ success: boolean; error?: string }> => {
     if (!authToken) {
-      return { success: false, error: 'Admin Gmail sign-in is required to update orders.' };
+      return { success: false, error: 'Admin sign-in is required to update orders.' };
     }
     try {
-      const res = await fetch(`/api/orders/${orderId}/status`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`
-        },
-        body: JSON.stringify(updates)
-      });
-      const result = await res.json();
-      if (!res.ok) {
-        return { success: false, error: result.error || 'Failed to update order status' };
+      if (!authToken.startsWith('cloud-session-')) {
+        const res = await fetch(`/api/orders/${orderId}/status`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`
+          },
+          body: JSON.stringify(updates)
+        });
+        if (res.status !== 404) {
+          const result = await res.json();
+          if (!res.ok) {
+            return { success: false, error: result.error || 'Failed to update order status' };
+          }
+          updateOrderStatusInFirestore(orderId, updates).catch(() => {});
+          updateOrderStatusInBrowserSupabase(orderId, updates).catch(() => {});
+          return { success: true };
+        }
       }
-      updateOrderStatusInFirestore(orderId, updates).catch(() => {});
+
+      await updateOrderStatusInFirestore(orderId, updates);
+      updateOrderStatusInBrowserSupabase(orderId, updates).catch(() => {});
+      await saveAuditLogToFirestore({
+        id: `aud-${Date.now()}`,
+        user_id: currentUser?.id || 'usr-wamamaye',
+        user_name: currentUser?.fullName || 'Admin',
+        action: 'UPDATE_ORDER_STATUS',
+        entity_type: 'orders',
+        entity_id: orderId,
+        details: `Updated order status (${JSON.stringify(updates)})`,
+        created_at: new Date().toISOString()
+      }).catch(() => {});
       return { success: true };
     } catch (e: any) {
       return { success: false, error: e.message || 'Failed to update order status' };
@@ -732,7 +935,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const saveSettings = async (newSettings: BusinessSettings): Promise<{ success: boolean; error?: string }> => {
     if (!authToken) {
-      return { success: false, error: 'Admin Gmail sign-in is required to save settings.' };
+      return { success: false, error: 'Admin sign-in is required to save settings.' };
     }
     try {
       const cleanPayload: Record<string, string> = {};
@@ -741,22 +944,41 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           cleanPayload[k] = String(v);
         }
       }
-      const res = await fetch('/api/settings', {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`
-        },
-        body: JSON.stringify(cleanPayload)
-      });
-      const result = await res.json();
-      if (!res.ok) {
-        return { success: false, error: result.error || 'Failed to save settings' };
+      if (!authToken.startsWith('cloud-session-')) {
+        const res = await fetch('/api/settings', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`
+          },
+          body: JSON.stringify(cleanPayload)
+        });
+        if (res.status !== 404) {
+          const result = await res.json();
+          if (!res.ok) {
+            return { success: false, error: result.error || 'Failed to save settings' };
+          }
+          const merged = { ...settings, ...cleanPayload };
+          setSettings(merged);
+          saveSettingsToFirestore(merged).catch(() => {});
+          await refreshData();
+          return { success: true };
+        }
       }
+
       const merged = { ...settings, ...cleanPayload };
+      await saveSettingsToFirestore(merged);
+      await saveAuditLogToFirestore({
+        id: `aud-${Date.now()}`,
+        user_id: currentUser?.id || 'usr-wamamaye',
+        user_name: currentUser?.fullName || 'Admin',
+        action: 'UPDATE_SETTINGS',
+        entity_type: 'settings',
+        entity_id: 'storefront',
+        details: 'Updated storefront identity, address, logo, and frontend settings',
+        created_at: new Date().toISOString()
+      }).catch(() => {});
       setSettings(merged);
-      saveSettingsToFirestore(merged).catch(() => {});
-      await refreshData();
       return { success: true };
     } catch (e: any) {
       return { success: false, error: e.message || 'Failed to save settings' };
@@ -769,25 +991,42 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     details: string;
   }): Promise<{ success: boolean; log?: AuditLog; error?: string }> => {
     if (!authToken) {
-      return { success: false, error: 'Admin Gmail sign-in is required to add log entries.' };
+      return { success: false, error: 'Admin sign-in is required to add log entries.' };
     }
     try {
-      const res = await fetch('/api/reports/audit-logs', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`
-        },
-        body: JSON.stringify(data)
-      });
-      const result = await res.json();
-      if (!res.ok) {
-        return { success: false, error: result.error || 'Failed to add log entry' };
+      if (!authToken.startsWith('cloud-session-')) {
+        const res = await fetch('/api/reports/audit-logs', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`
+          },
+          body: JSON.stringify(data)
+        });
+        if (res.status !== 404) {
+          const result = await res.json();
+          if (!res.ok) {
+            return { success: false, error: result.error || 'Failed to add log entry' };
+          }
+          if (result.log) {
+            saveAuditLogToFirestore(result.log).catch(() => {});
+          }
+          return { success: true, log: result.log };
+        }
       }
-      if (result.log) {
-        saveAuditLogToFirestore(result.log).catch(() => {});
-      }
-      return { success: true, log: result.log };
+
+      const cloudLog: AuditLog = {
+        id: `aud-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        user_id: currentUser?.id || 'usr-wamamaye',
+        user_name: currentUser?.fullName || 'Admin',
+        action: data.action,
+        entity_type: data.entity_type,
+        entity_id: undefined,
+        details: data.details,
+        created_at: new Date().toISOString()
+      };
+      await saveAuditLogToFirestore(cloudLog);
+      return { success: true, log: cloudLog };
     } catch (e: any) {
       return { success: false, error: e.message || 'Failed to add log entry' };
     }
@@ -799,13 +1038,34 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(storeData)
-      });
-      if (res.ok) {
+      }).catch(() => null);
+
+      if (res && res.ok) {
         const data = await res.json();
         if (data.store) {
           saveWholesaleStoreToFirestore(data.store).catch(() => {});
         }
         await refreshData();
+        return true;
+      }
+
+      if (!res || res.status === 404) {
+        const newStore: WholesaleStore = {
+          id: `ws-${Date.now()}`,
+          store_name: storeData.store_name || 'Wholesale Partner',
+          owner_name: storeData.owner_name || 'Partner',
+          phone: storeData.phone || '',
+          email: storeData.email || '',
+          tin_number: storeData.tin_number,
+          district: storeData.district || 'Kigali',
+          address: storeData.address || '',
+          store_type: storeData.store_type || 'distributor',
+          description: storeData.description,
+          is_verified: 1,
+          created_at: new Date().toISOString()
+        };
+        await saveWholesaleStoreToFirestore(newStore);
+        setWholesaleStores((prev) => [newStore, ...prev]);
         return true;
       }
       return false;
@@ -901,22 +1161,42 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const switchStaffRole = async (role: Role): Promise<{ success: boolean; error?: string }> => {
     if (role === 'admin') {
-      return { success: false, error: 'Admin login requires Gmail authentication.' };
+      return { success: false, error: 'Admin login requires authorized admin username and password.' };
     }
+    const fallbackUsers: Record<Exclude<Role, 'admin'>, { id: string; username: string; fullName: string; email: string; phone: string }> = {
+      manager: { id: 'usr-manager', username: 'manager', fullName: 'Store Manager', email: 'manager@atlasstore.rw', phone: '0784712373' },
+      salesperson: { id: 'usr-sales', username: 'sales', fullName: 'Showroom Cashier', email: 'sales@atlasstore.rw', phone: '0787392648' },
+      stockkeeper: { id: 'usr-stock', username: 'stock', fullName: 'Warehouse Keeper', email: 'stock@atlasstore.rw', phone: '0784712373' },
+      wholesaler: { id: 'usr-wholesale', username: 'wholesale', fullName: 'Wholesale Partner', email: 'wholesale@atlasstore.rw', phone: '0784712373' },
+      customer: { id: 'usr-customer', username: 'customer', fullName: 'Store Customer', email: 'customer@atlasstore.rw', phone: '0784712373' }
+    };
     try {
       const res = await fetch('/api/auth/switch-role', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ role })
       });
+      if (res.status === 404) {
+        const meta = fallbackUsers[role];
+        loginStaff(
+          { ...meta, role, isActive: true, createdAt: new Date().toISOString() },
+          `cloud-staff-${role}-${Date.now()}`
+        );
+        return { success: true };
+      }
       const data = await res.json();
       if (res.ok) {
         loginStaff(data.user, data.token);
         return { success: true };
       }
       return { success: false, error: data.error || 'Role switch failed' };
-    } catch (e: any) {
-      return { success: false, error: e.message || 'Role switch failed' };
+    } catch {
+      const meta = fallbackUsers[role];
+      loginStaff(
+        { ...meta, role, isActive: true, createdAt: new Date().toISOString() },
+        `cloud-staff-${role}-${Date.now()}`
+      );
+      return { success: true };
     }
   };
 

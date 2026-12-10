@@ -42,7 +42,25 @@ export const ContactSection: React.FC = () => {
           subject,
           message: message.trim()
         })
-      });
+      }).catch(() => null);
+
+      if (!res || res.status === 404) {
+        await saveInquiryToFirestore({
+          id: `inq-${Date.now()}`,
+          name: name.trim(),
+          email: email.trim(),
+          phone: phone.trim() || null,
+          subject,
+          message: message.trim(),
+          created_at: new Date().toISOString()
+        });
+        setSuccessMsg('Inquiry sent! Our Kigali showroom team will respond promptly.');
+        setName('');
+        setEmail('');
+        setPhone('');
+        setMessage('');
+        return;
+      }
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Failed to submit inquiry');

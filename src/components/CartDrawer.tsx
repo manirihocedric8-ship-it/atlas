@@ -2,7 +2,12 @@ import React, { useState } from 'react';
 import { X, Trash2, ShoppingBag, ArrowRight, ShieldCheck, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
 import { formatRWF, validateRwandaPhone } from '../utils/formatters.ts';
-import { saveOrderToFirestore } from '../services/firestoreSync.ts';
+import {
+  saveOrderToFirestore,
+  saveProductToFirestore,
+  saveAuditLogToFirestore
+} from '../services/firestoreSync.ts';
+import { syncCheckoutToBrowserSupabase } from '../services/supabaseClient.ts';
 
 export const CartDrawer: React.FC = () => {
   const {
@@ -98,7 +103,73 @@ export const CartDrawer: React.FC = () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
-      });
+      }).catch(() => null);
+
+      if (!res || res.status === 404) {
+        const now = new Date().toISOString();
+        const orderId = `ord-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        const orderNumber = `ATL-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+        const offlineOrder: any = {
+          id: orderId,
+          order_number: orderNumber,
+          customer_name: customerName.trim(),
+          customer_phone: customerPhone.trim(),
+          customer_email: customerEmail.trim() || undefined,
+          delivery_address: payload.delivery_address,
+          district,
+          order_type: payload.order_type as 'in_store' | 'online_delivery',
+          payment_method: paymentMethod,
+          payment_status: 'pending',
+          order_status: 'pending',
+          tracking_stage: 'order_placed',
+          subtotal: cartTotal,
+          discount_amount: discountAmount,
+          delivery_fee: deliveryFee,
+          tax_amount: 0,
+          total_amount: grandTotal,
+          amount_paid: 0,
+          checkout_date: payload.checkout_date,
+          notes: payload.notes,
+          created_by: 'online_checkout',
+          created_at: now,
+          items: cart.map((item, idx) => ({
+            id: `oi-${Date.now()}-${idx}`,
+            order_id: orderId,
+            product_id: item.product.id,
+            product_name: item.product.name,
+            product_sku: item.product.sku,
+            quantity: item.quantity,
+            unit_price: item.product.selling_price,
+            unit_cost: item.product.purchase_cost,
+            total_price: item.product.selling_price * item.quantity
+          }))
+        };
+
+        await saveOrderToFirestore(offlineOrder);
+        syncCheckoutToBrowserSupabase(offlineOrder).catch(() => {});
+        for (const item of cart) {
+          const nextStock = Math.max(0, item.product.stock_quantity - item.quantity);
+          saveProductToFirestore({ ...item.product, stock_quantity: nextStock }).catch(() => {});
+        }
+        saveAuditLogToFirestore({
+          id: `aud-${Date.now()}`,
+          user_id: undefined,
+          user_name: customerName.trim(),
+          action: 'CREATE_ORDER',
+          entity_type: 'orders',
+          entity_id: orderId,
+          details: `Online order ${orderNumber} placed (${grandTotal.toLocaleString()} RWF)`,
+          created_at: now
+        }).catch(() => {});
+
+        setCompletedOrder(offlineOrder);
+        triggerNewOrderAlert(offlineOrder);
+        clearCart();
+        setIsCartOpen(false);
+        setStep('cart');
+        await refreshData();
+        return;
+      }
 
       const data = await res.json();
       if (!res.ok) {
@@ -110,7 +181,6 @@ export const CartDrawer: React.FC = () => {
       if (orderRes.ok) {
         const fullOrder = await orderRes.json();
         setCompletedOrder(fullOrder);
-        // Persist to Firebase Firestore
         saveOrderToFirestore(fullOrder).catch((e) => console.warn('Firestore order save:', e));
         triggerNewOrderAlert(fullOrder, data.order_notification_id);
       } else {

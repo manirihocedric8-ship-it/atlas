@@ -397,3 +397,121 @@ export async function signOutCurrentUser(): Promise<void> {
 export function listenToAuthState(onUserChanged: (user: FirebaseUser | null) => void) {
   return onAuthStateChanged(auth, onUserChanged);
 }
+
+const STATIC_ADMIN_USERNAME = 'wamamaye';
+const STATIC_ADMIN_PBKDF2 =
+  'pbkdf2:100000:18752688646ac9d57176ea00418eed60:d268ab0cf9b5fbec3a9ce961531adef831bf005d831b6e22b11bbeb272fc2b60';
+
+function timingSafeHexEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+async function verifyPbkdf2Password(plain: string, storedDigest: string): Promise<boolean> {
+  const parts = storedDigest.split(':');
+  if (parts.length !== 4 || parts[0] !== 'pbkdf2') return false;
+  const iterations = Number(parts[1]);
+  const salt = parts[2];
+  const expectedHex = parts[3];
+  if (!Number.isFinite(iterations) || iterations < 1000 || !salt || !expectedHex) return false;
+
+  const subtle = typeof globalThis !== 'undefined' ? globalThis.crypto?.subtle : undefined;
+  if (!subtle) return false;
+
+  const enc = new TextEncoder();
+  const keyMaterial = await subtle.importKey('raw', enc.encode(plain), 'PBKDF2', false, ['deriveBits']);
+  const bits = await subtle.deriveBits(
+    {
+      name: 'PBKDF2',
+      salt: enc.encode(salt),
+      iterations,
+      hash: 'SHA-256'
+    },
+    keyMaterial,
+    256
+  );
+  const derivedHex = Array.from(new Uint8Array(bits))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+  return timingSafeHexEqual(derivedHex, expectedHex);
+}
+
+/**
+ * Verifies Admin credentials via Web Crypto PBKDF2-SHA256 & Firestore when static hosting (e.g. Netlify)
+ * serves the SPA without an Express /api backend.
+ */
+export async function verifyStaticAdminCredentials(
+  username: string,
+  password: string
+): Promise<{ success: boolean; user?: User; token?: string; error?: string }> {
+  const cleanUser = username.trim().toLowerCase();
+  const cleanPass = password.trim();
+  if (!cleanUser || !cleanPass) {
+    return { success: false, error: 'Username and password are required.' };
+  }
+
+  let expectedUsername = STATIC_ADMIN_USERNAME;
+  let expectedDigest = STATIC_ADMIN_PBKDF2;
+
+  try {
+    const adminSnap = await getDoc(doc(db, 'users', 'usr-wamamaye'));
+    if (adminSnap.exists()) {
+      const data = adminSnap.data();
+      if (typeof data.username === 'string' && data.username.trim()) {
+        expectedUsername = data.username.trim().toLowerCase();
+      }
+      if (typeof data.pbkdf2_hash === 'string' && data.pbkdf2_hash.startsWith('pbkdf2:')) {
+        expectedDigest = data.pbkdf2_hash;
+      }
+    }
+  } catch {
+    // Offline or Firestore unavailable; fall back to bundled PBKDF2 digest
+  }
+
+  if (cleanUser !== expectedUsername) {
+    return { success: false, error: 'Invalid admin username or password.' };
+  }
+
+  const ok = await verifyPbkdf2Password(cleanPass, expectedDigest);
+  if (!ok) {
+    return { success: false, error: 'Invalid admin username or password.' };
+  }
+
+  const now = new Date().toISOString();
+  const adminUser: User = {
+    id: 'usr-wamamaye',
+    username: expectedUsername,
+    email: 'atlasstoreltd@gmail.com',
+    fullName: 'Mwizerwa Lambert (Admin)',
+    role: 'admin',
+    phone: '+250 784 712 373',
+    isActive: true,
+    createdAt: now
+  };
+
+  const sessionToken = `cloud-session-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+
+  // Non-blocking audit log entry in Firestore
+  try {
+    const logId = `aud-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    await setDoc(doc(db, 'audit_logs', logId), {
+      id: logId,
+      user_id: adminUser.id,
+      user_name: adminUser.fullName,
+      action: 'ADMIN_LOGIN',
+      entity_type: 'users',
+      entity_id: adminUser.id,
+      details: `Admin signed in (${adminUser.username}) via cloud session`,
+      created_at: now
+    });
+  } catch {
+    // Non-blocking audit sync
+  }
+
+  return { success: true, user: adminUser, token: sessionToken };
+}
+

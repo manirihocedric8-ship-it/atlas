@@ -26,7 +26,23 @@ import {
   playCartAlertChime,
   VisitorAnalyticsSummary
 } from '../../services/visitorTracking.ts';
-import { saveProductToFirestore } from '../../services/firestoreSync.ts';
+import {
+  saveProductToFirestore,
+  saveOrderToFirestore,
+  updateOrderStatusInFirestore,
+  getFirestoreProducts,
+  getFirestoreOrders,
+  getFirestoreOrderById,
+  getFirestoreInquiries,
+  updateInquiryStatusInFirestore,
+  getFirestoreAuditLogs,
+  saveAuditLogToFirestore
+} from '../../services/firestoreSync.ts';
+import {
+  fetchOrdersFromBrowserSupabase,
+  syncCheckoutToBrowserSupabase,
+  updateOrderStatusInBrowserSupabase
+} from '../../services/supabaseClient.ts';
 
 interface AdminDashboardProps {
   onBackToStore: () => void;
@@ -53,6 +69,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
     currentUser,
     authToken,
     logoutStaff,
+    products: contextProducts,
     categories,
     settings,
     refreshData,
@@ -108,7 +125,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
   const [orderStatusFilter, setOrderStatusFilter] = useState('all');
   const [orderSearch, setOrderSearch] = useState('');
 
-  // Load Dashboard Data
+  const isCloudSession = Boolean(
+    authToken && (authToken.startsWith('cloud-session-') || authToken.startsWith('cloud-staff-'))
+  );
+
+  // Load Dashboard Data (Express API with seamless Firestore + Supabase fallback for static hosting)
   const loadDashboardData = async () => {
     if (!authToken) return;
     try {
@@ -118,27 +139,141 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
         Authorization: `Bearer ${authToken}`
       };
 
+      const safeApiFetch = async (url: string): Promise<Response | null> => {
+        if (isCloudSession) return null;
+        try {
+          const r = await fetch(url, { headers });
+          return r.status === 404 ? null : r;
+        } catch {
+          return null;
+        }
+      };
+
       const [statsRes, prodsRes, ordRes, suppRes, purRes, custRes, inqRes, movRes, audRes] = await Promise.all([
-        fetch('/api/reports/overview', { headers }),
-        fetch('/api/products?activeOnly=false', { headers }),
-        fetch('/api/orders', { headers }),
-        fetch('/api/suppliers', { headers }),
-        fetch('/api/purchases', { headers }),
-        fetch('/api/customers', { headers }),
-        fetch('/api/inquiries', { headers }),
-        fetch('/api/inventory/movements', { headers }),
-        fetch('/api/reports/audit-logs', { headers })
+        safeApiFetch('/api/reports/overview'),
+        safeApiFetch('/api/products?activeOnly=false'),
+        safeApiFetch('/api/orders'),
+        safeApiFetch('/api/suppliers'),
+        safeApiFetch('/api/purchases'),
+        safeApiFetch('/api/customers'),
+        safeApiFetch('/api/inquiries'),
+        safeApiFetch('/api/inventory/movements'),
+        safeApiFetch('/api/reports/audit-logs')
       ]);
 
-      if (statsRes.ok) setStats(await statsRes.json());
-      if (prodsRes.ok) setProductsList(await prodsRes.json());
-      if (ordRes.ok) setOrdersList(await ordRes.json());
-      if (suppRes.ok) setSuppliersList(await suppRes.json());
-      if (purRes.ok) setPurchasesList(await purRes.json());
-      if (custRes.ok) setCustomersList(await custRes.json());
-      if (inqRes.ok) setInquiriesList(await inqRes.json());
-      if (movRes.ok) setMovementsList(await movRes.json());
-      if (audRes.ok) setAuditLogs(await audRes.json());
+      let resolvedProducts: Product[] = [];
+      if (prodsRes && prodsRes.ok) {
+        resolvedProducts = await prodsRes.json();
+      } else {
+        const fsProducts = await getFirestoreProducts();
+        resolvedProducts = fsProducts.length > 0 ? fsProducts : contextProducts;
+      }
+      setProductsList(resolvedProducts);
+
+      let resolvedOrders: Order[] = [];
+      if (ordRes && ordRes.ok) {
+        resolvedOrders = await ordRes.json();
+      } else {
+        const [fsOrders, sbOrders] = await Promise.all([
+          getFirestoreOrders(),
+          fetchOrdersFromBrowserSupabase()
+        ]);
+        const mergedMap = new Map<string, Order>();
+        for (const o of sbOrders) {
+          if (o?.id) mergedMap.set(o.id, o);
+        }
+        for (const o of fsOrders) {
+          if (o?.id) {
+            const existing = mergedMap.get(o.id);
+            mergedMap.set(o.id, existing ? { ...existing, ...o } : o);
+          }
+        }
+        resolvedOrders = Array.from(mergedMap.values()).sort(
+          (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
+        );
+      }
+      setOrdersList(resolvedOrders);
+
+      if (suppRes && suppRes.ok) setSuppliersList(await suppRes.json());
+      if (purRes && purRes.ok) setPurchasesList(await purRes.json());
+
+      if (custRes && custRes.ok) {
+        setCustomersList(await custRes.json());
+      } else {
+        const custMap = new Map<string, Customer>();
+        for (const o of resolvedOrders) {
+          const key = (o.customer_phone || o.customer_email || o.customer_name || '').trim();
+          if (!key) continue;
+          const prev = custMap.get(key);
+          const amt = o.order_status !== 'cancelled' && o.order_status !== 'returned' ? Number(o.total_amount || 0) : 0;
+          if (prev) {
+            prev.total_spent += amt;
+            prev.order_count += 1;
+          } else {
+            custMap.set(key, {
+              id: o.customer_id || `cust-${key.replace(/[^a-zA-Z0-9]/g, '')}`,
+              name: o.customer_name || 'Customer',
+              phone: o.customer_phone || '',
+              email: o.customer_email,
+              address: o.delivery_address,
+              district: o.district,
+              total_spent: amt,
+              order_count: 1,
+              loyalty_points: Math.floor(amt / 10000),
+              created_at: o.created_at || new Date().toISOString()
+            });
+          }
+        }
+        setCustomersList(Array.from(custMap.values()));
+      }
+
+      if (inqRes && inqRes.ok) {
+        setInquiriesList(await inqRes.json());
+      } else {
+        const fsInq = await getFirestoreInquiries();
+        setInquiriesList(fsInq as Inquiry[]);
+      }
+
+      if (movRes && movRes.ok) setMovementsList(await movRes.json());
+
+      if (audRes && audRes.ok) {
+        setAuditLogs(await audRes.json());
+      } else {
+        const fsLogs = await getFirestoreAuditLogs();
+        setAuditLogs(fsLogs);
+      }
+
+      if (statsRes && statsRes.ok) {
+        setStats(await statsRes.json());
+      } else {
+        const validOrders = resolvedOrders.filter(
+          (o) => o.order_status !== 'cancelled' && o.order_status !== 'returned'
+        );
+        const revenue = validOrders.reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
+        const grossProfit = validOrders.reduce((sum, o) => {
+          const itemsProfit = (o.items || []).reduce(
+            (iSum, item) => iSum + (Number(item.unit_price || 0) - Number(item.unit_cost || 0)) * Number(item.quantity || 0),
+            0
+          );
+          return sum + (itemsProfit > 0 ? itemsProfit : Math.round(Number(o.total_amount || 0) * 0.22));
+        }, 0);
+        const activeProds = resolvedProducts.filter((p) => p.is_active === 1);
+        const lowStockProds = activeProds.filter((p) => p.stock_quantity <= p.min_stock_level);
+        setStats({
+          revenue,
+          gross_profit: grossProfit,
+          total_orders: resolvedOrders.length,
+          pending_orders: resolvedOrders.filter((o) => o.order_status === 'pending' || o.order_status === 'processing').length,
+          total_products: activeProds.length,
+          total_units: activeProds.reduce((s, p) => s + Number(p.stock_quantity || 0), 0),
+          inventory_asset_value: activeProds.reduce((s, p) => s + Number(p.stock_quantity || 0) * Number(p.purchase_cost || 0), 0),
+          inventory_retail_value: activeProds.reduce((s, p) => s + Number(p.stock_quantity || 0) * Number(p.selling_price || 0), 0),
+          low_stock_count: lowStockProds.length,
+          total_supplier_owed: 0,
+          recent_sales: resolvedOrders.slice(0, 6),
+          low_stock_products: lowStockProds.slice(0, 10)
+        });
+      }
     } catch (err) {
       console.error('Error fetching admin data:', err);
     } finally {
@@ -187,17 +322,60 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
     const reason = prompt(`Enter return reason for Order ${orderNumber} (Restocks items to inventory):`);
     if (!reason) return;
 
-    try {
-      const res = await fetch(`/api/orders/${orderId}/return`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`
-        },
-        body: JSON.stringify({ reason })
+    const restockCloudOrder = async () => {
+      const target = ordersList.find((o) => o.id === orderId) || (await getFirestoreOrderById(orderId));
+      await updateOrderStatusInFirestore(orderId, {
+        order_status: 'returned',
+        tracking_stage: 'cancelled',
+        tracking_notes: `Returned: ${reason}`
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error);
+      await updateOrderStatusInBrowserSupabase(orderId, {
+        order_status: 'returned',
+        tracking_stage: 'cancelled',
+        tracking_notes: `Returned: ${reason}`
+      });
+      if (target?.items) {
+        for (const item of target.items) {
+          const prod = productsList.find((p) => p.id === item.product_id);
+          if (prod) {
+            await saveProductToFirestore({
+              ...prod,
+              stock_quantity: prod.stock_quantity + Number(item.quantity || 0)
+            });
+          }
+        }
+      }
+      await saveAuditLogToFirestore({
+        id: `log-${Date.now()}`,
+        user_id: currentUser?.id,
+        user_name: currentUser?.fullName || 'Admin',
+        action: 'ORDER_RETURNED',
+        entity_type: 'orders',
+        entity_id: orderId,
+        details: `Order ${orderNumber} returned (${reason})`,
+        created_at: new Date().toISOString()
+      });
+    };
+
+    try {
+      if (isCloudSession) {
+        await restockCloudOrder();
+      } else {
+        const res = await fetch(`/api/orders/${orderId}/return`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`
+          },
+          body: JSON.stringify({ reason })
+        });
+        if (res.status === 404) {
+          await restockCloudOrder();
+        } else {
+          const data = await res.json();
+          if (!res.ok) throw new Error(data.error);
+        }
+      }
 
       setSuccessMsg(`Order ${orderNumber} returned and items restocked successfully!`);
       await loadDashboardData();
@@ -261,14 +439,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
     }
   };
 
-  // Export CSV with authenticated request
+  // Export CSV with authenticated request (or client-side fallback on static hosting)
   const handleExportCSV = async () => {
-    try {
-      const res = await fetch('/api/reports/export-inventory-csv', {
-        headers: { Authorization: `Bearer ${authToken}` }
-      });
-      if (!res.ok) throw new Error('Export failed');
-      const blob = await res.blob();
+    const downloadCsvText = (csvContent: string) => {
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -277,6 +451,43 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
+    };
+
+    try {
+      if (!isCloudSession) {
+        const res = await fetch('/api/reports/export-inventory-csv', {
+          headers: { Authorization: `Bearer ${authToken}` }
+        });
+        if (res.ok) {
+          const blob = await res.blob();
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'atlas_inventory_export.csv';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          URL.revokeObjectURL(url);
+          return;
+        }
+      }
+
+      const headers = ['ID', 'SKU', 'Barcode', 'Name', 'Brand', 'PurchaseCost', 'SellingPrice', 'StockQty', 'MinStock', 'Active'];
+      const rows = productsList.map((p) =>
+        [
+          p.id,
+          p.sku,
+          p.barcode || '',
+          `"${(p.name || '').replace(/"/g, '""')}"`,
+          `"${(p.brand || '').replace(/"/g, '""')}"`,
+          p.purchase_cost,
+          p.selling_price,
+          p.stock_quantity,
+          p.min_stock_level,
+          p.is_active
+        ].join(',')
+      );
+      downloadCsvText([headers.join(','), ...rows].join('\n'));
     } catch (e: any) {
       setErrorMsg(e.message || 'CSV export failed');
     }
@@ -710,8 +921,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                           </span>
                           <button
                             onClick={async () => {
-                              const r = await fetch(`/api/orders/${order.id}`);
-                              if (r.ok) setCompletedOrder(await r.json());
+                              if (!isCloudSession) {
+                                const r = await fetch(`/api/orders/${order.id}`).catch(() => null);
+                                if (r && r.ok) {
+                                  setCompletedOrder(await r.json());
+                                  return;
+                                }
+                              }
+                              const localOrd = ordersList.find((o) => o.id === order.id) || (await getFirestoreOrderById(order.id));
+                              if (localOrd) setCompletedOrder(localOrd);
                             }}
                             className="p-1 rounded bg-[#16233B] hover:bg-[#1E2E48] text-slate-300 hover:text-white"
                             title="Print / View Receipt"
@@ -1514,11 +1732,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
               onRefreshOrders={loadDashboardData}
               onViewOrderDetails={(orderId) => setViewingOrderId(orderId)}
               onPrintReceipt={async (orderId) => {
-                const headers: Record<string, string> = authToken
-                  ? { Authorization: `Bearer ${authToken}` }
-                  : {};
-                const r = await fetch(`/api/orders/${orderId}`, { headers });
-                if (r.ok) setCompletedOrder(await r.json());
+                if (!isCloudSession) {
+                  const headers: Record<string, string> = authToken
+                    ? { Authorization: `Bearer ${authToken}` }
+                    : {};
+                  const r = await fetch(`/api/orders/${orderId}`, { headers }).catch(() => null);
+                  if (r && r.ok) {
+                    setCompletedOrder(await r.json());
+                    return;
+                  }
+                }
+                const localOrd = ordersList.find((o) => o.id === orderId) || (await getFirestoreOrderById(orderId));
+                if (localOrd) setCompletedOrder(localOrd);
               }}
               onNotifySuccess={(msg) => setSuccessMsg(msg)}
               onNotifyError={(msg) => setErrorMsg(msg)}
@@ -1650,8 +1875,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
 
                               <button
                                 onClick={async () => {
-                                  const r = await fetch(`/api/orders/${ord.id}`);
-                                  if (r.ok) setCompletedOrder(await r.json());
+                                  if (!isCloudSession) {
+                                    const r = await fetch(`/api/orders/${ord.id}`).catch(() => null);
+                                    if (r && r.ok) {
+                                      setCompletedOrder(await r.json());
+                                      return;
+                                    }
+                                  }
+                                  const localOrd = ordersList.find((o) => o.id === ord.id) || (await getFirestoreOrderById(ord.id));
+                                  if (localOrd) setCompletedOrder(localOrd);
                                 }}
                                 className="p-1.5 rounded-lg bg-[#142033] hover:bg-[#1E2E48] text-slate-300 hover:text-white border border-[#233554] cursor-pointer"
                                 title="Print Receipt"
@@ -1888,14 +2120,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                       {inq.status === 'new' && (
                         <button
                           onClick={async () => {
-                            await fetch(`/api/inquiries/${inq.id}/status`, {
-                              method: 'PUT',
-                              headers: {
-                                'Content-Type': 'application/json',
-                                Authorization: `Bearer ${authToken}`
-                              },
-                              body: JSON.stringify({ status: 'resolved' })
-                            });
+                            let handled = false;
+                            if (!isCloudSession) {
+                              const r = await fetch(`/api/inquiries/${inq.id}/status`, {
+                                method: 'PUT',
+                                headers: {
+                                  'Content-Type': 'application/json',
+                                  Authorization: `Bearer ${authToken}`
+                                },
+                                body: JSON.stringify({ status: 'resolved' })
+                              }).catch(() => null);
+                              if (r && r.ok) handled = true;
+                            }
+                            if (!handled) {
+                              await updateInquiryStatusInFirestore(inq.id, 'resolved');
+                            }
                             loadDashboardData();
                           }}
                           className="px-2.5 py-1 rounded bg-[#16233B] hover:bg-[#1E2E48] text-emerald-300 cursor-pointer"
@@ -2168,7 +2407,74 @@ const POSModule: React.FC<{
     setPosError('');
     setIsSubmitting(true);
 
+    const recordCloudPosSale = async () => {
+      const now = new Date().toISOString();
+      const orderId = `ord-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+      const orderNumber = `ATL-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+      const items = cart.map((c, idx) => ({
+        id: `oi-${Date.now()}-${idx}`,
+        order_id: orderId,
+        product_id: c.product.id,
+        product_name: c.product.name,
+        product_sku: c.product.sku,
+        quantity: c.quantity,
+        unit_price: c.product.selling_price,
+        unit_cost: c.product.purchase_cost,
+        total_price: c.product.selling_price * c.quantity
+      }));
+      const newOrder: Order = {
+        id: orderId,
+        order_number: orderNumber,
+        customer_name: selectedCustName.trim() || 'Walk-in Customer',
+        customer_phone: selectedCustPhone.trim() || '0784712373',
+        delivery_address: 'Atlas Store Kigali Showroom',
+        district: 'Nyarugenge',
+        order_type: 'in_store',
+        payment_method: paymentMethod,
+        payment_status: 'paid',
+        order_status: 'completed',
+        subtotal: total,
+        discount_amount: 0,
+        delivery_fee: 0,
+        tax_amount: 0,
+        total_amount: total,
+        amount_paid: total,
+        checkout_date: now,
+        tracking_stage: 'delivered',
+        tracking_updated_at: now,
+        notes: 'In-store point of sale transaction',
+        created_by: 'pos_admin',
+        created_at: now,
+        items
+      };
+      await saveOrderToFirestore(newOrder);
+      await syncCheckoutToBrowserSupabase(newOrder).catch(() => {});
+      for (const item of cart) {
+        await saveProductToFirestore({
+          ...item.product,
+          stock_quantity: Math.max(0, item.product.stock_quantity - item.quantity)
+        });
+      }
+      await saveAuditLogToFirestore({
+        id: `log-${Date.now()}`,
+        user_name: 'Admin',
+        action: 'POS_ORDER_COMPLETED',
+        entity_type: 'orders',
+        entity_id: orderId,
+        details: `POS Sale ${orderNumber} (${formatRWF(total)})`,
+        created_at: now
+      });
+      onOrderCompleted(newOrder);
+      setCart([]);
+    };
+
     try {
+      const isCloud = authToken?.startsWith('cloud-session-') || authToken?.startsWith('cloud-staff-');
+      if (isCloud) {
+        await recordCloudPosSale();
+        return;
+      }
+
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (authToken) headers.Authorization = `Bearer ${authToken}`;
 
@@ -2189,6 +2495,11 @@ const POSModule: React.FC<{
         })
       });
 
+      if (res.status === 404) {
+        await recordCloudPosSale();
+        return;
+      }
+
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
 
@@ -2198,7 +2509,11 @@ const POSModule: React.FC<{
       }
       setCart([]);
     } catch (err: any) {
-      setPosError(err.message || 'Sale failed');
+      if (err?.message?.includes('Failed to fetch') || err?.message?.includes('Unexpected token')) {
+        await recordCloudPosSale();
+      } else {
+        setPosError(err.message || 'Sale failed');
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -2421,13 +2736,51 @@ const AddProductModal: React.FC<{
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!authToken) {
-      setError('Admin Gmail authentication is required.');
+      setError('Administrator authentication is required.');
       return;
     }
     setError('');
     setSubmitting(true);
 
+    const saveCloudProduct = async () => {
+      const newProd: Product = {
+        id: `prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        sku: sku.trim(),
+        barcode: barcode.trim(),
+        name: name.trim(),
+        description: description.trim(),
+        category_id: categoryId || 'cat-kitchen',
+        brand: brand.trim() || 'Atlas',
+        purchase_cost: Number(purchaseCost),
+        selling_price: Number(sellingPrice),
+        stock_quantity: Number(initialStock),
+        min_stock_level: Number(minStock),
+        image_url: imageUrl,
+        is_featured: isFeatured ? 1 : 0,
+        is_active: 1,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      };
+      await saveProductToFirestore(newProd);
+      await saveAuditLogToFirestore({
+        id: `log-${Date.now()}`,
+        user_name: 'Admin',
+        action: 'PRODUCT_CREATED',
+        entity_type: 'products',
+        entity_id: newProd.id,
+        details: `Created product ${newProd.name} (SKU: ${newProd.sku})`,
+        created_at: new Date().toISOString()
+      });
+    };
+
     try {
+      const isCloud = authToken.startsWith('cloud-session-') || authToken.startsWith('cloud-staff-');
+      if (isCloud) {
+        await saveCloudProduct();
+        onAdded();
+        return;
+      }
+
       const res = await fetch('/api/products', {
         method: 'POST',
         headers: {
@@ -2450,6 +2803,12 @@ const AddProductModal: React.FC<{
         })
       });
 
+      if (res.status === 404) {
+        await saveCloudProduct();
+        onAdded();
+        return;
+      }
+
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       if (data.product) {
@@ -2457,7 +2816,12 @@ const AddProductModal: React.FC<{
       }
       onAdded();
     } catch (err: any) {
-      setError(err.message || 'Failed to add product');
+      if (err?.message?.includes('Failed to fetch') || err?.message?.includes('Unexpected token')) {
+        await saveCloudProduct();
+        onAdded();
+      } else {
+        setError(err.message || 'Failed to add product');
+      }
     } finally {
       setSubmitting(false);
     }
@@ -2727,7 +3091,7 @@ const AdjustStockModal: React.FC<{
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!authToken) {
-      setError('Admin Gmail authentication is required.');
+      setError('Administrator authentication is required.');
       return;
     }
     setError('');
@@ -2735,7 +3099,31 @@ const AdjustStockModal: React.FC<{
 
     const actualDelta = type.includes('writeoff') ? -Math.abs(numDelta) : numDelta;
 
+    const adjustCloudStock = async () => {
+      const updatedStock = Math.max(0, product.stock_quantity + actualDelta);
+      await saveProductToFirestore({
+        ...product,
+        stock_quantity: updatedStock
+      });
+      await saveAuditLogToFirestore({
+        id: `log-${Date.now()}`,
+        user_name: 'Admin',
+        action: 'INVENTORY_ADJUSTED',
+        entity_type: 'products',
+        entity_id: product.id,
+        details: `Adjusted ${product.name} stock by ${actualDelta} (${reason}) -> ${updatedStock}`,
+        created_at: new Date().toISOString()
+      });
+    };
+
     try {
+      const isCloud = authToken.startsWith('cloud-session-') || authToken.startsWith('cloud-staff-');
+      if (isCloud) {
+        await adjustCloudStock();
+        onAdjusted();
+        return;
+      }
+
       const res = await fetch('/api/inventory/adjust', {
         method: 'POST',
         headers: {
@@ -2751,11 +3139,22 @@ const AdjustStockModal: React.FC<{
         })
       });
 
+      if (res.status === 404) {
+        await adjustCloudStock();
+        onAdjusted();
+        return;
+      }
+
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
       onAdjusted();
     } catch (err: any) {
-      setError(err.message || 'Adjustment failed');
+      if (err?.message?.includes('Failed to fetch') || err?.message?.includes('Unexpected token')) {
+        await adjustCloudStock();
+        onAdjusted();
+      } else {
+        setError(err.message || 'Adjustment failed');
+      }
     } finally {
       setSubmitting(false);
     }

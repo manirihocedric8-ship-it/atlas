@@ -4,6 +4,7 @@ import { Order } from '../../types/index.ts';
 import { formatRWF, formatDate } from '../../utils/formatters.ts';
 import { useApp } from '../../context/AppContext.tsx';
 import { generateWhatsAppCustomerTrackingUrl } from '../../services/visitorTracking.ts';
+import { getFirestoreOrderById } from '../../services/firestoreSync.ts';
 
 interface OrderDetailsModalProps {
   orderId: string;
@@ -29,9 +30,14 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
     (async () => {
       setLoading(true);
       try {
-        const res = await fetch(`/api/orders/${orderId}`);
-        if (res.ok && active) {
+        const res = await fetch(`/api/orders/${orderId}`).catch(() => null);
+        if (res && res.ok && active) {
           setOrder(await res.json());
+          return;
+        }
+        const fsOrder = await getFirestoreOrderById(orderId);
+        if (fsOrder && active) {
+          setOrder(fsOrder);
         }
       } catch {
         // Ignore fetch error
