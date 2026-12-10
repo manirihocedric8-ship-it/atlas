@@ -208,13 +208,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     ): Promise<{ success: boolean; user?: User; token?: string; error?: string }> => {
       try {
         const payload = JSON.stringify({ username: username.trim(), password: password.trim() });
-        let res = await fetch('/api/auth/login', {
+        const endpoints = ['/api/auth/login', '/api/auth/admin-login', '/api/admin/login'];
+        let res = await fetch(endpoints[0], {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: payload
         });
-        if (res.status === 404) {
-          res = await fetch('/api/auth/admin-login', {
+        for (let i = 1; i < endpoints.length && res.status === 404; i++) {
+          res = await fetch(endpoints[i], {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: payload
@@ -228,6 +229,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           data = {};
         }
         if (!res.ok) {
+          if (res.status === 404) {
+            return {
+              success: false,
+              error: data.error || 'Login API endpoint was not found (404). Please reload the page or restart/republish the app server.'
+            };
+          }
           return { success: false, error: data.error || `Authentication failed (${res.status})` };
         }
         loginStaff(data.user, data.token);

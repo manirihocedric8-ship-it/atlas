@@ -1,10 +1,13 @@
-import { Router, Request, Response, NextFunction } from 'express';
+import express from 'express';
+import type { Request, Response, NextFunction } from 'express';
 import { db } from './db.ts';
 import {
   syncCheckoutToSupabase,
   updateOrderStatusInSupabase,
   fetchOrdersFromSupabase,
-  fetchOrderWithItemsFromSupabase,
+  fetchOrderWithItemsFromSupabase
+} from './supabase.ts';
+import type {
   SupabaseOrderRecord,
   SupabaseOrderItemRecord,
   SupabaseCustomerRecord
@@ -13,6 +16,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 
+const { Router } = express;
 export const apiRouter = Router();
 
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
