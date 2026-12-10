@@ -80,7 +80,7 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
           <div className="w-14 h-14 rounded-2xl bg-[#FF5000]/15 border border-[#FF5000]/30 text-[#FF5000] flex items-center justify-center mx-auto">
             <ShieldCheck className="w-7 h-7" />
           </div>
-          <h2 className="text-xl font-extrabold text-white">Atlas Store Admin Panel</h2>
+          <h2 className="text-xl font-extrabold text-white">Atlas Store Ltd Admin Panel</h2>
           <p className="text-xs text-slate-400 leading-relaxed">
             Sign in with your authorized Administrator <strong className="text-white">@gmail.com</strong> account to manage products, categories, orders, logos, frontend content, and action logs.
           </p>
@@ -145,25 +145,36 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
             <Sparkles className="w-3.5 h-3.5 text-[#FF5000]" />
             <span>Authorized Admin Gmail Accounts:</span>
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2">
             <button
               type="button"
               disabled={loading}
-              onClick={() => handleServerGmailAuth('xedrixhuzo@gmail.com', 'Cedric H. (Admin)')}
+              onClick={() => handleServerGmailAuth('lambertmwizerwa95@gmail.com', 'Mwizerwa Lambert (Owner)')}
               className="p-2.5 rounded-xl bg-[#14233D] hover:bg-[#1E345B] border border-[#2E4D7B] text-left transition-colors cursor-pointer"
             >
-              <div className="text-xs font-bold text-white truncate">xedrixhuzo@gmail.com</div>
-              <div className="text-[10px] text-emerald-400 mt-0.5">Verified Store Admin</div>
+              <div className="text-xs font-bold text-white truncate">lambertmwizerwa95@gmail.com</div>
+              <div className="text-[10px] text-emerald-400 mt-0.5">Mwizerwa Lambert · Store Owner</div>
             </button>
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => handleServerGmailAuth('manirihocedric8@gmail.com', 'Cedric Maniriho (Owner)')}
-              className="p-2.5 rounded-xl bg-[#14233D] hover:bg-[#1E345B] border border-[#2E4D7B] text-left transition-colors cursor-pointer"
-            >
-              <div className="text-xs font-bold text-white truncate">manirihocedric8@gmail.com</div>
-              <div className="text-[10px] text-emerald-400 mt-0.5">Store Owner Admin</div>
-            </button>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => handleServerGmailAuth('atlasstoreltd@gmail.com', 'Atlas Store Ltd (Admin)')}
+                className="p-2.5 rounded-xl bg-[#14233D] hover:bg-[#1E345B] border border-[#2E4D7B] text-left transition-colors cursor-pointer"
+              >
+                <div className="text-xs font-bold text-white truncate">atlasstoreltd@gmail.com</div>
+                <div className="text-[10px] text-emerald-400 mt-0.5">Atlas Store Ltd Admin</div>
+              </button>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => handleServerGmailAuth('xedrixhuzo@gmail.com', 'Store Admin')}
+                className="p-2.5 rounded-xl bg-[#14233D] hover:bg-[#1E345B] border border-[#2E4D7B] text-left transition-colors cursor-pointer"
+              >
+                <div className="text-xs font-bold text-white truncate">xedrixhuzo@gmail.com</div>
+                <div className="text-[10px] text-emerald-400 mt-0.5">Verified Store Admin</div>
+              </button>
+            </div>
           </div>
         </div>
 

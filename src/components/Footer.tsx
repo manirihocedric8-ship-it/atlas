@@ -56,11 +56,13 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
             </span>
             <span className="hidden md:flex items-center gap-1.5 text-slate-300">
               <Phone className="w-3.5 h-3.5 text-orange-400" />
-              <span>Call / Help: {settings.phone || '0780679799'}</span>
+              <span>
+                Call: {settings.phone || '0784712373'} / {settings.secondary_phone || '0787392648'}
+              </span>
             </span>
             <span className="hidden lg:flex items-center gap-1.5 text-slate-400">
               <MapPin className="w-3.5 h-3.5 text-blue-400" />
-              <span>{settings.address || 'CHIC Kigali, Ground Floor Suite G-12'}</span>
+              <span>{settings.address || 'Kigali - Nyarugenge / Cartier Mateus, Honest Alcade Legacy Mateus Building, F1 Room 04'}</span>
             </span>
           </div>
 
@@ -137,7 +139,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
               </div>
               <div>
                 <div className="text-white font-bold text-xs">Kigali Showroom & Warehouse</div>
-                <div className="text-slate-400 text-[11px]">CHIC Building Ground Floor Suite G-12</div>
+                <div className="text-slate-400 text-[11px]">Cartier Mateus · Legacy Mateus Bldg, F1 Room 04</div>
               </div>
             </div>
           </div>
@@ -153,7 +155,7 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
               {settings.logo_url ? (
                 <img
                   src={settings.logo_url}
-                  alt={settings.logo_text || 'Atlas Store'}
+                  alt={settings.logo_text || 'Atlas Store Ltd'}
                   className="w-8 h-8 rounded-lg object-contain bg-white p-0.5"
                 />
               ) : (
@@ -161,9 +163,14 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
                   <ShoppingBag className="w-4 h-4" />
                 </div>
               )}
-              <span className="text-base font-extrabold text-white tracking-tight">
-                {settings.logo_text || 'ATLAS STORE'}
-              </span>
+              <div>
+                <span className="text-base font-extrabold text-white tracking-tight block leading-tight">
+                  {settings.logo_text || 'ATLAS STORE LTD'}
+                </span>
+                <span className="text-[10px] font-bold text-orange-400 uppercase tracking-wider">
+                  {settings.owner_name || 'Mwizerwa Lambert (Chez Lambert Wamamaye ku Kiranguzo)'}
+                </span>
+              </div>
             </div>
             <p className="text-slate-400 text-xs leading-relaxed">
               {settings.footer_description ||
@@ -240,12 +247,22 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
           <div className="space-y-2">
             <h4 className="font-bold text-white uppercase tracking-wider text-[11px]">Kigali Showroom</h4>
             <p className="text-slate-400 leading-relaxed">
-              {settings.address || 'CHIC Building, Ground Floor Suite G-12, KN 2 St, Nyarugenge, Kigali, Rwanda'}
+              {settings.address || 'Kigali - Nyarugenge / Cartier Mateus, Honest Alcade Legacy Mateus Building, F1 Room 04'}
             </p>
             <p className="text-slate-400">
               {settings.opening_hours || 'Mon – Sat: 08:00 – 20:30 | Sun: 10:00 – 17:00'}
             </p>
-            <div className="pt-2 flex items-center gap-2">
+            <div className="pt-1 space-y-1 text-[11px]">
+              <div className="text-slate-300">
+                <span className="text-slate-500">Instagram:</span>{' '}
+                <span className="font-semibold text-pink-400">{settings.instagram || 'atlas store ltd'}</span>
+              </div>
+              <div className="text-slate-300">
+                <span className="text-slate-500">X (Twitter):</span>{' '}
+                <span className="font-semibold text-sky-400">{settings.x_handle || 'altlas store ltd'}</span>
+              </div>
+            </div>
+            <div className="pt-1 flex items-center gap-2">
               <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
               <span className="text-emerald-400 text-[11px] font-medium">Showroom Open Today</span>
             </div>
@@ -255,34 +272,55 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
           <div className="space-y-2.5">
             <h4 className="font-bold text-white uppercase tracking-wider text-[11px]">Customer & Call Help</h4>
             <div className="space-y-1.5">
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2 flex-wrap">
                 <Phone className="w-3.5 h-3.5 text-orange-400 shrink-0" />
                 <a
-                  href={`tel:+${(settings.phone || '0780679799').startsWith('250') ? (settings.phone || '0780679799').replace(/[^0-9]/g, '') : `250${(settings.phone || '0780679799').replace(/^0/, '').replace(/[^0-9]/g, '')}`}`}
+                  href={`tel:+${(settings.phone || '0784712373').startsWith('250') ? (settings.phone || '0784712373').replace(/[^0-9]/g, '') : `250${(settings.phone || '0784712373').replace(/^0/, '').replace(/[^0-9]/g, '')}`}`}
                   className="text-white hover:text-orange-400 font-mono font-bold transition-colors"
                 >
-                  {settings.phone || '0780679799'}
+                  {settings.phone || '0784712373'}
                 </a>
+                {(settings.secondary_phone || '0787392648') && (
+                  <>
+                    <span className="text-slate-500">/</span>
+                    <a
+                      href={`tel:+250${(settings.secondary_phone || '0787392648').replace(/^0/, '').replace(/[^0-9]/g, '')}`}
+                      className="text-white hover:text-orange-400 font-mono font-bold transition-colors"
+                    >
+                      {settings.secondary_phone || '0787392648'}
+                    </a>
+                  </>
+                )}
               </div>
               <div className="flex items-center gap-2">
                 <span className="w-3.5 h-3.5 text-emerald-400 text-center font-bold shrink-0">W</span>
                 <a
-                  href={`https://wa.me/${(settings.whatsapp || settings.phone || '250780679799').startsWith('250') ? (settings.whatsapp || settings.phone || '250780679799').replace(/[^0-9]/g, '') : `250${(settings.whatsapp || settings.phone || '0780679799').replace(/^0/, '').replace(/[^0-9]/g, '')}`}`}
+                  href={`https://wa.me/${(settings.whatsapp || settings.phone || '250784712373').startsWith('250') ? (settings.whatsapp || settings.phone || '250784712373').replace(/[^0-9]/g, '') : `250${(settings.whatsapp || settings.phone || '0784712373').replace(/^0/, '').replace(/[^0-9]/g, '')}`}`}
                   target="_blank"
                   rel="noreferrer"
                   className="text-emerald-400 hover:underline font-mono"
                 >
-                  WhatsApp: {settings.whatsapp || settings.phone || '0780679799'}
+                  WhatsApp: {settings.whatsapp || settings.phone || '0784712373'}
                 </a>
               </div>
-              <div className="flex items-center gap-2">
-                <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                <a
-                  href={`mailto:${settings.email || 'manirihocedric8@gmail.com'}`}
-                  className="text-slate-300 hover:text-white font-mono transition-colors"
-                >
-                  {settings.email || 'manirihocedric8@gmail.com'}
-                </a>
+              <div className="flex items-start gap-2">
+                <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <a
+                    href={`mailto:${settings.email || 'atlasstoreltd@gmail.com'}`}
+                    className="block text-slate-300 hover:text-white font-mono transition-colors"
+                  >
+                    {settings.email || 'atlasstoreltd@gmail.com'}
+                  </a>
+                  {(settings.secondary_email || 'lambertmwizerwa95@gmail.com') && (
+                    <a
+                      href={`mailto:${settings.secondary_email || 'lambertmwizerwa95@gmail.com'}`}
+                      className="block text-slate-400 hover:text-white font-mono transition-colors"
+                    >
+                      {settings.secondary_email || 'lambertmwizerwa95@gmail.com'}
+                    </a>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -301,17 +339,17 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
         {/* Payment Badges & Copyright */}
         <div className="pt-8 mt-8 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-400">
           <div>
-            © {new Date().getFullYear()} {settings.business_name || 'Atlas Store Rwanda'}. All rights reserved. Prices in Rwandan Francs (RWF).
+            © {new Date().getFullYear()} {settings.business_name || 'Atlas Store Ltd'} — {settings.owner_name || 'Mwizerwa Lambert'}. All rights reserved. Prices in Rwandan Francs (RWF).
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="text-[10px] uppercase font-bold text-slate-400">
-              Payment: {settings.momo_number || '0780679799'} ({settings.momo_name || 'Cedric Maniriho'})
+              Payment: {settings.momo_number || '0784712373'} ({settings.momo_name || 'Mwizerwa Lambert / Atlas Store Ltd'})
             </span>
             <span className="px-2 py-0.5 rounded bg-yellow-950 text-yellow-300 border border-yellow-800/60 font-bold text-[10px]">
-              MTN MoMo: {settings.momo_number || '0780679799'}
+              MTN MoMo: {settings.momo_number || '0784712373'}
             </span>
             <span className="px-2 py-0.5 rounded bg-red-950 text-red-300 border border-red-800/60 font-bold text-[10px]">
-              Airtel Money: {settings.airtel_number || '0780679799'}
+              Airtel Money: {settings.airtel_number || '0784712373'}
             </span>
             <span className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 font-bold text-[10px]">
               Cash on Delivery

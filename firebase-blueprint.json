@@ -155,20 +155,26 @@
     },
     "StoreSettings": {
       "title": "StoreSettings",
-      "description": "Editable storefront branding, logo, address, and frontend sections configuration",
+      "description": "Editable storefront branding, logo, address, owner, social links, and frontend sections configuration",
       "type": "object",
       "properties": {
         "business_name": { "type": "string" },
+        "owner_name": { "type": "string" },
         "logo_text": { "type": "string" },
         "logo_subtext": { "type": "string" },
         "logo_url": { "type": "string" },
         "tagline": { "type": "string" },
         "phone": { "type": "string" },
+        "secondary_phone": { "type": "string" },
         "whatsapp": { "type": "string" },
         "email": { "type": "string" },
+        "secondary_email": { "type": "string" },
+        "instagram": { "type": "string" },
+        "x_handle": { "type": "string" },
         "address": { "type": "string" },
         "opening_hours": { "type": "string" },
         "theme_preset": { "type": "string" },
+        "admin_emails": { "type": "string" },
         "updated_at": { "type": "string" }
       }
     },

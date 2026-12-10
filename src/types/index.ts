@@ -221,10 +221,15 @@ export interface Inquiry {
 
 export interface BusinessSettings {
   business_name?: string;
+  owner_name?: string;
   tagline?: string;
   phone?: string;
+  secondary_phone?: string;
   whatsapp?: string;
   email?: string;
+  secondary_email?: string;
+  instagram?: string;
+  x_handle?: string;
   address?: string;
   opening_hours?: string;
   currency?: string;

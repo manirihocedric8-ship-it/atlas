@@ -8,7 +8,11 @@ export const apiRouter = Router();
 
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 
-const DEFAULT_ADMIN_GMAILS = ['xedrixhuzo@gmail.com', 'manirihocedric8@gmail.com'];
+const DEFAULT_ADMIN_GMAILS = [
+  'atlasstoreltd@gmail.com',
+  'lambertmwizerwa95@gmail.com',
+  'xedrixhuzo@gmail.com'
+];
 
 function getAuthorizedAdminGmails(): Set<string> {
   const allowed = new Set(DEFAULT_ADMIN_GMAILS.map((e) => e.toLowerCase()));
@@ -141,10 +145,12 @@ apiRouter.post('/auth/gmail-login', (req: Request, res: Response) => {
   const now = new Date().toISOString();
   const displayName =
     (typeof fullName === 'string' && fullName.trim()) ||
-    (cleanEmail === 'xedrixhuzo@gmail.com'
-      ? 'Cedric H. (Admin)'
-      : cleanEmail === 'manirihocedric8@gmail.com'
-      ? 'Cedric Maniriho (Owner)'
+    (cleanEmail === 'lambertmwizerwa95@gmail.com'
+      ? 'Mwizerwa Lambert (Owner)'
+      : cleanEmail === 'atlasstoreltd@gmail.com'
+      ? 'Atlas Store Ltd (Admin)'
+      : cleanEmail === 'xedrixhuzo@gmail.com'
+      ? 'Store Admin'
       : cleanEmail.split('@')[0]);
 
   let user = db.prepare('SELECT id, username, email, full_name, role FROM users WHERE LOWER(email) = ?').get(cleanEmail) as any;

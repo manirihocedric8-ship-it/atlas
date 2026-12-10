@@ -436,29 +436,39 @@ function seedInitialData() {
   // Business Settings
   const insertSetting = db.prepare('INSERT OR REPLACE INTO business_settings (key, value) VALUES (?, ?)');
   const defaultSettings: Record<string, string> = {
-    business_name: 'Atlas Store Rwanda',
+    business_name: 'Atlas Store Ltd',
+    owner_name: 'Mwizerwa Lambert (Chez Lambert Wamamaye ku Kiranguzo)',
     tagline: 'Appliances, Cooking Gas, Kitchenware & Equipment Hub',
-    phone: '0780679799',
-    whatsapp: '0780679799',
-    callhelp: '0780679799',
-    email: 'manirihocedric8@gmail.com',
-    address: 'CHIC Building, Ground Floor Suite G-12, KN 2 St, Nyarugenge, Kigali, Rwanda',
+    phone: '0784712373',
+    secondary_phone: '0787392648',
+    whatsapp: '0784712373',
+    callhelp: '0784712373',
+    email: 'atlasstoreltd@gmail.com',
+    secondary_email: 'lambertmwizerwa95@gmail.com',
+    instagram: 'atlas store ltd',
+    x_handle: 'altlas store ltd',
+    address: 'Kigali - Nyarugenge / Cartier Mateus, Honest Alcade Legacy Mateus Building, F1 Room 04',
     opening_hours: 'Monday – Saturday: 08:00 – 20:30 | Sunday: 10:00 – 17:00',
     currency: 'RWF',
     tax_rate_percent: '18',
     delivery_fee_kigali: '2500',
     delivery_fee_upcountry: '6000',
-    logo_text: 'ATLAS STORE',
-    momo_merchant_code: '*182*8*1*0780679799#',
-    momo_number: '0780679799',
-    momo_name: 'Cedric Maniriho / Atlas Store',
-    airtel_number: '0780679799',
-    airtel_name: 'Cedric Maniriho',
-    bank_account_info: 'Bank of Kigali (BK) - Atlas Retail Ltd - A/C: 00045-09887766-12',
+    logo_text: 'ATLAS STORE LTD',
+    logo_subtext: 'CHEZ LAMBERT WAMAMAYE KU KIRANGUZO',
+    momo_merchant_code: '*182*8*1*0784712373#',
+    momo_number: '0784712373',
+    momo_name: 'Mwizerwa Lambert / Atlas Store Ltd',
+    airtel_number: '0784712373',
+    airtel_name: 'Mwizerwa Lambert',
+    bank_account_info: 'Bank of Kigali (BK) - Atlas Store Ltd - A/C: 00045-09887766-12',
     allow_negative_stock: '0',
     low_stock_threshold_default: '5',
-    about_mission: 'Atlas Store is your trusted destination in Kigali for cooking gas cylinders, electric cookers, refrigeration, commercial weighing scales, blenders, furniture, and verified home appliances with full local warranty.',
-    about_founded: '2021'
+    about_mission: 'Atlas Store Ltd (Chez Lambert Wamamaye ku Kiranguzo) is your trusted destination in Kigali - Nyarugenge / Cartier Mateus for cooking gas cylinders, electric cookers, refrigeration, commercial weighing scales, blenders, furniture, and verified home appliances with full local warranty.',
+    about_founded: '2021',
+    feature_2_sub: '(MTN MoMo: 0784712373 / 0787392648)',
+    feature_4_title: 'Mateus Showroom Kigali',
+    feature_4_sub: '(Cartier Mateus · Legacy Mateus Bldg F1 Room 04)',
+    admin_emails: 'atlasstoreltd@gmail.com, lambertmwizerwa95@gmail.com, xedrixhuzo@gmail.com'
   };
 
   // Seed Initial Wholesale Stores
@@ -469,15 +479,15 @@ function seedInitialData() {
 
   insertStore.run(
     'store-chic-flagship',
-    'Atlas Main Hardware & Appliance Depot',
-    'Cedric Maniriho',
-    '0780679799',
-    'manirihocedric8@gmail.com',
+    'Atlas Store Ltd (Chez Lambert)',
+    'Mwizerwa Lambert',
+    '0784712373',
+    'atlasstoreltd@gmail.com',
     '109845321',
     'Nyarugenge',
-    'CHIC Building, Ground Floor Suite G-12, Kigali',
+    'Kigali - Nyarugenge / Cartier Mateus, Honest Alcade Legacy Mateus Building, F1 Room 04',
     'distributor',
-    'Main flagship store and wholesale distribution hub in Kigali Central.',
+    'Main flagship store and wholesale distribution hub (Chez Lambert Wamamaye ku Kiranguzo) in Kigali Nyarugenge.',
     1,
     now
   );
@@ -505,19 +515,50 @@ function seedInitialData() {
 function syncApplianceCatalog() {
   const now = new Date().toISOString();
 
-  // Ensure business settings are up to date
-  const updateSetting = db.prepare('INSERT OR REPLACE INTO business_settings (key, value) VALUES (?, ?)');
-  updateSetting.run('phone', '0780679799');
-  updateSetting.run('whatsapp', '0780679799');
-  updateSetting.run('callhelp', '0780679799');
-  updateSetting.run('email', 'manirihocedric8@gmail.com');
-  updateSetting.run('momo_merchant_code', '*182*8*1*0780679799#');
-  updateSetting.run('momo_number', '0780679799');
-  updateSetting.run('momo_name', 'Cedric Maniriho / Atlas Store');
-  updateSetting.run('airtel_number', '0780679799');
-  updateSetting.run('airtel_name', 'Cedric Maniriho');
+  // Migrate legacy identity/contact rows cleanly without clobbering future custom admin edits
+  const getSettingStmt = db.prepare('SELECT value FROM business_settings WHERE key = ?');
+  const setSettingStmt = db.prepare('INSERT OR REPLACE INTO business_settings (key, value) VALUES (?, ?)');
+  const migrateSetting = (key: string, nextValue: string, legacyMatches: string[] = []) => {
+    const row = getSettingStmt.get(key) as { value?: string } | undefined;
+    const cur = (row?.value || '').trim();
+    const lowerCur = cur.toLowerCase();
+    const isLegacy =
+      !cur ||
+      legacyMatches.some((legacy) => {
+        const lowerLeg = legacy.toLowerCase();
+        return lowerCur === lowerLeg || (lowerLeg !== 'atlas store' && lowerCur.includes(lowerLeg));
+      });
+    if (isLegacy && cur !== nextValue) {
+      setSettingStmt.run(key, nextValue);
+    }
+  };
 
-  // Seed Initial Wholesale Stores
+  migrateSetting('business_name', 'Atlas Store Ltd', ['Atlas Store Rwanda', 'Atlas Store']);
+  migrateSetting('owner_name', 'Mwizerwa Lambert (Chez Lambert Wamamaye ku Kiranguzo)', ['Cedric']);
+  migrateSetting('logo_text', 'ATLAS STORE LTD', ['ATLAS STORE']);
+  migrateSetting('logo_subtext', 'CHEZ LAMBERT WAMAMAYE KU KIRANGUZO', ['RWANDA · HOME']);
+  migrateSetting('phone', '0784712373', ['0780679799']);
+  migrateSetting('secondary_phone', '0787392648', []);
+  migrateSetting('whatsapp', '0784712373', ['0780679799']);
+  migrateSetting('callhelp', '0784712373', ['0780679799']);
+  migrateSetting('email', 'atlasstoreltd@gmail.com', ['manirihocedric8@gmail.com']);
+  migrateSetting('secondary_email', 'lambertmwizerwa95@gmail.com', []);
+  migrateSetting('instagram', 'atlas store ltd', []);
+  migrateSetting('x_handle', 'altlas store ltd', []);
+  migrateSetting('address', 'Kigali - Nyarugenge / Cartier Mateus, Honest Alcade Legacy Mateus Building, F1 Room 04', ['CHIC', 'G-12']);
+  migrateSetting('momo_merchant_code', '*182*8*1*0784712373#', ['0780679799']);
+  migrateSetting('momo_number', '0784712373', ['0780679799']);
+  migrateSetting('momo_name', 'Mwizerwa Lambert / Atlas Store Ltd', ['Cedric Maniriho']);
+  migrateSetting('airtel_number', '0784712373', ['0780679799']);
+  migrateSetting('airtel_name', 'Mwizerwa Lambert', ['Cedric Maniriho']);
+  migrateSetting('bank_account_info', 'Bank of Kigali (BK) - Atlas Store Ltd - A/C: 00045-09887766-12', ['Atlas Retail Ltd']);
+  migrateSetting('feature_2_sub', '(MTN MoMo: 0784712373 / 0787392648)', ['0780679799']);
+  migrateSetting('feature_4_title', 'Mateus Showroom Kigali', ['CHIC Showroom']);
+  migrateSetting('feature_4_sub', '(Cartier Mateus · Legacy Mateus Bldg F1 Room 04)', ['Nyarugenge Ground Floor G-12']);
+  migrateSetting('about_mission', 'Atlas Store Ltd (Chez Lambert Wamamaye ku Kiranguzo) is your trusted destination in Kigali - Nyarugenge / Cartier Mateus for cooking gas cylinders, electric cookers, refrigeration, commercial weighing scales, blenders, furniture, and verified home appliances with full local warranty.', ['Atlas Store is your trusted destination in Kigali']);
+  migrateSetting('admin_emails', 'atlasstoreltd@gmail.com, lambertmwizerwa95@gmail.com, xedrixhuzo@gmail.com', ['manirihocedric8@gmail.com']);
+
+  // Seed / update flagship wholesale store if still legacy
   const insertStore = db.prepare(`
     INSERT OR IGNORE INTO wholesale_stores (id, store_name, owner_name, phone, email, tin_number, district, address, store_type, description, is_verified, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -525,17 +566,30 @@ function syncApplianceCatalog() {
 
   insertStore.run(
     'store-chic-flagship',
-    'Atlas Main Hardware & Appliance Depot',
-    'Cedric Maniriho',
-    '0780679799',
-    'manirihocedric8@gmail.com',
+    'Atlas Store Ltd (Chez Lambert)',
+    'Mwizerwa Lambert',
+    '0784712373',
+    'atlasstoreltd@gmail.com',
     '109845321',
     'Nyarugenge',
-    'CHIC Building, Ground Floor Suite G-12, Kigali',
+    'Kigali - Nyarugenge / Cartier Mateus, Honest Alcade Legacy Mateus Building, F1 Room 04',
     'distributor',
-    'Main flagship store and wholesale distribution hub in Kigali Central.',
+    'Main flagship store and wholesale distribution hub (Chez Lambert Wamamaye ku Kiranguzo) in Kigali Nyarugenge.',
     1,
     now
+  );
+
+  db.prepare(`
+    UPDATE wholesale_stores
+    SET store_name = ?, owner_name = ?, phone = ?, email = ?, address = ?, description = ?
+    WHERE id = 'store-chic-flagship' AND (owner_name LIKE '%Cedric%' OR phone LIKE '%0780679799%' OR address LIKE '%CHIC%')
+  `).run(
+    'Atlas Store Ltd (Chez Lambert)',
+    'Mwizerwa Lambert',
+    '0784712373',
+    'atlasstoreltd@gmail.com',
+    'Kigali - Nyarugenge / Cartier Mateus, Honest Alcade Legacy Mateus Building, F1 Room 04',
+    'Main flagship store and wholesale distribution hub (Chez Lambert Wamamaye ku Kiranguzo) in Kigali Nyarugenge.'
   );
 
   insertStore.run(

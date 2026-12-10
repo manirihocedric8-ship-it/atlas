@@ -35,7 +35,7 @@ export const Hero: React.FC<HeroProps> = () => {
             {settings.feature_2_title || 'Pay on Delivery'}
           </span>
           <span className="text-slate-500 hidden sm:inline">
-            {settings.feature_2_sub || '(MTN MoMo: 0780679799 & Airtel)'}
+            {settings.feature_2_sub || '(MTN MoMo: 0784712373 / 0787392648)'}
           </span>
         </div>
         <div className="flex items-center gap-2 shrink-0">
@@ -50,10 +50,10 @@ export const Hero: React.FC<HeroProps> = () => {
         <div className="flex items-center gap-2 shrink-0">
           <Store className="w-4 h-4 text-blue-600 shrink-0" />
           <span className="font-bold text-slate-900">
-            {settings.feature_4_title || 'CHIC Showroom Kigali'}
+            {settings.feature_4_title || 'Mateus Showroom Kigali'}
           </span>
           <span className="text-slate-500 hidden sm:inline">
-            {settings.feature_4_sub || '(Nyarugenge Ground Floor G-12)'}
+            {settings.feature_4_sub || '(Cartier Mateus · Legacy Mateus Bldg F1 Room 04)'}
           </span>
         </div>
       </div>

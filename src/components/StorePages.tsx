@@ -16,7 +16,7 @@ import { AboutSection } from './AboutSection.tsx';
 import { ContactSection } from './ContactSection.tsx';
 
 export const StorePages: React.FC = () => {
-  const { activePage, navigateToPage } = useApp();
+  const { activePage, navigateToPage, settings } = useApp();
 
   if (activePage === 'home') return null;
 
@@ -48,9 +48,9 @@ export const StorePages: React.FC = () => {
       name: 'Emmanuel Rwigema',
       role: 'Procurement Specialist, Gikondo Commercial Depot',
       comment:
-        'Their showroom in the CHIC building is professional and well stocked. We purchased commercial 40kg digital scales and folding ironing tables. Sturdy, reliable, and backed by a genuine 12-month warranty.',
+        'Their showroom at Cartier Mateus (Honest Alcade Legacy Mateus Building F1 Room 04) is professional and well stocked. We purchased commercial 40kg digital scales and folding ironing tables. Sturdy, reliable, and backed by a genuine 12-month warranty.',
       rating: 5,
-      location: 'Gikondo, Kigali'
+      location: 'Nyarugenge, Kigali'
     }
   ];
 
@@ -136,9 +136,9 @@ export const StorePages: React.FC = () => {
                 <div className="w-12 h-12 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center font-bold">
                   <Sparkles className="w-6 h-6" />
                 </div>
-                <h3 className="font-extrabold text-slate-900 text-sm">CHIC Kigali Showroom</h3>
+                <h3 className="font-extrabold text-slate-900 text-sm">Cartier Mateus Showroom</h3>
                 <p className="text-xs text-slate-500 leading-relaxed">
-                  Visit our physical store on the Ground Floor Suite G-12 of the CHIC Building to test equipment in person before purchasing.
+                  Visit {settings.business_name || 'Atlas Store Ltd'} at {settings.address || 'Kigali - Nyarugenge / Cartier Mateus, Honest Alcade Legacy Mateus Building, F1 Room 04'} to test equipment in person.
                 </p>
               </div>
             </div>

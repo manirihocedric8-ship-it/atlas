@@ -40,9 +40,9 @@ export const Header: React.FC<HeaderProps> = ({
   } = useApp();
 
   const theme = getThemeTokens(settings.theme_preset);
-  const whatsappNum = (settings.whatsapp || '250780679799').startsWith('250')
-    ? (settings.whatsapp || '250780679799').replace(/[^0-9]/g, '')
-    : `250${(settings.whatsapp || '0780679799').replace(/^0/, '')}`;
+  const whatsappNum = (settings.whatsapp || settings.phone || '250784712373').startsWith('250')
+    ? (settings.whatsapp || settings.phone || '250784712373').replace(/[^0-9]/g, '')
+    : `250${(settings.whatsapp || settings.phone || '0784712373').replace(/^0/, '').replace(/[^0-9]/g, '')}`;
 
   const goHomeAndScrollToCatalog = () => {
     setCurrentView('store');
@@ -77,7 +77,7 @@ export const Header: React.FC<HeaderProps> = ({
             {settings.logo_url ? (
               <img
                 src={settings.logo_url}
-                alt={settings.logo_text || 'Atlas Store'}
+                alt={settings.logo_text || 'Atlas Store Ltd'}
                 className="w-10 h-10 rounded-xl object-contain bg-white border border-slate-200 p-0.5 shadow-sm group-hover:scale-105 transition-transform"
               />
             ) : (
@@ -87,10 +87,10 @@ export const Header: React.FC<HeaderProps> = ({
             )}
             <div>
               <div className={`text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 ${theme.brandHoverText} transition-colors leading-tight`}>
-                {settings.logo_text || 'ATLAS STORE'}
+                {settings.logo_text || 'ATLAS STORE LTD'}
               </div>
               <div className={`text-[10px] uppercase font-bold tracking-widest ${theme.brandSubtext}`}>
-                {settings.logo_subtext || 'RWANDA · HOME & APPLIANCES'}
+                {settings.logo_subtext || 'CHEZ LAMBERT WAMAMAYE KU KIRANGUZO'}
               </div>
             </div>
           </button>

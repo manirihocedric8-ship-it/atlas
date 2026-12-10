@@ -75,7 +75,10 @@ export const CartDrawer: React.FC = () => {
         customer_name: customerName.trim(),
         customer_phone: customerPhone.trim(),
         customer_email: customerEmail.trim() || undefined,
-        delivery_address: district === 'pickup' ? 'In-Store Pickup (CHIC Nyarugenge Showroom)' : deliveryAddress.trim(),
+        delivery_address:
+          district === 'pickup'
+            ? `In-Store Pickup (${settings.address || 'Kigali - Nyarugenge / Cartier Mateus, Legacy Mateus Bldg F1 Room 04'})`
+            : deliveryAddress.trim(),
         district,
         order_type: district === 'pickup' ? 'in_store' : 'online_delivery',
         payment_method: paymentMethod,
@@ -305,7 +308,7 @@ export const CartDrawer: React.FC = () => {
                     <option value="Kicukiro">Kicukiro District (Kigali Express — 2,500 RWF)</option>
                     <option value="Nyarugenge">Nyarugenge District (Kigali Express — 2,500 RWF)</option>
                     <option value="Upcountry">Upcountry Provinces (Musanze, Huye, Rubavu — 6,000 RWF)</option>
-                    <option value="pickup">Self-Pickup at CHIC Showroom Nyarugenge (0 RWF)</option>
+                    <option value="pickup">Self-Pickup at Cartier Mateus Showroom Nyarugenge (0 RWF)</option>
                   </select>
                 </div>
 
@@ -344,13 +347,13 @@ export const CartDrawer: React.FC = () => {
                           <span className="text-[10px] bg-yellow-100 text-yellow-800 px-1.5 py-0.5 rounded font-bold">RECOMMENDED</span>
                         </div>
                         <div className="text-xs font-mono font-bold text-slate-900 mt-0.5">
-                          Pay to: <span className="text-orange-600">0780679799</span>
+                          Pay to: <span className="text-orange-600">{settings.momo_number || '0784712373'}</span>
                         </div>
                         <div className="text-[11px] text-slate-600">
-                          Account: <strong>Cedric Maniriho</strong> / Atlas Store
+                          Account: <strong>{settings.momo_name || 'Mwizerwa Lambert / Atlas Store Ltd'}</strong>
                         </div>
                         <div className="text-[10px] text-slate-500 mt-0.5 font-mono">
-                          Dial code: *182*8*1*0780679799#
+                          Dial code: {settings.momo_merchant_code || '*182*8*1*0784712373#'}
                         </div>
                       </div>
                     </label>
@@ -369,10 +372,10 @@ export const CartDrawer: React.FC = () => {
                       <div className="flex-1">
                         <div className="font-bold text-slate-900">Airtel Money</div>
                         <div className="text-xs font-mono font-bold text-slate-900 mt-0.5">
-                          Pay to: <span className="text-orange-600">0780679799</span>
+                          Pay to: <span className="text-orange-600">{settings.airtel_number || '0784712373'}</span>
                         </div>
                         <div className="text-[11px] text-slate-600">
-                          Account: <strong>Cedric Maniriho</strong>
+                          Account: <strong>{settings.airtel_name || 'Mwizerwa Lambert'}</strong>
                         </div>
                       </div>
                     </label>
@@ -418,16 +421,29 @@ export const CartDrawer: React.FC = () => {
                       <span>Need Assistance with Order or Payment?</span>
                       <span className="text-[10px] text-emerald-600 font-bold uppercase">Online Now</span>
                     </div>
-                    <div className="flex items-center gap-1.5 text-slate-600">
+                    <div className="flex items-center gap-1.5 text-slate-600 flex-wrap">
                       <span>Call / WhatsApp Help:</span>
-                      <a href="tel:+250780679799" className="font-mono font-bold text-orange-600 hover:underline">
-                        0780679799
+                      <a
+                        href={`tel:+250${(settings.phone || '0784712373').replace(/^0/, '').replace(/[^0-9]/g, '')}`}
+                        className="font-mono font-bold text-orange-600 hover:underline"
+                      >
+                        {settings.phone || '0784712373'}
+                      </a>
+                      <span>/</span>
+                      <a
+                        href={`tel:+250${(settings.secondary_phone || '0787392648').replace(/^0/, '').replace(/[^0-9]/g, '')}`}
+                        className="font-mono font-bold text-orange-600 hover:underline"
+                      >
+                        {settings.secondary_phone || '0787392648'}
                       </a>
                     </div>
-                    <div className="flex items-center gap-1.5 text-slate-600">
+                    <div className="flex items-center gap-1.5 text-slate-600 flex-wrap">
                       <span>Support Email:</span>
-                      <a href="mailto:manirihocedric8@gmail.com" className="font-mono text-slate-700 hover:underline">
-                        manirihocedric8@gmail.com
+                      <a
+                        href={`mailto:${settings.email || 'atlasstoreltd@gmail.com'}`}
+                        className="font-mono text-slate-700 hover:underline"
+                      >
+                        {settings.email || 'atlasstoreltd@gmail.com'}
                       </a>
                     </div>
                   </div>

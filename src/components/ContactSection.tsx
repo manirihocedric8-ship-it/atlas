@@ -70,9 +70,9 @@ export const ContactSection: React.FC = () => {
     }
   };
 
-  const whatsappNum = (settings.whatsapp || '250780679799').startsWith('250')
-    ? (settings.whatsapp || '250780679799').replace(/[^0-9]/g, '')
-    : `250${(settings.whatsapp || '0780679799').replace(/^0/, '')}`;
+  const whatsappNum = (settings.whatsapp || settings.phone || '250784712373').startsWith('250')
+    ? (settings.whatsapp || settings.phone || '250784712373').replace(/[^0-9]/g, '')
+    : `250${(settings.whatsapp || settings.phone || '0784712373').replace(/^0/, '').replace(/[^0-9]/g, '')}`;
 
   return (
     <section id="contact" className="py-16 lg:py-24 bg-slate-50 border-b border-slate-200">
@@ -82,10 +82,10 @@ export const ContactSection: React.FC = () => {
             <span>Customer Care & Showroom</span>
           </div>
           <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
-            Visit Our Showroom or Inquire for Delivery
+            Visit {settings.business_name || 'Atlas Store Ltd'} or Inquire for Delivery
           </h2>
           <p className="text-sm text-slate-600">
-            Our retail specialists at CHIC Kigali are available 6 days a week to assist with individual purchases, bulk catering equipment orders, and after-sales warranty support.
+            Led by <strong>{settings.owner_name || 'Mwizerwa Lambert (Chez Lambert Wamamaye ku Kiranguzo)'}</strong>, our showroom team at Cartier Mateus (Legacy Mateus Building F1 Room 04) assists with retail purchases, wholesale orders, and after-sales warranty support.
           </p>
         </div>
 
@@ -93,16 +93,21 @@ export const ContactSection: React.FC = () => {
           {/* Left Column: Contact Channels & Location */}
           <div className="lg:col-span-5 space-y-4">
             <div className="p-6 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-5">
-              <h3 className="text-base font-bold text-slate-900 pb-3 border-b border-slate-100">
-                Showroom & Contact Details
-              </h3>
+              <div className="pb-3 border-b border-slate-100">
+                <h3 className="text-base font-bold text-slate-900">
+                  {settings.business_name || 'Atlas Store Ltd'} — Showroom & Contacts
+                </h3>
+                <p className="text-xs text-orange-700 font-semibold mt-0.5">
+                  Owner: {settings.owner_name || 'Mwizerwa Lambert (Chez Lambert Wamamaye ku Kiranguzo)'}
+                </p>
+              </div>
 
               <div className="flex items-start gap-3.5 text-xs">
                 <MapPin className="w-5 h-5 text-orange-600 shrink-0 mt-0.5" />
                 <div>
                   <div className="font-bold text-slate-900">Physical Store Location</div>
                   <div className="text-slate-600 leading-relaxed mt-0.5">
-                    {settings.address || 'CHIC Building, Ground Floor Suite G-12, KN 2 St, Nyarugenge, Kigali, Rwanda'}
+                    {settings.address || 'Kigali - Nyarugenge / Cartier Mateus, Honest Alcade Legacy Mateus Building, F1 Room 04'}
                   </div>
                 </div>
               </div>
@@ -120,27 +125,60 @@ export const ContactSection: React.FC = () => {
               <div className="flex items-start gap-3.5 text-xs">
                 <Phone className="w-5 h-5 text-orange-600 shrink-0 mt-0.5" />
                 <div>
-                  <div className="font-bold text-slate-900">Phone & Call Help Line</div>
-                  <a
-                    href={`tel:+${(settings.phone || '0780679799').startsWith('250') ? (settings.phone || '0780679799').replace(/[^0-9]/g, '') : `250${(settings.phone || '0780679799').replace(/^0/, '').replace(/[^0-9]/g, '')}`}`}
-                    className="text-orange-600 hover:text-orange-700 font-mono font-bold text-sm"
-                  >
-                    {settings.phone || '0780679799'}
-                  </a>
-                  <div className="text-[11px] text-slate-500">Available for orders, calls & WhatsApp</div>
+                  <div className="font-bold text-slate-900">Phone & Call Help Lines</div>
+                  <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                    <a
+                      href={`tel:+${(settings.phone || '0784712373').startsWith('250') ? (settings.phone || '0784712373').replace(/[^0-9]/g, '') : `250${(settings.phone || '0784712373').replace(/^0/, '').replace(/[^0-9]/g, '')}`}`}
+                      className="text-orange-600 hover:text-orange-700 font-mono font-bold text-sm"
+                    >
+                      {settings.phone || '0784712373'}
+                    </a>
+                    {(settings.secondary_phone || '0787392648') && (
+                      <>
+                        <span className="text-slate-400">/</span>
+                        <a
+                          href={`tel:+250${(settings.secondary_phone || '0787392648').replace(/^0/, '').replace(/[^0-9]/g, '')}`}
+                          className="text-orange-600 hover:text-orange-700 font-mono font-bold text-sm"
+                        >
+                          {settings.secondary_phone || '0787392648'}
+                        </a>
+                      </>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-slate-500">Available for orders, wholesale calls & WhatsApp</div>
                 </div>
               </div>
 
               <div className="flex items-start gap-3.5 text-xs">
                 <Mail className="w-5 h-5 text-orange-600 shrink-0 mt-0.5" />
-                <div>
-                  <div className="font-bold text-slate-900">Official Email</div>
+                <div className="space-y-0.5">
+                  <div className="font-bold text-slate-900">Official Emails</div>
                   <a
-                    href={`mailto:${settings.email || 'manirihocedric8@gmail.com'}`}
-                    className="text-orange-600 hover:text-orange-700 font-mono font-semibold"
+                    href={`mailto:${settings.email || 'atlasstoreltd@gmail.com'}`}
+                    className="block text-orange-600 hover:text-orange-700 font-mono font-semibold"
                   >
-                    {settings.email || 'manirihocedric8@gmail.com'}
+                    {settings.email || 'atlasstoreltd@gmail.com'}
                   </a>
+                  {(settings.secondary_email || 'lambertmwizerwa95@gmail.com') && (
+                    <a
+                      href={`mailto:${settings.secondary_email || 'lambertmwizerwa95@gmail.com'}`}
+                      className="block text-slate-700 hover:text-orange-700 font-mono font-semibold"
+                    >
+                      {settings.secondary_email || 'lambertmwizerwa95@gmail.com'}
+                    </a>
+                  )}
+                </div>
+              </div>
+
+              {/* Social Accounts */}
+              <div className="grid grid-cols-2 gap-2.5 text-xs">
+                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <div className="text-[10px] font-bold uppercase text-slate-500">Instagram</div>
+                  <div className="font-bold text-slate-900 mt-0.5">{settings.instagram || 'atlas store ltd'}</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+                  <div className="text-[10px] font-bold uppercase text-slate-500">X (Twitter)</div>
+                  <div className="font-bold text-slate-900 mt-0.5">{settings.x_handle || 'altlas store ltd'}</div>
                 </div>
               </div>
 
@@ -151,31 +189,31 @@ export const ContactSection: React.FC = () => {
                   <span className="text-[10px] bg-orange-200 text-orange-800 px-1.5 py-0.2 rounded font-bold">VERIFIED</span>
                 </div>
                 <div className="font-mono font-bold text-orange-700 text-sm">
-                  {settings.momo_number || '0780679799'}
+                  {settings.momo_number || '0784712373'}
                 </div>
                 <div className="text-[11px] text-slate-700">
-                  Name: <strong>{settings.momo_name || 'Cedric Maniriho'}</strong> / {settings.logo_text || 'Atlas Store'}
+                  Name: <strong>{settings.momo_name || 'Mwizerwa Lambert / Atlas Store Ltd'}</strong>
                 </div>
               </div>
 
               {/* Direct WhatsApp & Gmail Action Buttons */}
               <div className="pt-1 space-y-2">
                 <a
-                  href={`https://wa.me/${whatsappNum}?text=Hello%20Atlas%20Store%2C%20I%20would%20like%20to%20inquire%20about%20your%20products%20and%20delivery%20in%20Kigali.`}
+                  href={`https://wa.me/${whatsappNum}?text=Hello%20Atlas%20Store%20Ltd%2C%20I%20would%20like%20to%20inquire%20about%20your%20products%20and%20delivery%20in%20Kigali.`}
                   target="_blank"
                   rel="noreferrer"
                   className="w-full py-3 px-4 rounded-xl font-bold text-xs text-white bg-emerald-600 hover:bg-emerald-700 transition-colors flex items-center justify-center gap-2 shadow-sm"
                 >
                   <MessageCircle className="w-4 h-4" />
-                  <span>Chat on WhatsApp ({settings.whatsapp || settings.phone || '0780679799'})</span>
+                  <span>Chat on WhatsApp ({settings.whatsapp || settings.phone || '0784712373'})</span>
                 </a>
 
                 <a
-                  href={`mailto:${settings.email || 'manirihocedric8@gmail.com'}?subject=Atlas%20Store%20Inquiry%20%26%20Order&body=Hello%20Atlas%20Store%2C%20I%20am%20inquiring%20about%20appliances%20and%20delivery%20in%20Kigali.`}
+                  href={`mailto:${settings.email || 'atlasstoreltd@gmail.com'}?subject=Atlas%20Store%20Ltd%20Inquiry%20%26%20Order&body=Hello%20Atlas%20Store%20Ltd%2C%20I%20am%20inquiring%20about%20appliances%20and%20delivery%20in%20Kigali.`}
                   className="w-full py-2.5 px-4 rounded-xl font-bold text-xs text-slate-800 bg-white hover:bg-slate-50 border border-slate-300 transition-colors flex items-center justify-center gap-2 shadow-2xs"
                 >
                   <Mail className="w-4 h-4 text-[#EA4335]" />
-                  <span>Email via Gmail ({settings.email || 'manirihocedric8@gmail.com'})</span>
+                  <span>Email via Gmail ({settings.email || 'atlasstoreltd@gmail.com'})</span>
                 </a>
               </div>
             </div>

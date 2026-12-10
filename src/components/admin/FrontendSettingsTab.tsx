@@ -22,22 +22,28 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
   const { saveSettings, uploadImage } = useApp();
 
   const [formData, setFormData] = useState<BusinessSettings>({
-    business_name: settings.business_name || 'Atlas Store Rwanda',
-    logo_text: settings.logo_text || 'ATLAS STORE',
-    logo_subtext: settings.logo_subtext || 'RWANDA · HOME & APPLIANCES',
+    business_name: settings.business_name || 'Atlas Store Ltd',
+    owner_name: settings.owner_name || 'Mwizerwa Lambert (Chez Lambert Wamamaye ku Kiranguzo)',
+    logo_text: settings.logo_text || 'ATLAS STORE LTD',
+    logo_subtext: settings.logo_subtext || 'CHEZ LAMBERT WAMAMAYE KU KIRANGUZO',
     logo_url: settings.logo_url || '',
     tagline: settings.tagline || 'Home Living, Kitchen & Commercial Equipment in Kigali',
     tin_number: settings.tin_number || '108922340',
-    phone: settings.phone || '0780679799',
-    whatsapp: settings.whatsapp || '250780679799',
-    email: settings.email || 'manirihocedric8@gmail.com',
-    address: settings.address || 'CHIC Building, Ground Floor Suite G-12, KN 2 St, Nyarugenge, Kigali, Rwanda',
+    phone: settings.phone || '0784712373',
+    secondary_phone: settings.secondary_phone || '0787392648',
+    whatsapp: settings.whatsapp || '0784712373',
+    email: settings.email || 'atlasstoreltd@gmail.com',
+    secondary_email: settings.secondary_email || 'lambertmwizerwa95@gmail.com',
+    instagram: settings.instagram || 'atlas store ltd',
+    x_handle: settings.x_handle || 'altlas store ltd',
+    address: settings.address || 'Kigali - Nyarugenge / Cartier Mateus, Honest Alcade Legacy Mateus Building, F1 Room 04',
     opening_hours: settings.opening_hours || 'Mon – Sat: 08:00 – 20:30 | Sun: 10:00 – 17:00',
-    momo_merchant_code: settings.momo_merchant_code || '*182*8*1*0780679799#',
-    momo_number: settings.momo_number || '0780679799',
-    momo_name: settings.momo_name || 'Cedric Maniriho',
-    airtel_number: settings.airtel_number || '0780679799',
-    bank_account_info: settings.bank_account_info || 'Bank of Kigali (BK): 00040-00894123-44',
+    momo_merchant_code: settings.momo_merchant_code || '*182*8*1*0784712373#',
+    momo_number: settings.momo_number || '0784712373',
+    momo_name: settings.momo_name || 'Mwizerwa Lambert / Atlas Store Ltd',
+    airtel_number: settings.airtel_number || '0784712373',
+    airtel_name: settings.airtel_name || 'Mwizerwa Lambert',
+    bank_account_info: settings.bank_account_info || 'Bank of Kigali (BK) - Atlas Store Ltd - A/C: 00045-09887766-12',
     delivery_fee_kigali: settings.delivery_fee_kigali || '2500',
     delivery_fee_upcountry: settings.delivery_fee_upcountry || '6000',
     theme_preset: settings.theme_preset || 'orange',
@@ -54,19 +60,19 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
     feature_1_title: settings.feature_1_title || 'Same-Day Kigali Dispatch',
     feature_1_sub: settings.feature_1_sub || '(2-Hour Express Delivery)',
     feature_2_title: settings.feature_2_title || 'Pay on Delivery',
-    feature_2_sub: settings.feature_2_sub || '(MTN MoMo: 0780679799 & Airtel)',
+    feature_2_sub: settings.feature_2_sub || '(MTN MoMo: 0784712373 / 0787392648)',
     feature_3_title: settings.feature_3_title || '100% Genuine Equipment',
     feature_3_sub: settings.feature_3_sub || '(12-Month Official Warranty)',
-    feature_4_title: settings.feature_4_title || 'CHIC Showroom Kigali',
-    feature_4_sub: settings.feature_4_sub || '(Nyarugenge Ground Floor G-12)',
+    feature_4_title: settings.feature_4_title || 'Mateus Showroom Kigali',
+    feature_4_sub: settings.feature_4_sub || '(Cartier Mateus · Legacy Mateus Bldg F1 Room 04)',
     showroom_image_url: settings.showroom_image_url || '/assets/images/hero_storefront_1792661874567.jpg',
     about_mission:
       settings.about_mission ||
-      'Atlas Store is your trusted retail destination in Kigali for kitchen appliances, cooking gas cylinders, weighing scales, and home utility equipment.',
+      'Atlas Store Ltd (Chez Lambert Wamamaye ku Kiranguzo) is your trusted retail destination in Kigali - Nyarugenge / Cartier Mateus for kitchen appliances, cooking gas cylinders, weighing scales, and home utility equipment.',
     footer_description:
       settings.footer_description ||
       'Rwanda’s premier home, kitchen & commercial equipment retailer. Dedicated to supplying durable appliances, cooking gas, balances, and home essentials with verified warranty support.',
-    admin_emails: settings.admin_emails || 'xedrixhuzo@gmail.com, manirihocedric8@gmail.com'
+    admin_emails: settings.admin_emails || 'atlasstoreltd@gmail.com, lambertmwizerwa95@gmail.com, xedrixhuzo@gmail.com'
   });
 
   useEffect(() => {
@@ -197,6 +203,15 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
               />
             </div>
             <div>
+              <label className="block text-slate-300 font-medium mb-1">Owner Name & Brand Title</label>
+              <input
+                type="text"
+                value={formData.owner_name || ''}
+                onChange={(e) => setFormData({ ...formData, owner_name: e.target.value })}
+                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+              />
+            </div>
+            <div>
               <label className="block text-slate-300 font-medium mb-1">Header Brand Title</label>
               <input
                 type="text"
@@ -214,7 +229,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
                 className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
               />
             </div>
-            <div>
+            <div className="sm:col-span-2">
               <label className="block text-slate-300 font-medium mb-1">RRA TIN Number</label>
               <input
                 type="text"
@@ -260,11 +275,20 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
-            <label className="block text-slate-300 font-medium mb-1">Customer Call Phone</label>
+            <label className="block text-slate-300 font-medium mb-1">Primary Contact Phone</label>
             <input
               type="text"
               value={formData.phone || ''}
               onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-slate-300 font-medium mb-1">Secondary Contact Phone</label>
+            <input
+              type="text"
+              value={formData.secondary_phone || ''}
+              onChange={(e) => setFormData({ ...formData, secondary_phone: e.target.value })}
               className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
             />
           </div>
@@ -277,13 +301,43 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
               className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
             />
           </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <div>
-            <label className="block text-slate-300 font-medium mb-1">Store Contact Email</label>
+            <label className="block text-slate-300 font-medium mb-1">Primary Email</label>
             <input
               type="email"
               value={formData.email || ''}
               onChange={(e) => setFormData({ ...formData, email: e.target.value })}
               className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-slate-300 font-medium mb-1">Secondary Email</label>
+            <input
+              type="email"
+              value={formData.secondary_email || ''}
+              onChange={(e) => setFormData({ ...formData, secondary_email: e.target.value })}
+              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+            />
+          </div>
+          <div>
+            <label className="block text-slate-300 font-medium mb-1">Instagram</label>
+            <input
+              type="text"
+              value={formData.instagram || ''}
+              onChange={(e) => setFormData({ ...formData, instagram: e.target.value })}
+              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+            />
+          </div>
+          <div>
+            <label className="block text-slate-300 font-medium mb-1">X (Twitter)</label>
+            <input
+              type="text"
+              value={formData.x_handle || ''}
+              onChange={(e) => setFormData({ ...formData, x_handle: e.target.value })}
+              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
             />
           </div>
         </div>

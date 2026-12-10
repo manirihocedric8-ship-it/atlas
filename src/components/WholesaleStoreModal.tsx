@@ -79,7 +79,7 @@ export const WholesaleStoreModal: React.FC<WholesaleStoreModalProps> = ({ isOpen
             </div>
             <div>
               <h2 className="text-lg font-extrabold">Register Wholesale Store</h2>
-              <p className="text-xs text-slate-300">Join the Atlas Store Rwanda wholesale and distributor network</p>
+              <p className="text-xs text-slate-300">Join the Atlas Store Ltd wholesale and distributor network</p>
             </div>
           </div>
           <button
@@ -157,7 +157,7 @@ export const WholesaleStoreModal: React.FC<WholesaleStoreModalProps> = ({ isOpen
                   required
                   value={ownerName}
                   onChange={(e) => setOwnerName(e.target.value)}
-                  placeholder="e.g. Cedric Maniriho"
+                  placeholder="e.g. Mwizerwa Lambert"
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500"
                 />
               </div>
@@ -173,7 +173,7 @@ export const WholesaleStoreModal: React.FC<WholesaleStoreModalProps> = ({ isOpen
                   required
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="0780679799"
+                  placeholder="0784712373"
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500 font-mono"
                 />
               </div>
@@ -215,7 +215,7 @@ export const WholesaleStoreModal: React.FC<WholesaleStoreModalProps> = ({ isOpen
                   onChange={(e) => setDistrict(e.target.value)}
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500 bg-white"
                 >
-                  <option value="Nyarugenge">Nyarugenge (Kigali CBD / CHIC)</option>
+                  <option value="Nyarugenge">Nyarugenge (Kigali CBD / Cartier Mateus)</option>
                   <option value="Gasabo">Gasabo (Kimironko / Gisozi)</option>
                   <option value="Kicukiro">Kicukiro (Gikondo Industrial)</option>
                   <option value="Musanze">Musanze</option>
@@ -250,7 +250,7 @@ export const WholesaleStoreModal: React.FC<WholesaleStoreModalProps> = ({ isOpen
                 type="text"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                placeholder="e.g. CHIC Building Ground Floor or Gikondo Warehouse 3"
+                placeholder="e.g. Cartier Mateus, Legacy Mateus Building F1 Room 04"
                 className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500"
               />
             </div>

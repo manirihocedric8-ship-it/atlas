@@ -58,16 +58,19 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ order, onClose }) =>
               </div>
             )}
             <h2 className="text-xl font-bold tracking-tight text-white print:text-black">
-              {settings.business_name || 'ATLAS STORE RWANDA'}
+              {settings.business_name || 'ATLAS STORE LTD'}
             </h2>
+            <p className="text-[11px] font-semibold text-orange-400 print:text-slate-700">
+              {settings.owner_name || 'Mwizerwa Lambert (Chez Lambert Wamamaye ku Kiranguzo)'}
+            </p>
             <p className="text-xs text-slate-400 print:text-slate-600">
-              {settings.address || 'CHIC Building, Ground Floor, KN 2 St, Nyarugenge, Kigali'}
+              {settings.address || 'Kigali - Nyarugenge / Cartier Mateus, Honest Alcade Legacy Mateus Building, F1 Room 04'}
             </p>
             <p className="text-xs text-slate-400 print:text-slate-600 font-mono">
-              Call / WhatsApp: {settings.phone || '0780679799'} · Email: {settings.email || 'manirihocedric8@gmail.com'}
+              Call / WhatsApp: {settings.phone || '0784712373'} / {settings.secondary_phone || '0787392648'} · {settings.email || 'atlasstoreltd@gmail.com'}
             </p>
             <p className="text-[11px] text-slate-500 font-mono">
-              MoMo / Airtel Payment: {settings.momo_number || '0780679799'} ({settings.momo_name || 'Cedric Maniriho'}) · TIN: {settings.tin_number || '108922340'}
+              MoMo / Airtel Payment: {settings.momo_number || '0784712373'} ({settings.momo_name || 'Mwizerwa Lambert / Atlas Store Ltd'}) · TIN: {settings.tin_number || '108922340'}
             </p>
           </div>
 

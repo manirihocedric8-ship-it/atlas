@@ -38,11 +38,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
   };
 
   const handleWhatsApp = () => {
-    const phone = (settings.whatsapp || '250780679799').startsWith('250')
-      ? (settings.whatsapp || '250780679799').replace(/[^0-9]/g, '')
-      : `250${(settings.whatsapp || '0780679799').replace(/^0/, '')}`;
+    const phone = (settings.whatsapp || settings.phone || '250784712373').startsWith('250')
+      ? (settings.whatsapp || settings.phone || '250784712373').replace(/[^0-9]/g, '')
+      : `250${(settings.whatsapp || settings.phone || '0784712373').replace(/^0/, '').replace(/[^0-9]/g, '')}`;
     const message = encodeURIComponent(
-      `Hello Atlas Store, I want to purchase ${quantity}x "${product.name}" (SKU: ${product.sku}) for ${formatRWF(product.selling_price * quantity)}. Please confirm Kigali delivery.`
+      `Hello Atlas Store Ltd, I want to purchase ${quantity}x "${product.name}" (SKU: ${product.sku}) for ${formatRWF(product.selling_price * quantity)}. Please confirm Kigali delivery.`
     );
     window.open(`https://wa.me/${phone}?text=${message}`, '_blank');
   };
@@ -225,7 +225,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
                 className="w-full py-2.5 px-4 rounded-xl font-bold text-xs text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
               >
                 <MessageCircle className="w-4 h-4 text-emerald-600" />
-                <span>Order via WhatsApp (0780679799)</span>
+                <span>Order via WhatsApp ({settings.whatsapp || settings.phone || '0784712373'})</span>
               </button>
             </div>
           </div>

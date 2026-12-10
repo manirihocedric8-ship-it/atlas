@@ -200,32 +200,36 @@ export function playCartAlertChime(): void {
 }
 
 /**
- * Generates a pre-formatted WhatsApp link for notifying the Admin (0780679799)
+ * Generates a pre-formatted WhatsApp link for notifying the Admin (0784712373)
  */
 export function generateWhatsAppCartAlertUrl(
   productName: string,
   price: number,
   quantity: number = 1,
   totalAmount?: number,
-  sessionInfo?: string
+  sessionInfo?: string,
+  whatsappNumber?: string
 ): string {
-  const adminPhone = '250780679799';
-  const total = totalAmount || (price * quantity);
+  const rawPhone = (whatsappNumber || '250784712373').replace(/[^0-9]/g, '');
+  const adminPhone = rawPhone.startsWith('250')
+    ? rawPhone
+    : `250${rawPhone.replace(/^0/, '')}`;
+  const total = totalAmount || price * quantity;
   const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
   const message = [
-    `🛒 *ATLAS STORE KIGALI — CART NOTIFICATION* 🛒`,
+    `🛒 *ATLAS STORE LTD — CART NOTIFICATION* 🛒`,
     ``,
     `A customer just added an item to their shopping cart on your website:`,
     `📦 *Item:* ${productName}`,
     `💵 *Price:* ${price.toLocaleString()} RWF`,
     `🔢 *Quantity:* ${quantity} unit(s)`,
     `💰 *Subtotal:* ${total.toLocaleString()} RWF`,
-    `📍 *Location:* Kigali, Rwanda`,
+    `📍 *Showroom:* Kigali - Nyarugenge / Cartier Mateus, Honest Alcade Legacy Mateus Bldg, F1 Room 04`,
     `🕒 *Time:* ${time}`,
     sessionInfo ? `👤 *Session:* ${sessionInfo}` : '',
     ``,
-    `🔗 *Store Dashboard:* https://ais-pre-ld5wmeg6mmeqzokhslphqt-707078182286.europe-west2.run.app`
+    `📞 *Contacts:* 0784712373 / 0787392648`
   ].filter(Boolean).join('\n');
 
   return `https://wa.me/${adminPhone}?text=${encodeURIComponent(message)}`;

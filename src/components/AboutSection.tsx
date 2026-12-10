@@ -16,11 +16,11 @@ export const AboutSection: React.FC = () => {
             </div>
 
             <h2 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight leading-tight">
-              Quality Home Living, Kitchen & Commercial Equipment in Kigali
+              {settings.business_name || 'Atlas Store Ltd'} — {settings.owner_name || 'Mwizerwa Lambert (Chez Lambert Wamamaye ku Kiranguzo)'}
             </h2>
 
             <p className="text-slate-600 text-sm sm:text-base leading-relaxed">
-              {settings.about_mission || 'Atlas Store is your trusted retail destination in Kigali for kitchen appliances, cooking gas cylinders, weighing scales, and home utility equipment. We bridge genuine international brands directly to Rwandan homes, cafes, catering businesses, and corporate facilities with real local warranties and prompt same-day delivery.'}
+              {settings.about_mission || 'Atlas Store Ltd (Chez Lambert Wamamaye ku Kiranguzo) is your trusted retail destination in Kigali - Nyarugenge / Cartier Mateus for kitchen appliances, cooking gas cylinders, weighing scales, and home utility equipment with real local warranties and prompt same-day delivery.'}
             </p>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
@@ -82,7 +82,7 @@ export const AboutSection: React.FC = () => {
                   <span>Central Kigali Showroom & Distribution</span>
                 </div>
                 <div className="text-slate-300 text-[11px] mt-0.5">
-                  {settings.address || 'CHIC Complex Ground Floor Suite G-12, Nyarugenge, Kigali'}
+                  {settings.address || 'Kigali - Nyarugenge / Cartier Mateus, Honest Alcade Legacy Mateus Building, F1 Room 04'}
                 </div>
               </div>
             </div>

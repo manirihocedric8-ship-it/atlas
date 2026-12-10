@@ -8,8 +8,12 @@ interface NotificationBellProps {
 }
 
 export const NotificationBell: React.FC<NotificationBellProps> = ({ onOpenDashboard }) => {
-  const { cartNotifications, unreadCartNotifCount, markNotificationsRead, currentUser } = useApp();
+  const { cartNotifications, unreadCartNotifCount, markNotificationsRead, settings } = useApp();
   const [isOpen, setIsOpen] = React.useState(false);
+
+  const waNum = (settings.whatsapp || settings.phone || '250784712373').startsWith('250')
+    ? (settings.whatsapp || settings.phone || '250784712373').replace(/[^0-9]/g, '')
+    : `250${(settings.whatsapp || settings.phone || '0784712373').replace(/^0/, '').replace(/[^0-9]/g, '')}`;
 
   return (
     <div className="relative">
@@ -109,8 +113,8 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onOpenDashbo
                           {notif.customer_session}
                         </span>
                         <a
-                          href={`https://wa.me/250780679799?text=${encodeURIComponent(
-                            `🛒 *Atlas Store Cart Alert*\nItem: ${notif.product_name}\nPrice: ${formatRWF(notif.product_price)}\nQty: ${notif.quantity}\nTotal: ${formatRWF(notif.product_price * notif.quantity)}\nSession: ${notif.customer_session}\nTime: ${new Date(notif.created_at).toLocaleTimeString()}`
+                          href={`https://wa.me/${waNum}?text=${encodeURIComponent(
+                            `🛒 *Atlas Store Ltd Cart Alert*\nItem: ${notif.product_name}\nPrice: ${formatRWF(notif.product_price)}\nQty: ${notif.quantity}\nTotal: ${formatRWF(notif.product_price * notif.quantity)}\nSession: ${notif.customer_session}\nTime: ${new Date(notif.created_at).toLocaleTimeString()}`
                           )}`}
                           target="_blank"
                           rel="noreferrer"

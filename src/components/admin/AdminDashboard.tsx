@@ -749,16 +749,25 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                             </span>
                           )}
                         </h3>
-                        <p className="text-[11px] text-slate-400">Instant web chime + 1-click WhatsApp alerts to store admin (0780679799)</p>
+                        <p className="text-[11px] text-slate-400">
+                          Instant web chime + 1-click WhatsApp alerts to store admin ({settings.whatsapp || settings.phone || '0784712373'})
+                        </p>
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
                       <a
-                        href={generateWhatsAppCartAlertUrl('Commercial 4-Burner Gas Stove', 420000, 1, 420000, 'Test Customer Alert')}
+                        href={generateWhatsAppCartAlertUrl(
+                          'Commercial 4-Burner Gas Stove',
+                          420000,
+                          1,
+                          420000,
+                          'Test Customer Alert',
+                          settings.whatsapp || settings.phone
+                        )}
                         target="_blank"
                         rel="noreferrer"
                         className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
-                        title="Send Test Alert to Admin WhatsApp (0780679799)"
+                        title={`Send Test Alert to Admin WhatsApp (${settings.whatsapp || settings.phone || '0784712373'})`}
                       >
                         <MessageSquare className="w-3.5 h-3.5" />
                         <span className="hidden sm:inline">Test WhatsApp Alert</span>
@@ -807,12 +816,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                                 n.product_price,
                                 n.quantity,
                                 n.product_price * n.quantity,
-                                n.customer_session
+                                n.customer_session,
+                                settings.whatsapp || settings.phone
                               )}
                               target="_blank"
                               rel="noreferrer"
                               className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
-                              title="Send or view on Admin WhatsApp (0780679799)"
+                              title={`Send or view on Admin WhatsApp (${settings.whatsapp || settings.phone || '0784712373'})`}
                             >
                               <MessageSquare className="w-3 h-3" />
                               <span>Notify WhatsApp</span>
@@ -860,13 +870,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                     <span>{visitorLoading ? 'Refreshing...' : 'Refresh Traffic'}</span>
                   </button>
                   <a
-                    href="https://wa.me/250780679799"
+                    href={`https://wa.me/${(settings.whatsapp || settings.phone || '250784712373').startsWith('250') ? (settings.whatsapp || settings.phone || '250784712373').replace(/[^0-9]/g, '') : `250${(settings.whatsapp || settings.phone || '0784712373').replace(/^0/, '').replace(/[^0-9]/g, '')}`}`}
                     target="_blank"
                     rel="noreferrer"
                     className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-xs"
                   >
                     <MessageSquare className="w-3.5 h-3.5" />
-                    <span>WhatsApp (0780679799)</span>
+                    <span>WhatsApp ({settings.whatsapp || settings.phone || '0784712373'})</span>
                   </a>
                 </div>
               </div>
@@ -1118,7 +1128,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                   </div>
 
                   <a
-                    href="https://wa.me/250780679799"
+                    href={`https://wa.me/${(settings.whatsapp || settings.phone || '250784712373').startsWith('250') ? (settings.whatsapp || settings.phone || '250784712373').replace(/[^0-9]/g, '') : `250${(settings.whatsapp || settings.phone || '0784712373').replace(/^0/, '').replace(/[^0-9]/g, '')}`}`}
                     target="_blank"
                     rel="noreferrer"
                     className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs transition-colors flex items-center gap-2 shrink-0 shadow-md cursor-pointer"
@@ -1130,12 +1140,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                   <div className="p-3.5 rounded-xl bg-[#081120] border border-[#1A2E4C] space-y-1.5">
-                    <span className="text-slate-400 font-medium block">Admin WhatsApp Phone</span>
+                    <span className="text-slate-400 font-medium block">Admin WhatsApp & Contacts</span>
                     <div className="font-mono text-sm font-black text-emerald-400">
-                      +250 780 679 799
+                      {settings.whatsapp || settings.phone || '0784712373'} / {settings.secondary_phone || '0787392648'}
                     </div>
                     <p className="text-[11px] text-slate-400">
-                      Owner WhatsApp line configured for instant Rwandan cart notifications.
+                      Owner ({settings.owner_name || 'Mwizerwa Lambert'}) lines configured for instant cart alerts.
                     </p>
                   </div>
 

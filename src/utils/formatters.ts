@@ -32,7 +32,7 @@ export function validateRwandaPhone(phone: string): boolean {
 
 export const translations = {
   en: {
-    storeName: 'Atlas Store',
+    storeName: 'Atlas Store Ltd',
     tagline: 'Leading Retail & Technology Hub in Kigali',
     catalog: 'Products',
     featured: 'Featured Gear',
@@ -69,14 +69,14 @@ export const translations = {
     orderNumber: 'Order Reference',
     viewReceipt: 'View Receipt',
     printReceipt: 'Print Receipt',
-    whyChooseTitle: 'Why Choose Atlas Store',
+    whyChooseTitle: 'Why Choose Atlas Store Ltd',
     whyChooseSubtitle: 'Genuine technology, direct warranty support, and rapid distribution across Rwanda.',
     reviewsTitle: 'Customer Experiences',
-    rwandaAddress: 'CHIC Building, Ground Floor, KN 2 St, Nyarugenge, Kigali',
+    rwandaAddress: 'Kigali - Nyarugenge / Cartier Mateus, Honest Alcade Legacy Mateus Building, F1 Room 04',
     openingHours: 'Mon - Sat: 8:00 AM - 8:30 PM | Sun: 10:00 AM - 5:00 PM',
   },
   rw: {
-    storeName: 'Atlas Store',
+    storeName: 'Atlas Store Ltd',
     tagline: 'Isoko Rikuru ry’Ibyuma by’Ikoranabuhanga i Kigali',
     catalog: 'Ibicuruzwa',
     featured: 'Ibyatoranyijwe',
@@ -113,14 +113,14 @@ export const translations = {
     orderNumber: 'Numero y’Itumiza',
     viewReceipt: 'Reba Inyemezabwishyu',
     printReceipt: 'Koporora Inyemezabwishyu',
-    whyChooseTitle: 'Kuki Uhitamo Atlas Store',
+    whyChooseTitle: 'Kuki Uhitamo Atlas Store Ltd',
     whyChooseSubtitle: 'Ibyuma by’umwimerere bifite garanti n’umuvuduko wo kubikugezaho mu Rwanda hose.',
     reviewsTitle: 'Ibyo Abakiriya Bacu Batuvugaho',
-    rwandaAddress: 'Inyubako ya CHIC, Hasi, KN 2 St, Nyarugenge, Kigali',
+    rwandaAddress: 'Kigali - Nyarugenge / Cartier Mateus, Honest Alcade Legacy Mateus Building, F1 Room 04',
     openingHours: 'Kuwa Mbere - Kuwa Gatandatu: 8:00 - 20:30 | Ku Cyumweru: 10:00 - 17:00',
   },
   fr: {
-    storeName: 'Atlas Store',
+    storeName: 'Atlas Store Ltd',
     tagline: 'Électroménager, gaz, balances & équipement pour la maison à Kigali',
     catalog: 'Produits',
     featured: 'En Vedette',
@@ -157,10 +157,10 @@ export const translations = {
     orderNumber: 'Référence Commande',
     viewReceipt: 'Voir le Reçu',
     printReceipt: 'Imprimer le Reçu',
-    whyChooseTitle: 'Pourquoi Choisir Atlas Store',
+    whyChooseTitle: 'Pourquoi Choisir Atlas Store Ltd',
     whyChooseSubtitle: 'Électronique authentique avec garantie fabricant et livraison express partout au Rwanda.',
     reviewsTitle: 'Témoignages Clients',
-    rwandaAddress: 'Bâtiment CHIC, Rez-de-chaussée, KN 2 St, Nyarugenge, Kigali',
+    rwandaAddress: 'Kigali - Nyarugenge / Cartier Mateus, Honest Alcade Legacy Mateus Building, F1 Room 04',
     openingHours: 'Lun - Sam : 08h00 - 20h30 | Dim : 10h00 - 17h00',
   }
 };

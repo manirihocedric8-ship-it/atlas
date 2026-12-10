@@ -115,10 +115,19 @@ export function formatAuthError(error: any): { message: string; isConsoleNotice:
 export async function signInDirectWithGmail(gmailAddress: string, customName?: string): Promise<AuthResult> {
   const email = gmailAddress.trim().toLowerCase();
   let role: Role = 'customer';
-  let fullName = customName || (email === 'xedrixhuzo@gmail.com' ? 'Cedric H.' : email === 'manirihocedric8@gmail.com' ? 'Cedric Maniriho (Owner)' : email.split('@')[0]);
+  let fullName =
+    customName ||
+    (email === 'lambertmwizerwa95@gmail.com'
+      ? 'Mwizerwa Lambert (Owner)'
+      : email === 'atlasstoreltd@gmail.com'
+      ? 'Atlas Store Ltd (Admin)'
+      : email === 'xedrixhuzo@gmail.com'
+      ? 'Store Admin'
+      : email.split('@')[0]);
 
   if (
-    email === 'manirihocedric8@gmail.com' ||
+    email === 'atlasstoreltd@gmail.com' ||
+    email === 'lambertmwizerwa95@gmail.com' ||
     email === 'xedrixhuzo@gmail.com' ||
     email.includes('admin')
   ) {
@@ -182,7 +191,8 @@ export async function signInWithGoogle(): Promise<AuthResult> {
 
     // Check if store owner / admin
     if (
-      userEmail === 'manirihocedric8@gmail.com' ||
+      userEmail === 'atlasstoreltd@gmail.com' ||
+      userEmail === 'lambertmwizerwa95@gmail.com' ||
       userEmail === 'xedrixhuzo@gmail.com' ||
       userEmail.includes('admin')
     ) {

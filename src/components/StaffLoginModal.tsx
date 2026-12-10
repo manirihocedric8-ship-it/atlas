@@ -489,20 +489,20 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
                   <button
                     type="button"
                     disabled={loading}
-                    onClick={() => handleDirectGmail('xedrixhuzo@gmail.com', 'Cedric H.')}
-                    className="px-2 py-0.5 rounded-md bg-[#16253E] hover:bg-[#203456] text-[#FF5000] hover:text-white border border-[#2B3E60] text-[10px] font-semibold transition-colors cursor-pointer truncate max-w-[140px]"
-                    title="Sign in directly as xedrixhuzo@gmail.com"
+                    onClick={() => handleDirectGmail('lambertmwizerwa95@gmail.com', 'Mwizerwa Lambert (Owner)')}
+                    className="px-2 py-0.5 rounded-md bg-[#16253E] hover:bg-[#203456] text-[#FF5000] hover:text-white border border-[#2B3E60] text-[10px] font-semibold transition-colors cursor-pointer truncate max-w-[160px]"
+                    title="Sign in directly as lambertmwizerwa95@gmail.com"
                   >
-                    xedrixhuzo@gmail.com
+                    lambertmwizerwa95@gmail.com
                   </button>
                   <button
                     type="button"
                     disabled={loading}
-                    onClick={() => handleDirectGmail('manirihocedric8@gmail.com', 'Cedric Maniriho (Owner)')}
-                    className="px-2 py-0.5 rounded-md bg-[#16253E] hover:bg-[#203456] text-[#FF5000] hover:text-white border border-[#2B3E60] text-[10px] font-semibold transition-colors cursor-pointer truncate max-w-[140px]"
-                    title="Sign in directly as manirihocedric8@gmail.com"
+                    onClick={() => handleDirectGmail('atlasstoreltd@gmail.com', 'Atlas Store Ltd (Admin)')}
+                    className="px-2 py-0.5 rounded-md bg-[#16253E] hover:bg-[#203456] text-[#FF5000] hover:text-white border border-[#2B3E60] text-[10px] font-semibold transition-colors cursor-pointer truncate max-w-[150px]"
+                    title="Sign in directly as atlasstoreltd@gmail.com"
                   >
-                    manirihocedric8@gmail.com
+                    atlasstoreltd@gmail.com
                   </button>
                 </div>
               </div>
@@ -533,26 +533,26 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
                   <button
                     type="button"
                     disabled={loading}
-                    onClick={() => handleDirectGmail('xedrixhuzo@gmail.com', 'Cedric H.')}
+                    onClick={() => handleDirectGmail('lambertmwizerwa95@gmail.com', 'Mwizerwa Lambert (Owner)')}
                     className="p-2.5 rounded-lg bg-[#14233D] hover:bg-[#1E345B] border border-[#2E4D7B] text-left transition-all group cursor-pointer"
                   >
-                    <div className="text-[11px] font-bold text-white group-hover:text-[#FF5000]">xedrixhuzo@gmail.com</div>
+                    <div className="text-[11px] font-bold text-white group-hover:text-[#FF5000] truncate">lambertmwizerwa95@gmail.com</div>
                     <div className="text-[10px] text-emerald-400 flex items-center gap-1 mt-0.5">
-                      <UserCheck className="w-3 h-3" />
-                      <span>Cedric H. (Admin)</span>
+                      <Shield className="w-3 h-3" />
+                      <span>Mwizerwa Lambert (Owner)</span>
                     </div>
                   </button>
 
                   <button
                     type="button"
                     disabled={loading}
-                    onClick={() => handleDirectGmail('manirihocedric8@gmail.com', 'Cedric Maniriho (Owner)')}
+                    onClick={() => handleDirectGmail('atlasstoreltd@gmail.com', 'Atlas Store Ltd (Admin)')}
                     className="p-2.5 rounded-lg bg-[#14233D] hover:bg-[#1E345B] border border-[#2E4D7B] text-left transition-all group cursor-pointer"
                   >
-                    <div className="text-[11px] font-bold text-white group-hover:text-[#FF5000]">manirihocedric8@gmail.com</div>
+                    <div className="text-[11px] font-bold text-white group-hover:text-[#FF5000] truncate">atlasstoreltd@gmail.com</div>
                     <div className="text-[10px] text-emerald-400 flex items-center gap-1 mt-0.5">
-                      <Shield className="w-3 h-3" />
-                      <span>Owner / Admin</span>
+                      <UserCheck className="w-3 h-3" />
+                      <span>Atlas Store Ltd (Admin)</span>
                     </div>
                   </button>
                 </div>
