@@ -21,9 +21,10 @@ import { Language } from '../utils/formatters.ts';
 
 interface FooterProps {
   onNavigatePage?: (page: StorePage) => void;
+  onOpenAdmin?: () => void;
 }
 
-export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
+export const Footer: React.FC<FooterProps> = ({ onNavigatePage, onOpenAdmin }) => {
   const {
     settings,
     setIsStaffModalOpen,
@@ -324,7 +325,16 @@ export const Footer: React.FC<FooterProps> = ({ onNavigatePage }) => {
               </div>
             </div>
 
-            <div className="pt-2">
+            <div className="pt-2 flex flex-wrap items-center gap-2">
+              {onOpenAdmin && (
+                <button
+                  onClick={onOpenAdmin}
+                  className="px-3 py-1.5 rounded-lg bg-[#FF5000] hover:bg-[#E04700] text-white font-bold text-[11px] transition-colors flex items-center gap-1.5 cursor-pointer"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  <span>Admin Panel</span>
+                </button>
+              )}
               <button
                 onClick={() => setIsStaffModalOpen(true)}
                 className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-orange-400 font-semibold text-[11px] transition-colors flex items-center gap-1.5 cursor-pointer"

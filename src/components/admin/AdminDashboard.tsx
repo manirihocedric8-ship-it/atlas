@@ -585,6 +585,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
           )}
 
           {/* TAB 1: OVERVIEW & ANALYTICS */}
+          {activeTab === 'overview' && !stats && (
+            <div className="p-8 rounded-2xl bg-[#0D1524] border border-[#1E2E48] text-center text-xs text-slate-400">
+              Loading Admin overview & analytics...
+            </div>
+          )}
+
           {activeTab === 'overview' && stats && (
             <div className="space-y-6">
               {/* Stat Cards Grid */}

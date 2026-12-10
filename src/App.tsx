@@ -26,8 +26,14 @@ import {
 } from 'lucide-react';
 import { getThemeTokens } from './utils/theme.ts';
 
-function isAdminPath(pathname: string): boolean {
-  return /^\/(admin(\/.*)?|admin-login|dashboard)\/?$/i.test(pathname);
+function isAdminLocation(): boolean {
+  if (typeof window === 'undefined') return false;
+  const { pathname, hash, search } = window.location;
+  if (/^\/(admin(\/.*)?|admin-login|admin\.html|dashboard)\/?$/i.test(pathname)) return true;
+  if (/^#\/?(admin|admin-login|dashboard)\b/i.test(hash)) return true;
+  const params = new URLSearchParams(search);
+  const view = (params.get('view') || params.get('page') || '').toLowerCase();
+  return view === 'admin' || params.has('admin');
 }
 
 const MainAppContent: React.FC = () => {
@@ -54,7 +60,7 @@ const MainAppContent: React.FC = () => {
   const theme = getThemeTokens(settings.theme_preset);
 
   const [currentView, setCurrentView] = useState<'store' | 'admin'>(() =>
-    typeof window !== 'undefined' && isAdminPath(window.location.pathname) ? 'admin' : 'store'
+    isAdminLocation() ? 'admin' : 'store'
   );
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
@@ -65,19 +71,24 @@ const MainAppContent: React.FC = () => {
     if (/^\/(login|signin)\/?$/i.test(window.location.pathname)) {
       setIsStaffModalOpen(true);
     }
-    const handlePopState = () => {
-      setCurrentView(isAdminPath(window.location.pathname) ? 'admin' : 'store');
+    const syncFromLocation = () => {
+      setCurrentView(isAdminLocation() ? 'admin' : 'store');
     };
-    window.addEventListener('popstate', handlePopState);
-    return () => window.removeEventListener('popstate', handlePopState);
+    window.addEventListener('popstate', syncFromLocation);
+    window.addEventListener('hashchange', syncFromLocation);
+    return () => {
+      window.removeEventListener('popstate', syncFromLocation);
+      window.removeEventListener('hashchange', syncFromLocation);
+    };
   }, [setIsStaffModalOpen]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    const path = window.location.pathname;
-    if (currentView === 'admin' && !isAdminPath(path)) {
-      window.history.replaceState(null, '', '/admin');
-    } else if (currentView === 'store' && isAdminPath(path)) {
+    if (currentView === 'admin') {
+      if (!isAdminLocation()) {
+        window.history.replaceState(null, '', '#admin');
+      }
+    } else if (isAdminLocation()) {
       window.history.replaceState(null, '', '/');
     }
   }, [currentView]);
@@ -379,6 +390,10 @@ const MainAppContent: React.FC = () => {
         onNavigatePage={(page) => {
           setCurrentView('store');
           navigateToPage(page);
+        }}
+        onOpenAdmin={() => {
+          setCurrentView('admin');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
         }}
       />
     </div>

@@ -423,18 +423,16 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
                 </button>
               )}
 
-              {currentUser.role !== 'customer' && (
-                <button
-                  onClick={() => {
-                    setIsStaffModalOpen(false);
-                    onOpenDashboard();
-                  }}
-                  className="w-full py-2.5 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-sm"
-                >
-                  <UserCheck className="w-4 h-4" />
-                  <span>Open Staff Dashboard</span>
-                </button>
-              )}
+              <button
+                onClick={() => {
+                  setIsStaffModalOpen(false);
+                  onOpenDashboard();
+                }}
+                className="w-full py-2.5 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+              >
+                <UserCheck className="w-4 h-4" />
+                <span>{currentUser.role !== 'customer' ? 'Open Admin / Staff Dashboard' : 'Open Admin Login Page'}</span>
+              </button>
 
               <button
                 onClick={handleSignOut}
@@ -913,8 +911,27 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
               </span>
             </div>
 
-            {/* 1-Click Role Access for Staff Testing */}
-            <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1 scrollbar-none">
+            {/* 1-Click Role Access & Direct Admin Page */}
+            <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1 scrollbar-none">
+              <button
+                type="button"
+                onClick={() => {
+                  setIsStaffModalOpen(false);
+                  onOpenDashboard();
+                }}
+                className="w-full p-2.5 rounded-lg bg-[#FF5000]/15 hover:bg-[#FF5000]/25 border border-[#FF5000]/40 text-left transition-all flex items-center justify-between group cursor-pointer"
+              >
+                <div>
+                  <div className="text-xs font-bold text-white group-hover:text-[#FF5000] flex items-center gap-1.5">
+                    <Shield className="w-3.5 h-3.5 text-[#FF5000]" />
+                    <span>Open Admin Panel (Gmail Login)</span>
+                  </div>
+                </div>
+                <span className="text-[11px] text-[#FF5000] font-semibold flex items-center gap-0.5">
+                  <span>Open</span>
+                  <ArrowRight className="w-3 h-3" />
+                </span>
+              </button>
               {rolesList.map((r) => (
                 <button
                   key={r.role}
