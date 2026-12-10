@@ -132,9 +132,30 @@ export interface Order {
   total_amount: number;
   amount_paid: number;
   notes?: string;
+  tracking_stage?: 'order_placed' | 'confirmed' | 'out_for_delivery' | 'delivered' | 'cancelled';
+  tracking_notes?: string;
+  tracking_updated_at?: string;
   created_by?: string;
+  checkout_date?: string;
   created_at: string;
   items?: OrderItem[];
+}
+
+export interface OrderNotification {
+  id: string;
+  order_id: string;
+  order_number: string;
+  customer_name: string;
+  customer_phone: string;
+  customer_email?: string;
+  delivery_address?: string;
+  district?: string;
+  product_summary: string;
+  total_amount: number;
+  payment_method: string;
+  order_status: string;
+  created_at: string;
+  is_read: number;
 }
 
 export interface Supplier {

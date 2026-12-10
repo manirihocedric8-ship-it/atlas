@@ -17,7 +17,8 @@ export const CartDrawer: React.FC = () => {
     promotions,
     setCompletedOrder,
     refreshData,
-    currentUser
+    currentUser,
+    triggerNewOrderAlert
   } = useApp();
 
   const [step, setStep] = useState<'cart' | 'checkout'>('cart');
@@ -89,6 +90,7 @@ export const CartDrawer: React.FC = () => {
           product_name: item.product.name,
           quantity: item.quantity
         })),
+        checkout_date: new Date().toISOString(),
         notes: `Online checkout order. Payment chosen: ${paymentMethod.toUpperCase()}`
       };
 
@@ -103,13 +105,49 @@ export const CartDrawer: React.FC = () => {
         throw new Error(data.error || 'Failed to place order');
       }
 
-      // Fetch the full order details for receipt
+      // Fetch the full order details for receipt & dispatch instant web/WhatsApp alerts
       const orderRes = await fetch(`/api/orders/${data.order.id}`);
       if (orderRes.ok) {
         const fullOrder = await orderRes.json();
         setCompletedOrder(fullOrder);
         // Persist to Firebase Firestore
         saveOrderToFirestore(fullOrder).catch((e) => console.warn('Firestore order save:', e));
+        triggerNewOrderAlert(fullOrder, data.order_notification_id);
+      } else {
+        triggerNewOrderAlert(
+          {
+            id: data.order.id,
+            order_number: data.order.order_number,
+            customer_name: customerName.trim(),
+            customer_phone: customerPhone.trim(),
+            customer_email: customerEmail.trim() || undefined,
+            delivery_address: payload.delivery_address,
+            district,
+            order_type: payload.order_type as 'in_store' | 'online_delivery',
+            payment_method: paymentMethod,
+            payment_status: data.order.payment_status,
+            order_status: data.order.order_status,
+            subtotal: cartTotal,
+            discount_amount: discountAmount,
+            delivery_fee: deliveryFee,
+            tax_amount: 0,
+            total_amount: grandTotal,
+            amount_paid: 0,
+            created_at: new Date().toISOString(),
+            items: cart.map((item, idx) => ({
+              id: `item-${idx}`,
+              order_id: data.order.id,
+              product_id: item.product.id,
+              product_name: item.product.name,
+              product_sku: item.product.sku,
+              quantity: item.quantity,
+              unit_price: item.product.selling_price,
+              unit_cost: item.product.purchase_cost,
+              total_price: item.product.selling_price * item.quantity
+            }))
+          },
+          data.order_notification_id
+        );
       }
 
       // Clear cart, close drawer, and refresh catalog stock!

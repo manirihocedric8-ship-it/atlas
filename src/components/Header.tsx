@@ -36,7 +36,8 @@ export const Header: React.FC<HeaderProps> = ({
     setIsStaffModalOpen,
     categories,
     settings,
-    navigateToPage
+    navigateToPage,
+    setRequestedAdminTab
   } = useApp();
 
   const theme = getThemeTokens(settings.theme_preset);
@@ -178,8 +179,13 @@ export const Header: React.FC<HeaderProps> = ({
               </button>
             )}
 
-            {/* Admin Live Cart Activity Bell */}
-            <NotificationBell onOpenDashboard={() => setCurrentView('admin')} />
+            {/* Admin Live Order & Cart Activity Bell */}
+            <NotificationBell
+              onOpenDashboard={(tab) => {
+                if (tab) setRequestedAdminTab(tab);
+                setCurrentView('admin');
+              }}
+            />
 
             {/* Direct WhatsApp Ordering Button */}
             <a

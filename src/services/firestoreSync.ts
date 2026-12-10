@@ -12,12 +12,13 @@ import {
   limit 
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase.ts';
-import { Product, Category, WholesaleStore, CartNotification, Order, BusinessSettings, AuditLog } from '../types/index.ts';
+import { Product, Category, WholesaleStore, CartNotification, Order, OrderNotification, BusinessSettings, AuditLog } from '../types/index.ts';
 
 const PRODUCTS_COLLECTION = 'products';
 const CATEGORIES_COLLECTION = 'categories';
 const STORES_COLLECTION = 'wholesale_stores';
 const NOTIFICATIONS_COLLECTION = 'cart_notifications';
+const ORDER_NOTIFICATIONS_COLLECTION = 'order_notifications';
 const ORDERS_COLLECTION = 'orders';
 const SETTINGS_COLLECTION = 'settings';
 const AUDIT_LOGS_COLLECTION = 'audit_logs';
@@ -178,6 +179,52 @@ export async function saveOrderToFirestore(order: Order): Promise<void> {
   }
 }
 
+export async function saveOrderNotificationToFirestore(notif: OrderNotification): Promise<void> {
+  try {
+    const docRef = doc(db, ORDER_NOTIFICATIONS_COLLECTION, notif.id);
+    await setDoc(docRef, {
+      ...notif,
+      created_at: notif.created_at || new Date().toISOString()
+    }, { merge: true });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, `${ORDER_NOTIFICATIONS_COLLECTION}/${notif.id}`);
+  }
+}
+
+export function subscribeToFirestoreOrderNotifications(
+  onUpdate: (notifications: OrderNotification[]) => void
+): () => void {
+  try {
+    const q = query(
+      collection(db, ORDER_NOTIFICATIONS_COLLECTION),
+      orderBy('created_at', 'desc'),
+      limit(30)
+    );
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      const items: OrderNotification[] = [];
+      snapshot.forEach((d) => {
+        items.push({ id: d.id, ...d.data() } as OrderNotification);
+      });
+      onUpdate(items);
+    }, (error) => {
+      handleFirestoreError(error, OperationType.READ, ORDER_NOTIFICATIONS_COLLECTION);
+    });
+    return unsubscribe;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.READ, ORDER_NOTIFICATIONS_COLLECTION);
+    return () => {};
+  }
+}
+
+export async function markOrderNotificationReadInFirestore(id: string): Promise<void> {
+  try {
+    const docRef = doc(db, ORDER_NOTIFICATIONS_COLLECTION, id);
+    await updateDoc(docRef, { is_read: 1 });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, `${ORDER_NOTIFICATIONS_COLLECTION}/${id}`);
+  }
+}
+
 /**
  * Save customer inquiry to Firestore
  */
@@ -281,7 +328,7 @@ export async function deleteProductFromFirestore(productId: string): Promise<voi
  */
 export async function updateOrderStatusInFirestore(
   orderId: string,
-  updates: { order_status?: string; payment_status?: string }
+  updates: { order_status?: string; payment_status?: string; tracking_stage?: string; tracking_notes?: string }
 ): Promise<void> {
   try {
     const docRef = doc(db, ORDERS_COLLECTION, orderId);

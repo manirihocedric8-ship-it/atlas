@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
-import { X, Package, MapPin, Phone, CheckCircle2, Printer, Truck } from 'lucide-react';
+import { X, Package, MapPin, Phone, CheckCircle2, Printer, Truck, MessageCircle } from 'lucide-react';
 import { Order } from '../../types/index.ts';
 import { formatRWF, formatDate } from '../../utils/formatters.ts';
 import { useApp } from '../../context/AppContext.tsx';
+import { generateWhatsAppCustomerTrackingUrl } from '../../services/visitorTracking.ts';
 
 interface OrderDetailsModalProps {
   orderId: string;
@@ -43,11 +44,11 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
     };
   }, [orderId]);
 
-  const handleStatusChange = async (order_status?: string, payment_status?: string) => {
+  const handleStatusChange = async (order_status?: string, payment_status?: string, tracking_stage?: string) => {
     if (!order) return;
     setError('');
     setUpdating(true);
-    const res = await updateOrderStatus(order.id, { order_status, payment_status });
+    const res = await updateOrderStatus(order.id, { order_status, payment_status, tracking_stage });
     setUpdating(false);
     if (!res.success) {
       setError(res.error || 'Failed to update order');
@@ -58,7 +59,8 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
         ? {
             ...prev,
             order_status: (order_status as Order['order_status']) || prev.order_status,
-            payment_status: (payment_status as Order['payment_status']) || prev.payment_status
+            payment_status: (payment_status as Order['payment_status']) || prev.payment_status,
+            tracking_stage: (tracking_stage as Order['tracking_stage']) || prev.tracking_stage
           }
         : prev
     );
@@ -156,15 +158,15 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
-                {order.order_status === 'pending' && (
+                {order.order_status !== 'completed' && order.order_status !== 'returned' && order.order_status !== 'cancelled' && (
                   <button
                     type="button"
                     disabled={updating}
-                    onClick={() => handleStatusChange('processing', undefined)}
+                    onClick={() => handleStatusChange('processing', undefined, 'out_for_delivery')}
                     className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold flex items-center gap-1.5 cursor-pointer"
                   >
                     <Truck className="w-3.5 h-3.5" />
-                    <span>Accept / Process</span>
+                    <span>Out for Delivery</span>
                   </button>
                 )}
 
@@ -172,13 +174,31 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                   <button
                     type="button"
                     disabled={updating}
-                    onClick={() => handleStatusChange('completed', 'paid')}
+                    onClick={() => handleStatusChange('completed', 'paid', 'delivered')}
                     className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-1.5 cursor-pointer"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>Receive / Complete Order</span>
+                    <span>Delivered & Paid</span>
                   </button>
                 )}
+
+                <a
+                  href={generateWhatsAppCustomerTrackingUrl({
+                    orderNumber: order.order_number,
+                    customerName: order.customer_name,
+                    customerPhone: order.customer_phone,
+                    trackingStage: order.tracking_stage || (order.order_status === 'completed' ? 'delivered' : 'confirmed'),
+                    totalAmount: order.total_amount,
+                    deliveryAddress: order.delivery_address,
+                    trackingNotes: order.tracking_notes
+                  })}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white font-semibold flex items-center gap-1.5"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>WhatsApp Client</span>
+                </a>
 
                 <button
                   type="button"

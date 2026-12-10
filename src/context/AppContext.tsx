@@ -10,7 +10,8 @@ import {
   Role,
   WholesaleStore,
   CartNotification,
-  AuditLog
+  AuditLog,
+  OrderNotification
 } from '../types/index.ts';
 import { Language, translations } from '../utils/formatters.ts';
 import { initialProducts, initialCategories, initialSettings } from '../data/initialCatalog.ts';
@@ -21,6 +22,9 @@ import {
   saveCartNotificationToFirestore,
   subscribeToFirestoreCartNotifications,
   markCartNotificationReadInFirestore,
+  saveOrderNotificationToFirestore,
+  subscribeToFirestoreOrderNotifications,
+  markOrderNotificationReadInFirestore,
   saveWholesaleStoreToFirestore,
   getFirestoreCategories,
   saveCategoryToFirestore,
@@ -32,7 +36,12 @@ import {
   saveAuditLogToFirestore
 } from '../services/firestoreSync.ts';
 import { listenToAuthState } from '../services/authService.ts';
-import { trackPageView, playCartAlertChime } from '../services/visitorTracking.ts';
+import {
+  trackPageView,
+  playCartAlertChime,
+  playOrderAlertChime,
+  triggerWebBrowserNotification
+} from '../services/visitorTracking.ts';
 
 export type StorePage = 'home' | 'guarantee' | 'feedback' | 'about' | 'contact';
 
@@ -71,6 +80,14 @@ interface AppContextType {
   cartNotifications: CartNotification[];
   unreadCartNotifCount: number;
   markNotificationsRead: () => Promise<void>;
+  orderNotifications: OrderNotification[];
+  unreadOrderNotifCount: number;
+  markOrderNotificationsRead: () => Promise<void>;
+  latestOrderAlert: OrderNotification | null;
+  setLatestOrderAlert: (alert: OrderNotification | null) => void;
+  triggerNewOrderAlert: (order: Order, customNotifId?: string) => void;
+  requestedAdminTab: string | null;
+  setRequestedAdminTab: (tab: string | null) => void;
   isWholesaleModalOpen: boolean;
   setIsWholesaleModalOpen: (open: boolean) => void;
   isAddProductModalOpen: boolean;
@@ -83,7 +100,7 @@ interface AppContextType {
   deleteCategory: (categoryId: string) => Promise<{ success: boolean; error?: string }>;
   updateProduct: (productId: string, data: Partial<Product>) => Promise<{ success: boolean; product?: Product; error?: string }>;
   deleteProduct: (productId: string) => Promise<{ success: boolean; archived?: boolean; deleted?: boolean; error?: string }>;
-  updateOrderStatus: (orderId: string, updates: { order_status?: string; payment_status?: string }) => Promise<{ success: boolean; error?: string }>;
+  updateOrderStatus: (orderId: string, updates: { order_status?: string; payment_status?: string; tracking_stage?: string; tracking_notes?: string }) => Promise<{ success: boolean; error?: string }>;
   saveSettings: (newSettings: BusinessSettings) => Promise<{ success: boolean; error?: string }>;
   addAuditLog: (data: { action: string; entity_type: string; details: string }) => Promise<{ success: boolean; log?: AuditLog; error?: string }>;
   addWholesaleStore: (storeData: Partial<WholesaleStore>) => Promise<boolean>;
@@ -138,6 +155,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [wholesaleStores, setWholesaleStores] = useState<WholesaleStore[]>([]);
   const [cartNotifications, setCartNotifications] = useState<CartNotification[]>([]);
   const [unreadCartNotifCount, setUnreadCartNotifCount] = useState(0);
+  const [orderNotifications, setOrderNotifications] = useState<OrderNotification[]>([]);
+  const [unreadOrderNotifCount, setUnreadOrderNotifCount] = useState(0);
+  const [latestOrderAlert, setLatestOrderAlert] = useState<OrderNotification | null>(null);
+  const [requestedAdminTab, setRequestedAdminTab] = useState<string | null>(null);
+  const seenOrderNotifIdsRef = React.useRef<Set<string>>(new Set());
+  const orderListenerPrimedRef = React.useRef<boolean>(false);
   const [isWholesaleModalOpen, setIsWholesaleModalOpen] = useState(false);
   const [isAddProductModalOpen, setIsAddProductModalOpen] = useState(false);
   const [isAddCategoryModalOpen, setIsAddCategoryModalOpen] = useState(false);
@@ -284,18 +307,92 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return () => unsubscribe();
   }, []);
 
-  // Poll authenticated backend for cart notifications when signed in
+  // Real-time Firestore order notification listener
+  useEffect(() => {
+    const unsubscribe = subscribeToFirestoreOrderNotifications((fsOrderNotifs) => {
+      if (!fsOrderNotifs || fsOrderNotifs.length === 0) return;
+      setOrderNotifications((prev) => {
+        const map = new Map<string, OrderNotification>();
+        for (const item of prev) map.set(item.id, item);
+        for (const item of fsOrderNotifs) map.set(item.id, item);
+        return Array.from(map.values()).sort(
+          (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        );
+      });
+
+      const unread = fsOrderNotifs.filter((n) => !n.is_read);
+      setUnreadOrderNotifCount(unread.length);
+
+      if (!orderListenerPrimedRef.current) {
+        fsOrderNotifs.forEach((n) => seenOrderNotifIdsRef.current.add(n.id));
+        orderListenerPrimedRef.current = true;
+        return;
+      }
+
+      const freshUnread = unread.find((n) => !seenOrderNotifIdsRef.current.has(n.id));
+      fsOrderNotifs.forEach((n) => seenOrderNotifIdsRef.current.add(n.id));
+      if (freshUnread) {
+        playOrderAlertChime();
+        setLatestOrderAlert(freshUnread);
+        triggerWebBrowserNotification(
+          `New Order ${freshUnread.order_number} · ${freshUnread.customer_name}`,
+          `${freshUnread.product_summary} — ${freshUnread.total_amount.toLocaleString()} RWF`
+        );
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // Poll authenticated backend for cart & order notifications when signed in
   const fetchCartNotifications = useCallback(async () => {
     if (!authToken) return;
     try {
-      const res = await fetch('/api/notifications/cart', {
-        headers: { Authorization: `Bearer ${authToken}` }
-      });
-      if (res.ok) {
-        const data = await res.json();
+      const [cartRes, orderRes] = await Promise.all([
+        fetch('/api/notifications/cart', {
+          headers: { Authorization: `Bearer ${authToken}` }
+        }),
+        fetch('/api/notifications/orders', {
+          headers: { Authorization: `Bearer ${authToken}` }
+        })
+      ]);
+
+      if (cartRes.ok) {
+        const data = await cartRes.json();
         if (data.notifications && data.notifications.length > 0) {
           setCartNotifications(data.notifications);
           setUnreadCartNotifCount(data.unread_count || 0);
+        }
+      }
+
+      if (orderRes.ok) {
+        const oData = await orderRes.json();
+        const serverNotifs: OrderNotification[] = oData.notifications || [];
+        if (serverNotifs.length > 0) {
+          setOrderNotifications((prev) => {
+            const map = new Map<string, OrderNotification>();
+            for (const item of prev) map.set(item.id, item);
+            for (const item of serverNotifs) map.set(item.id, item);
+            return Array.from(map.values()).sort(
+              (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+            );
+          });
+          setUnreadOrderNotifCount(oData.unread_count || 0);
+
+          if (!orderListenerPrimedRef.current) {
+            serverNotifs.forEach((n) => seenOrderNotifIdsRef.current.add(n.id));
+            orderListenerPrimedRef.current = true;
+          } else {
+            const fresh = serverNotifs.find((n) => !n.is_read && !seenOrderNotifIdsRef.current.has(n.id));
+            serverNotifs.forEach((n) => seenOrderNotifIdsRef.current.add(n.id));
+            if (fresh) {
+              playOrderAlertChime();
+              setLatestOrderAlert(fresh);
+              triggerWebBrowserNotification(
+                `New Order ${fresh.order_number} · ${fresh.customer_name}`,
+                `${fresh.product_summary} — ${fresh.total_amount.toLocaleString()} RWF`
+              );
+            }
+          }
         }
       }
     } catch {
@@ -306,7 +403,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   useEffect(() => {
     if (!authToken) return;
     fetchCartNotifications();
-    const timer = setInterval(fetchCartNotifications, 8000);
+    const timer = setInterval(fetchCartNotifications, 6000);
     return () => clearInterval(timer);
   }, [authToken, fetchCartNotifications]);
 
@@ -331,6 +428,68 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       setCartNotifications((prev) => prev.map((n) => ({ ...n, is_read: 1 })));
     } catch (err) {
       console.error('Failed to mark notifications read:', err);
+    }
+  };
+
+  const markOrderNotificationsRead = async () => {
+    try {
+      for (const n of orderNotifications) {
+        if (!n.is_read) {
+          markOrderNotificationReadInFirestore(n.id).catch(() => {});
+        }
+      }
+
+      if (authToken) {
+        await fetch('/api/notifications/orders/mark-read', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`
+          }
+        });
+      }
+      setUnreadOrderNotifCount(0);
+      setOrderNotifications((prev) => prev.map((n) => ({ ...n, is_read: 1 })));
+    } catch (err) {
+      console.error('Failed to mark order notifications read:', err);
+    }
+  };
+
+  const triggerNewOrderAlert = (order: Order, customNotifId?: string) => {
+    const productSummary =
+      order.items && order.items.length > 0
+        ? order.items.map((i) => (i.quantity > 1 ? `${i.product_name} (x${i.quantity})` : i.product_name)).join(', ')
+        : 'New Store Order';
+
+    const notif: OrderNotification = {
+      id: customNotifId || `onotif-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      order_id: order.id,
+      order_number: order.order_number,
+      customer_name: order.customer_name,
+      customer_phone: order.customer_phone,
+      customer_email: order.customer_email,
+      delivery_address: order.delivery_address,
+      district: order.district,
+      product_summary: productSummary,
+      total_amount: order.total_amount,
+      payment_method: order.payment_method,
+      order_status: order.order_status,
+      created_at: order.created_at || new Date().toISOString(),
+      is_read: 0
+    };
+
+    seenOrderNotifIdsRef.current.add(notif.id);
+    setOrderNotifications((prev) => [notif, ...prev.filter((x) => x.id !== notif.id)]);
+    setUnreadOrderNotifCount((c) => c + 1);
+    setLatestOrderAlert(notif);
+    playOrderAlertChime();
+    triggerWebBrowserNotification(
+      `New Order ${notif.order_number} · ${notif.customer_name}`,
+      `${notif.product_summary} — ${notif.total_amount.toLocaleString()} RWF`
+    );
+    saveOrderNotificationToFirestore(notif).catch(() => {});
+    if (authToken) {
+      fetchCartNotifications();
     }
   };
 
@@ -525,7 +684,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const updateOrderStatus = async (
     orderId: string,
-    updates: { order_status?: string; payment_status?: string }
+    updates: { order_status?: string; payment_status?: string; tracking_stage?: string; tracking_notes?: string }
   ): Promise<{ success: boolean; error?: string }> => {
     if (!authToken) {
       return { success: false, error: 'Admin Gmail sign-in is required to update orders.' };
@@ -779,6 +938,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         cartNotifications,
         unreadCartNotifCount,
         markNotificationsRead,
+        orderNotifications,
+        unreadOrderNotifCount,
+        markOrderNotificationsRead,
+        latestOrderAlert,
+        setLatestOrderAlert,
+        triggerNewOrderAlert,
+        requestedAdminTab,
+        setRequestedAdminTab,
         isWholesaleModalOpen,
         setIsWholesaleModalOpen,
         isAddProductModalOpen,

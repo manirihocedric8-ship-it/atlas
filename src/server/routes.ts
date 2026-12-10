@@ -1,5 +1,14 @@
 import { Router, Request, Response, NextFunction } from 'express';
 import { db } from './db.ts';
+import {
+  syncCheckoutToSupabase,
+  updateOrderStatusInSupabase,
+  fetchOrdersFromSupabase,
+  fetchOrderWithItemsFromSupabase,
+  SupabaseOrderRecord,
+  SupabaseOrderItemRecord,
+  SupabaseCustomerRecord
+} from './supabase.ts';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -817,9 +826,13 @@ apiRouter.post('/inventory/adjust', requireAuth, requireRole('admin', 'manager',
 // 4. ORDERS & SALES (POS & ONLINE CHECKOUT)
 // ==========================================
 
-apiRouter.get('/orders', requireAuth, (req: Request, res: Response) => {
+apiRouter.get('/orders', requireAuth, async (req: Request, res: Response) => {
   const { status, type } = req.query;
-  let q = 'SELECT * FROM orders WHERE 1=1';
+  let q = `
+    SELECT orders.*,
+      (SELECT GROUP_CONCAT(product_name || ' (x' || quantity || ')', ', ') FROM order_items WHERE order_id = orders.id) as product_name
+    FROM orders WHERE 1=1
+  `;
   const params: any[] = [];
 
   if (status && status !== 'all') {
@@ -832,39 +845,73 @@ apiRouter.get('/orders', requireAuth, (req: Request, res: Response) => {
   }
 
   q += ' ORDER BY created_at DESC';
-  const orders = db.prepare(q).all(...params);
-  res.json(orders);
-});
+  const localOrders = db.prepare(q).all(...params) as any[];
 
-apiRouter.get('/orders/:id', (req: Request, res: Response) => {
-  const order = db.prepare('SELECT * FROM orders WHERE id = ? OR order_number = ?').get(req.params.id, req.params.id) as any;
-  if (!order) {
-    return res.status(404).json({ error: 'Order not found' });
+  const supaOrders = await fetchOrdersFromSupabase({
+    status: typeof status === 'string' ? status : undefined,
+    type: typeof type === 'string' ? type : undefined
+  });
+
+  if (supaOrders.length === 0) {
+    return res.json(localOrders);
   }
 
-  const items = db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(order.id);
-  res.json({ ...order, items });
+  const mergedMap = new Map<string, any>();
+  for (const o of localOrders) {
+    mergedMap.set(o.id, o);
+  }
+  for (const so of supaOrders) {
+    if (!mergedMap.has(so.id)) {
+      mergedMap.set(so.id, so);
+    }
+  }
+
+  const merged = Array.from(mergedMap.values()).sort(
+    (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
+  );
+  res.json(merged);
 });
 
-// CREATE ORDER — Strictly transactional: validates real stock, prevents overselling, reduces stock, records movement
-apiRouter.post('/orders', (req: Request, res: Response) => {
+apiRouter.get('/orders/:id', async (req: Request, res: Response) => {
+  const order = db.prepare('SELECT * FROM orders WHERE id = ? OR order_number = ?').get(req.params.id, req.params.id) as any;
+  if (order) {
+    const items = db.prepare('SELECT * FROM order_items WHERE order_id = ?').all(order.id);
+    return res.json({ ...order, items });
+  }
+
+  const supaOrder = await fetchOrderWithItemsFromSupabase(req.params.id);
+  if (supaOrder) {
+    return res.json(supaOrder);
+  }
+
+  return res.status(404).json({ error: 'Order not found' });
+});
+
+// CREATE ORDER — Strictly transactional: validates real stock, prevents overselling, reduces stock, records movement, syncs to Supabase
+apiRouter.post('/orders', async (req: Request, res: Response) => {
   const {
     customer_id, customer_name, customer_phone, customer_email,
     delivery_address, district, order_type, payment_method,
-    items, notes, discount_amount, delivery_fee
+    items, notes, discount_amount, delivery_fee, checkout_date
   } = req.body;
 
   if (!customer_name || !customer_phone || !items || !Array.isArray(items) || items.length === 0) {
     return res.status(400).json({ error: 'Customer name, phone, and order items are required' });
   }
 
-  const user = (req as any).user;
+  const authHeader = req.headers.authorization;
+  const bearerToken = authHeader?.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const user = (req as any).user || (bearerToken ? verifySessionToken(bearerToken) : null);
   const createdBy = user ? user.fullName : 'Customer Self-Checkout';
   const userId = user ? user.userId : null;
   const isPos = order_type === 'in_store';
-  const now = new Date().toISOString();
+  const now = typeof checkout_date === 'string' && checkout_date.trim() ? checkout_date.trim() : new Date().toISOString();
   const orderId = `ord-${Date.now()}`;
   const orderNumber = `ATL-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+  let supabaseOrderPayload: SupabaseOrderRecord | null = null;
+  let supabaseOrderItems: SupabaseOrderItemRecord[] = [];
+  let supabaseCustomerPayload: SupabaseCustomerRecord | null = null;
 
   db.exec('BEGIN TRANSACTION');
   try {
@@ -903,11 +950,18 @@ apiRouter.post('/orders', (req: Request, res: Response) => {
     }
 
     const discount = Number(discount_amount) || 0;
-    const delivery = Number(delivery_fee) || (isPos ? 0 : 2500);
+    const delivery = delivery_fee !== undefined && delivery_fee !== null ? Number(delivery_fee) : (isPos ? 0 : 2500);
     const totalAmount = Math.max(0, subtotal - discount + delivery);
     const paymentStatus = isPos ? 'paid' : (payment_method === 'cash' ? 'pending' : 'paid');
     const orderStatus = isPos ? 'completed' : 'processing';
     const amountPaid = paymentStatus === 'paid' ? totalAmount : 0;
+    const resolvedAddress = delivery_address || (isPos ? 'In-Store Walk-in' : 'Kigali, Rwanda');
+    const resolvedDistrict = district || 'Nyarugenge';
+    const resolvedOrderType = order_type || 'online_delivery';
+    const resolvedPaymentMethod = payment_method || 'cash';
+    const resolvedNotes = notes || '';
+
+    const initialTrackingStage = isPos ? 'delivered' : 'order_placed';
 
     // Step 2: Insert order
     db.prepare(`
@@ -915,27 +969,67 @@ apiRouter.post('/orders', (req: Request, res: Response) => {
         id, order_number, customer_id, customer_name, customer_phone, customer_email,
         delivery_address, district, order_type, payment_method, payment_status, order_status,
         subtotal, discount_amount, delivery_fee, tax_amount, total_amount, amount_paid,
-        notes, created_by, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)
+        notes, tracking_stage, tracking_updated_at, created_by, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       orderId, orderNumber, customer_id || null, customer_name, customer_phone, customer_email || null,
-      delivery_address || (isPos ? 'In-Store Walk-in' : 'Kigali, Rwanda'), district || 'Nyarugenge',
-      order_type || 'online_delivery', payment_method || 'cash', paymentStatus, orderStatus,
-      subtotal, discount, delivery, totalAmount, amountPaid, notes || '', createdBy, now
+      resolvedAddress, resolvedDistrict,
+      resolvedOrderType, resolvedPaymentMethod, paymentStatus, orderStatus,
+      subtotal, discount, delivery, totalAmount, amountPaid, resolvedNotes, initialTrackingStage, now, createdBy, now
     );
+
+    supabaseOrderPayload = {
+      id: orderId,
+      order_number: orderNumber,
+      customer_id: customer_id || null,
+      customer_name,
+      customer_phone,
+      customer_email: customer_email || null,
+      delivery_address: resolvedAddress,
+      district: resolvedDistrict,
+      order_type: resolvedOrderType,
+      payment_method: resolvedPaymentMethod,
+      payment_status: paymentStatus,
+      order_status: orderStatus,
+      subtotal,
+      discount_amount: discount,
+      delivery_fee: delivery,
+      tax_amount: 0,
+      total_amount: totalAmount,
+      amount_paid: amountPaid,
+      notes: resolvedNotes,
+      tracking_stage: initialTrackingStage,
+      tracking_updated_at: now,
+      created_by: createdBy,
+      checkout_date: now,
+      created_at: now
+    };
 
     // Step 3: Insert order items & Deduct stock & Record inventory movements
     for (const item of validatedItems) {
+      const orderItemId = `item-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
       db.prepare(`
         INSERT INTO order_items (
           id, order_id, product_id, product_name, product_sku,
           quantity, unit_price, unit_cost, total_price
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
-        `item-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+        orderItemId,
         orderId, item.product_id, item.name, item.sku,
         item.quantity, item.unit_price, item.unit_cost, item.line_total
       );
+
+      supabaseOrderItems.push({
+        id: orderItemId,
+        order_id: orderId,
+        product_id: item.product_id,
+        product_name: item.name,
+        product_sku: item.sku,
+        quantity: item.quantity,
+        unit_price: item.unit_price,
+        unit_cost: item.unit_cost,
+        total_price: item.line_total
+      });
 
       const newStock = item.current_stock - item.quantity;
       db.prepare('UPDATE products SET stock_quantity = ?, updated_at = ? WHERE id = ?').run(newStock, now, item.product_id);
@@ -955,40 +1049,139 @@ apiRouter.post('/orders', (req: Request, res: Response) => {
 
     // Step 4: Upsert customer profile if customer phone provided
     if (customer_phone) {
-      const existingCust = db.prepare('SELECT id, total_spent, order_count, loyalty_points FROM customers WHERE phone = ?').get(customer_phone) as any;
+      const existingCust = db.prepare('SELECT id, total_spent, order_count, loyalty_points, created_at FROM customers WHERE phone = ?').get(customer_phone) as any;
       if (existingCust) {
+        const nextSpent = existingCust.total_spent + totalAmount;
+        const nextCount = existingCust.order_count + 1;
+        const nextPoints = existingCust.loyalty_points + Math.floor(totalAmount / 10000);
         db.prepare(`
           UPDATE customers SET
-            total_spent = total_spent + ?,
-            order_count = order_count + 1,
-            loyalty_points = loyalty_points + ?,
+            total_spent = ?,
+            order_count = ?,
+            loyalty_points = ?,
             name = COALESCE(?, name),
             email = COALESCE(?, email),
             address = COALESCE(?, address),
             district = COALESCE(?, district)
           WHERE id = ?
-        `).run(totalAmount, Math.floor(totalAmount / 10000), customer_name, customer_email, delivery_address, district, existingCust.id);
+        `).run(nextSpent, nextCount, nextPoints, customer_name, customer_email, resolvedAddress, resolvedDistrict, existingCust.id);
+
+        supabaseCustomerPayload = {
+          id: existingCust.id,
+          name: customer_name,
+          phone: customer_phone,
+          email: customer_email || null,
+          address: resolvedAddress,
+          district: resolvedDistrict,
+          total_spent: nextSpent,
+          order_count: nextCount,
+          loyalty_points: nextPoints,
+          created_at: existingCust.created_at || now
+        };
       } else {
         const newCustId = `cust-${Date.now()}`;
+        const initialPoints = Math.floor(totalAmount / 10000);
         db.prepare(`
           INSERT INTO customers (id, name, phone, email, address, district, total_spent, order_count, loyalty_points, notes, created_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, 'Registered via order checkout', ?)
-        `).run(newCustId, customer_name, customer_phone, customer_email || null, delivery_address || null, district || null, totalAmount, Math.floor(totalAmount / 10000), now);
+        `).run(newCustId, customer_name, customer_phone, customer_email || null, resolvedAddress, resolvedDistrict, totalAmount, initialPoints, now);
+
+        supabaseCustomerPayload = {
+          id: newCustId,
+          name: customer_name,
+          phone: customer_phone,
+          email: customer_email || null,
+          address: resolvedAddress,
+          district: resolvedDistrict,
+          total_spent: totalAmount,
+          order_count: 1,
+          loyalty_points: initialPoints,
+          created_at: now
+        };
       }
     }
 
+    const productSummary = supabaseOrderItems
+      .map((item) => (item.quantity > 1 ? `${item.product_name} (x${item.quantity})` : item.product_name))
+      .join(', ');
+
+    const orderNotifId = `onotif-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`;
+    db.prepare(`
+      INSERT INTO order_notifications (
+        id, order_id, order_number, customer_name, customer_phone, customer_email,
+        delivery_address, district, product_summary, total_amount, payment_method,
+        order_status, created_at, is_read
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0)
+    `).run(
+      orderNotifId,
+      orderId,
+      orderNumber,
+      customer_name,
+      customer_phone,
+      customer_email || null,
+      supabaseOrderPayload?.delivery_address || '',
+      supabaseOrderPayload?.district || '',
+      productSummary,
+      supabaseOrderPayload?.total_amount || 0,
+      supabaseOrderPayload?.payment_method || 'momo',
+      supabaseOrderPayload?.order_status || 'processing',
+      now
+    );
+
     db.exec('COMMIT');
-    logAudit(userId, createdBy, 'CREATE_ORDER', 'orders', orderId, `Created Order ${orderNumber} for ${customer_name}. Total: ${totalAmount} RWF`);
+    logAudit(userId, createdBy, 'CREATE_ORDER', 'orders', orderId, `Created Order ${orderNumber} for ${customer_name}. Total: ${supabaseOrderPayload?.total_amount || 0} RWF`);
+
+    // Optional server-side WhatsApp webhook if configured
+    const webhookUrl = process.env.WHATSAPP_WEBHOOK_URL?.trim();
+    if (webhookUrl && webhookUrl.startsWith('https://')) {
+      try {
+        const parsed = new URL(webhookUrl);
+        if (!['localhost', '127.0.0.1'].includes(parsed.hostname)) {
+          fetch(parsed.toString(), {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              event: 'new_order',
+              order_id: orderId,
+              order_number: orderNumber,
+              customer_name,
+              customer_phone,
+              customer_email: customer_email || null,
+              delivery_address: supabaseOrderPayload?.delivery_address,
+              district: supabaseOrderPayload?.district,
+              product_summary: productSummary,
+              total_amount: supabaseOrderPayload?.total_amount,
+              payment_method: supabaseOrderPayload?.payment_method,
+              created_at: now
+            })
+          }).catch(() => {});
+        }
+      } catch {
+        // Ignore malformed webhook URL
+      }
+    }
+
+    const supaSync = supabaseOrderPayload
+      ? await syncCheckoutToSupabase({
+          order: supabaseOrderPayload,
+          items: supabaseOrderItems,
+          customer: supabaseCustomerPayload
+        })
+      : { synced: false };
 
     res.status(201).json({
       success: true,
+      supabase_synced: supaSync.synced,
+      order_notification_id: orderNotifId,
       order: {
         id: orderId,
         order_number: orderNumber,
-        total_amount: totalAmount,
-        payment_status: paymentStatus,
-        order_status: orderStatus,
-        items_count: validatedItems.length
+        total_amount: supabaseOrderPayload?.total_amount || 0,
+        payment_status: supabaseOrderPayload?.payment_status || 'pending',
+        order_status: supabaseOrderPayload?.order_status || 'processing',
+        tracking_stage: supabaseOrderPayload?.tracking_stage || 'order_placed',
+        checkout_date: now,
+        items_count: supabaseOrderItems.length
       }
     });
   } catch (err: any) {
@@ -998,7 +1191,7 @@ apiRouter.post('/orders', (req: Request, res: Response) => {
 });
 
 // ORDER RETURN & RESTOCK (Transactional)
-apiRouter.post('/orders/:id/return', requireAuth, requireRole('admin', 'manager'), (req: Request, res: Response) => {
+apiRouter.post('/orders/:id/return', requireAuth, requireRole('admin', 'manager'), async (req: Request, res: Response) => {
   const { id } = req.params;
   const { reason } = req.body;
   const user = (req as any).user;
@@ -1041,6 +1234,11 @@ apiRouter.post('/orders/:id/return', requireAuth, requireRole('admin', 'manager'
     `).run(reason || 'Goods returned to store', id);
 
     db.exec('COMMIT');
+    await updateOrderStatusInSupabase(id, {
+      order_status: 'returned',
+      payment_status: 'refunded',
+      notes: `${order.notes || ''} | Returned: ${reason || 'Goods returned to store'}`.trim()
+    });
     logAudit(user.userId, user.fullName, 'RETURN_ORDER', 'orders', id, `Processed return for Order ${order.order_number}. Restocked ${items.length} product lines.`);
     res.json({ success: true, message: `Order ${order.order_number} returned and items restocked successfully.` });
   } catch (err: any) {
@@ -1049,21 +1247,46 @@ apiRouter.post('/orders/:id/return', requireAuth, requireRole('admin', 'manager'
   }
 });
 
-apiRouter.put('/orders/:id/status', requireAuth, requireRole('admin', 'manager', 'salesperson'), (req: Request, res: Response) => {
+apiRouter.put('/orders/:id/status', requireAuth, requireRole('admin', 'manager', 'salesperson'), async (req: Request, res: Response) => {
   const { id } = req.params;
-  const { order_status, payment_status } = req.body;
+  const { order_status, payment_status, tracking_stage, tracking_notes } = req.body;
   const user = (req as any).user;
+  const now = new Date().toISOString();
 
   try {
     db.prepare(`
       UPDATE orders SET
         order_status = COALESCE(?, order_status),
-        payment_status = COALESCE(?, payment_status)
+        payment_status = COALESCE(?, payment_status),
+        tracking_stage = COALESCE(?, tracking_stage),
+        tracking_notes = COALESCE(?, tracking_notes),
+        tracking_updated_at = ?
       WHERE id = ?
-    `).run(order_status, payment_status, id);
+    `).run(
+      order_status ?? null,
+      payment_status ?? null,
+      tracking_stage ?? null,
+      tracking_notes ?? null,
+      now,
+      id
+    );
 
-    logAudit(user.userId, user.fullName, 'UPDATE_ORDER_STATUS', 'orders', id, `Updated order status: ${order_status || 'unchanged'}, payment: ${payment_status || 'unchanged'}`);
-    res.json({ success: true, id });
+    await updateOrderStatusInSupabase(id, {
+      order_status,
+      payment_status,
+      tracking_stage,
+      tracking_notes,
+      tracking_updated_at: now
+    });
+    logAudit(
+      user.userId,
+      user.fullName,
+      'UPDATE_ORDER_STATUS',
+      'orders',
+      id,
+      `Updated order (${order_status || 'unchanged'}, payment: ${payment_status || 'unchanged'}, tracking: ${tracking_stage || 'unchanged'})`
+    );
+    res.json({ success: true, id, tracking_updated_at: now });
   } catch (err: any) {
     res.status(400).json({ error: err.message });
   }
@@ -1177,6 +1400,24 @@ apiRouter.post('/notifications/cart/mark-read', requireAuth, (_req: Request, res
 // Admin clears notification history
 apiRouter.delete('/notifications/cart', requireAuth, requireRole('admin', 'manager'), (_req: Request, res: Response) => {
   db.prepare('DELETE FROM cart_notifications').run();
+  res.json({ success: true });
+});
+
+// Admin fetches live client order notifications
+apiRouter.get('/notifications/orders', requireAuth, (_req: Request, res: Response) => {
+  const notifications = db.prepare(`
+    SELECT * FROM order_notifications
+    ORDER BY created_at DESC
+    LIMIT 40
+  `).all();
+
+  const unreadCount = db.prepare('SELECT COUNT(*) as count FROM order_notifications WHERE is_read = 0').get() as { count: number };
+  res.json({ notifications, unread_count: unreadCount.count });
+});
+
+// Admin marks client order notifications as read
+apiRouter.post('/notifications/orders/mark-read', requireAuth, (_req: Request, res: Response) => {
+  db.prepare('UPDATE order_notifications SET is_read = 1 WHERE is_read = 0').run();
   res.json({ success: true });
 });
 

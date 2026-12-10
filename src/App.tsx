@@ -14,6 +14,7 @@ import { WholesaleStoreModal } from './components/WholesaleStoreModal.tsx';
 import { AddProductModal } from './components/AddProductModal.tsx';
 import { AddCategoryModal } from './components/AddCategoryModal.tsx';
 import { LiveCartNotificationToast } from './components/LiveCartNotificationToast.tsx';
+import { LiveOrderNotificationToast } from './components/LiveOrderNotificationToast.tsx';
 import {
   ArrowUpDown,
   Flame,
@@ -41,7 +42,8 @@ const MainAppContent: React.FC = () => {
     isAddCategoryModalOpen,
     setIsAddCategoryModalOpen,
     activePage,
-    navigateToPage
+    navigateToPage,
+    setRequestedAdminTab
   } = useApp();
 
   const theme = getThemeTokens(settings.theme_preset);
@@ -334,7 +336,13 @@ const MainAppContent: React.FC = () => {
         onClose={() => setIsAddCategoryModalOpen(false)}
       />
 
-      {/* Real-time Cart Activity Notification Toast for Admin & Shoppers */}
+      {/* Real-time Order & Cart Notifications for Admin & Shoppers */}
+      <LiveOrderNotificationToast
+        onOpenOrderTracker={() => {
+          setRequestedAdminTab('tracker');
+          setCurrentView('admin');
+        }}
+      />
       <LiveCartNotificationToast />
 
       {/* Footer with moved Utility Bar & Store Pages Navigation */}

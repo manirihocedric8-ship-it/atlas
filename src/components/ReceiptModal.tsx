@@ -1,8 +1,9 @@
 import React from 'react';
-import { X, Printer, CheckCircle, Store } from 'lucide-react';
+import { X, Printer, CheckCircle, MessageCircle } from 'lucide-react';
 import { Order } from '../types/index.ts';
 import { formatRWF, formatDate } from '../utils/formatters.ts';
 import { useApp } from '../context/AppContext.tsx';
+import { generateWhatsAppOrderAlertUrl } from '../services/visitorTracking.ts';
 
 interface ReceiptModalProps {
   order: Order | null;
@@ -13,6 +14,26 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ order, onClose }) =>
   const { settings } = useApp();
 
   if (!order) return null;
+
+  const productSummary =
+    order.items && order.items.length > 0
+      ? order.items.map((i) => (i.quantity > 1 ? `${i.product_name} (x${i.quantity})` : i.product_name)).join(', ')
+      : 'Atlas Store Order';
+
+  const whatsappOrderUrl = generateWhatsAppOrderAlertUrl(
+    {
+      orderNumber: order.order_number,
+      customerName: order.customer_name,
+      customerPhone: order.customer_phone,
+      customerEmail: order.customer_email,
+      deliveryAddress: order.delivery_address,
+      district: order.district,
+      productSummary,
+      totalAmount: order.total_amount,
+      paymentMethod: order.payment_method
+    },
+    settings.whatsapp || settings.phone
+  );
 
   const handlePrint = () => {
     window.print();
@@ -160,11 +181,20 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ order, onClose }) =>
           </div>
         </div>
 
-        {/* Close Button at Bottom (No-print) */}
-        <div className="no-print p-4 bg-[#0B1220] border-t border-[#1E2E48] text-center">
+        {/* Actions at Bottom (No-print) */}
+        <div className="no-print p-4 bg-[#0B1220] border-t border-[#1E2E48] flex flex-col sm:flex-row gap-2">
+          <a
+            href={whatsappOrderUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors flex items-center justify-center gap-2 shadow-sm"
+          >
+            <MessageCircle className="w-4 h-4" />
+            <span>Send Order to WhatsApp ({settings.whatsapp || settings.phone || '0784712373'})</span>
+          </a>
           <button
             onClick={onClose}
-            className="w-full py-2.5 rounded-xl bg-[#16233B] hover:bg-[#1E2E48] text-white text-xs font-semibold transition-colors"
+            className="sm:w-28 py-2.5 rounded-xl bg-[#16233B] hover:bg-[#1E2E48] text-white text-xs font-semibold transition-colors cursor-pointer"
           >
             Done
           </button>

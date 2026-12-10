@@ -14,6 +14,7 @@ import { EditProductModal } from './EditProductModal.tsx';
 import { ActionsLogTab } from './ActionsLogTab.tsx';
 import { FrontendSettingsTab } from './FrontendSettingsTab.tsx';
 import { OrderDetailsModal } from './OrderDetailsModal.tsx';
+import { ClientOrderTrackerTab } from './ClientOrderTrackerTab.tsx';
 import {
   Product, Category, Order, Supplier, Customer, PurchaseOrder,
   InventoryMovement, OverviewStats, AuditLog, Inquiry
@@ -38,6 +39,7 @@ type AdminTab =
   | 'products'
   | 'wholesale_stores'
   | 'pos'
+  | 'tracker'
   | 'orders'
   | 'purchases'
   | 'suppliers'
@@ -57,6 +59,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
     setCompletedOrder,
     cartNotifications,
     unreadCartNotifCount,
+    orderNotifications,
+    unreadOrderNotifCount,
+    requestedAdminTab,
+    setRequestedAdminTab,
     setIsAddCategoryModalOpen,
     deleteProduct,
     updateOrderStatus
@@ -160,6 +166,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
     const interval = setInterval(loadVisitorStats, 10000);
     return () => clearInterval(interval);
   }, [authToken, isVerifiedAdmin]);
+
+  useEffect(() => {
+    if (requestedAdminTab) {
+      setActiveTab(requestedAdminTab as AdminTab);
+      setRequestedAdminTab(null);
+    }
+  }, [requestedAdminTab, setRequestedAdminTab]);
+
+  useEffect(() => {
+    if (!isVerifiedAdmin || orderNotifications.length === 0) return;
+    loadDashboardData();
+  }, [orderNotifications.length, isVerifiedAdmin]);
 
   if (!isVerifiedAdmin) {
     return <AdminGmailGate onBackToStore={onBackToStore} />;
@@ -322,7 +340,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span className="hidden sm:inline">Refresh</span>
           </button>
-          <NotificationBell onOpenDashboard={() => {}} />
+          <NotificationBell
+            onOpenDashboard={(tab) => {
+              if (tab) setActiveTab(tab as AdminTab);
+            }}
+          />
           <span className="text-slate-400 hidden sm:inline">
             Gmail Admin: <strong className="text-white">{currentUser?.email}</strong>
           </span>
@@ -425,6 +447,31 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
           >
             <ShoppingCart className="w-4 h-4" />
             <span>Point of Sale (POS)</span>
+          </button>
+
+          <button
+            onClick={() => setActiveTab('tracker')}
+            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
+              activeTab === 'tracker' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
+            }`}
+          >
+            <div className="flex items-center gap-3">
+              <Truck className="w-4 h-4" />
+              <span>Client Order Tracker</span>
+            </div>
+            {(unreadOrderNotifCount > 0 || ordersList.filter((o) => o.order_status !== 'completed' && o.order_status !== 'cancelled' && o.order_status !== 'returned').length > 0) && (
+              <span className={`text-[10px] font-mono px-1.5 py-0.2 rounded font-bold ${
+                unreadOrderNotifCount > 0
+                  ? 'bg-emerald-500 text-slate-950 animate-pulse'
+                  : activeTab === 'tracker'
+                  ? 'bg-slate-950 text-white'
+                  : 'bg-sky-950 text-sky-300 border border-sky-800'
+              }`}>
+                {unreadOrderNotifCount > 0
+                  ? `${unreadOrderNotifCount} new`
+                  : ordersList.filter((o) => o.order_status !== 'completed' && o.order_status !== 'cancelled' && o.order_status !== 'returned').length}
+              </span>
+            )}
           </button>
 
           <button
@@ -1452,6 +1499,24 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                 await loadDashboardData();
                 await refreshData();
               }}
+            />
+          )}
+
+          {/* TAB 4A: CLIENT ORDER CHECKER & LIVE TRACKER */}
+          {activeTab === 'tracker' && (
+            <ClientOrderTrackerTab
+              orders={ordersList}
+              onRefreshOrders={loadDashboardData}
+              onViewOrderDetails={(orderId) => setViewingOrderId(orderId)}
+              onPrintReceipt={async (orderId) => {
+                const headers: Record<string, string> = authToken
+                  ? { Authorization: `Bearer ${authToken}` }
+                  : {};
+                const r = await fetch(`/api/orders/${orderId}`, { headers });
+                if (r.ok) setCompletedOrder(await r.json());
+              }}
+              onNotifySuccess={(msg) => setSuccessMsg(msg)}
+              onNotifyError={(msg) => setErrorMsg(msg)}
             />
           )}
 

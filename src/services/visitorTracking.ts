@@ -234,3 +234,141 @@ export function generateWhatsAppCartAlertUrl(
 
   return `https://wa.me/${adminPhone}?text=${encodeURIComponent(message)}`;
 }
+
+/**
+ * Plays a crisp 3-tone alert chime when a new client order arrives
+ */
+export function playOrderAlertChime(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+    if (!AudioContextClass) return;
+    const ctx = new AudioContextClass();
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {});
+    }
+
+    const now = ctx.currentTime;
+    const notes = [523.25, 659.25, 783.99]; // C5 -> E5 -> G5
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      const start = now + idx * 0.11;
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.18, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.35);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(start);
+      osc.stop(start + 0.35);
+    });
+  } catch {
+    // Ignore audio context errors
+  }
+}
+
+export async function requestWebNotificationPermission(): Promise<NotificationPermission | 'unsupported'> {
+  if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported';
+  if (Notification.permission === 'granted') return 'granted';
+  if (Notification.permission === 'denied') return 'denied';
+  try {
+    return await Notification.requestPermission();
+  } catch {
+    return 'default';
+  }
+}
+
+export function triggerWebBrowserNotification(title: string, body: string): void {
+  if (typeof window === 'undefined' || !('Notification' in window)) return;
+  if (Notification.permission !== 'granted') return;
+  try {
+    new Notification(title, {
+      body,
+      tag: 'atlas-store-order-alert'
+    });
+  } catch {
+    // Ignore browser notification errors in restricted iframes
+  }
+}
+
+function normalizeRwandaWhatsApp(phone?: string): string {
+  const digits = (phone || '250784712373').replace(/[^0-9]/g, '');
+  if (!digits) return '250784712373';
+  if (digits.startsWith('250')) return digits;
+  return `250${digits.replace(/^0/, '')}`;
+}
+
+export function generateWhatsAppOrderAlertUrl(
+  details: {
+    orderNumber: string;
+    customerName: string;
+    customerPhone: string;
+    customerEmail?: string;
+    deliveryAddress?: string;
+    district?: string;
+    productSummary: string;
+    totalAmount: number;
+    paymentMethod: string;
+  },
+  adminWhatsappNumber?: string
+): string {
+  const adminPhone = normalizeRwandaWhatsApp(adminWhatsappNumber || '0784712373');
+  const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  const message = [
+    `🛍️ *ATLAS STORE LTD — NEW CLIENT ORDER* 🛍️`,
+    ``,
+    `🧾 *Order No:* ${details.orderNumber}`,
+    `👤 *Client:* ${details.customerName}`,
+    `📞 *Phone:* ${details.customerPhone}`,
+    details.customerEmail ? `✉️ *Email:* ${details.customerEmail}` : '',
+    `📍 *Delivery:* ${details.deliveryAddress || 'Kigali'}${details.district ? ` (${details.district})` : ''}`,
+    `📦 *Items:* ${details.productSummary}`,
+    `💳 *Payment:* ${details.paymentMethod.toUpperCase()}`,
+    `💰 *Total Amount:* ${Number(details.totalAmount || 0).toLocaleString()} RWF`,
+    `🕒 *Time:* ${time}`,
+    ``,
+    `Please confirm and dispatch from Cartier Mateus Showroom.`
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return `https://wa.me/${adminPhone}?text=${encodeURIComponent(message)}`;
+}
+
+export function generateWhatsAppCustomerTrackingUrl(details: {
+  orderNumber: string;
+  customerName: string;
+  customerPhone: string;
+  trackingStage: string;
+  totalAmount: number;
+  deliveryAddress?: string;
+  trackingNotes?: string;
+}): string {
+  const clientPhone = normalizeRwandaWhatsApp(details.customerPhone);
+  const stageLabels: Record<string, string> = {
+    order_placed: 'Order Received & Queued',
+    confirmed: 'Confirmed & Being Packed at Atlas Store Ltd',
+    out_for_delivery: 'Out for Delivery to your Location',
+    delivered: 'Delivered & Completed',
+    cancelled: 'Cancelled'
+  };
+  const stageText = stageLabels[details.trackingStage] || details.trackingStage;
+
+  const message = [
+    `Hello ${details.customerName}, thank you for ordering from *Atlas Store Ltd (Chez Lambert)*!`,
+    ``,
+    `🧾 *Order:* ${details.orderNumber}`,
+    `🚚 *Current Status:* ${stageText}`,
+    details.deliveryAddress ? `📍 *Destination:* ${details.deliveryAddress}` : '',
+    `💰 *Total:* ${Number(details.totalAmount || 0).toLocaleString()} RWF`,
+    details.trackingNotes ? `📝 *Update Note:* ${details.trackingNotes}` : '',
+    ``,
+    `Need help? Call or WhatsApp us on 0784712373 / 0787392648.`
+  ]
+    .filter(Boolean)
+    .join('\n');
+
+  return `https://wa.me/${clientPhone}?text=${encodeURIComponent(message)}`;
+}
+

@@ -272,6 +272,24 @@ export function initDatabase() {
       FOREIGN KEY (product_id) REFERENCES products(id)
     );
 
+    -- Admin Order Notifications table (real-time notification when customer completes an order)
+    CREATE TABLE IF NOT EXISTS order_notifications (
+      id TEXT PRIMARY KEY,
+      order_id TEXT NOT NULL,
+      order_number TEXT NOT NULL,
+      customer_name TEXT NOT NULL,
+      customer_phone TEXT NOT NULL,
+      customer_email TEXT,
+      delivery_address TEXT,
+      district TEXT,
+      product_summary TEXT NOT NULL,
+      total_amount INTEGER NOT NULL DEFAULT 0,
+      payment_method TEXT NOT NULL,
+      order_status TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      is_read INTEGER NOT NULL DEFAULT 0
+    );
+
     -- Website Page Views & Visitor Tracking table
     CREATE TABLE IF NOT EXISTS page_views (
       id TEXT PRIMARY KEY,
@@ -301,6 +319,19 @@ export function initDatabase() {
     db.exec('ALTER TABLE users ADD COLUMN store_id TEXT;');
   } catch (_e) {
     // Column already exists
+  }
+
+  // Ensure tracking columns in orders
+  for (const colDef of [
+    "tracking_stage TEXT DEFAULT 'order_placed'",
+    'tracking_notes TEXT',
+    'tracking_updated_at TEXT'
+  ]) {
+    try {
+      db.exec(`ALTER TABLE orders ADD COLUMN ${colDef};`);
+    } catch (_e) {
+      // Column already exists
+    }
   }
 
   seedInitialData();

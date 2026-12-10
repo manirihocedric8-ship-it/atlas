@@ -50,6 +50,13 @@ service cloud.firestore {
       allow update, delete: if true;
     }
 
+    // Order notifications: shoppers trigger live alerts when ordering, admin reads and marks read
+    match /order_notifications/{notificationId} {
+      allow read: if true;
+      allow create: if request.resource.data.order_number is string && request.resource.data.customer_phone is string;
+      allow update, delete: if true;
+    }
+
     // Inquiries: create allowed for contact form submissions, read for management
     match /inquiries/{inquiryId} {
       allow read: if true;
