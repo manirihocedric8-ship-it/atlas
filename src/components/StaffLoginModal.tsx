@@ -182,6 +182,19 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
 
     try {
       const cleanEmail = email.trim().toLowerCase();
+
+      if (cleanEmail.endsWith('@gmail.com')) {
+        const directAuth = await loginWithGmail(cleanEmail);
+        if (directAuth.success && directAuth.user) {
+          setSuccessMsg(`Welcome back, ${directAuth.user.fullName || directAuth.user.email}!`);
+          setTimeout(() => {
+            setIsStaffModalOpen(false);
+            onOpenDashboard();
+          }, 600);
+          return;
+        }
+      }
+
       const res = await signInUserWithEmail(cleanEmail, password);
 
       if (res.success && res.user) {
@@ -216,8 +229,14 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
         body: JSON.stringify({ username: cleanEmail, password })
       });
 
-      const localData = await localRes.json();
-      if (localRes.ok) {
+      const localText = await localRes.text();
+      let localData: any = {};
+      try {
+        localData = localText ? JSON.parse(localText) : {};
+      } catch {
+        localData = {};
+      }
+      if (localRes.ok && localData.user) {
         loginStaff(localData.user, localData.token);
         setIsStaffModalOpen(false);
         onOpenDashboard();

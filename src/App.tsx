@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { AppProvider, useApp } from './context/AppContext.tsx';
 import { Header } from './components/Header.tsx';
 import { Hero } from './components/Hero.tsx';
@@ -26,6 +26,10 @@ import {
 } from 'lucide-react';
 import { getThemeTokens } from './utils/theme.ts';
 
+function isAdminPath(pathname: string): boolean {
+  return /^\/(admin(\/.*)?|admin-login|dashboard)\/?$/i.test(pathname);
+}
+
 const MainAppContent: React.FC = () => {
   const {
     products,
@@ -41,6 +45,7 @@ const MainAppContent: React.FC = () => {
     setIsAddProductModalOpen,
     isAddCategoryModalOpen,
     setIsAddCategoryModalOpen,
+    setIsStaffModalOpen,
     activePage,
     navigateToPage,
     setRequestedAdminTab
@@ -48,10 +53,34 @@ const MainAppContent: React.FC = () => {
 
   const theme = getThemeTokens(settings.theme_preset);
 
-  const [currentView, setCurrentView] = useState<'store' | 'admin'>('store');
+  const [currentView, setCurrentView] = useState<'store' | 'admin'>(() =>
+    typeof window !== 'undefined' && isAdminPath(window.location.pathname) ? 'admin' : 'store'
+  );
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sortBy, setSortBy] = useState<string>('featured');
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    if (/^\/(login|signin)\/?$/i.test(window.location.pathname)) {
+      setIsStaffModalOpen(true);
+    }
+    const handlePopState = () => {
+      setCurrentView(isAdminPath(window.location.pathname) ? 'admin' : 'store');
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [setIsStaffModalOpen]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const path = window.location.pathname;
+    if (currentView === 'admin' && !isAdminPath(path)) {
+      window.history.replaceState(null, '', '/admin');
+    } else if (currentView === 'store' && isAdminPath(path)) {
+      window.history.replaceState(null, '', '/');
+    }
+  }, [currentView]);
 
   // Filter and sort products
   const filteredProducts = useMemo(() => {

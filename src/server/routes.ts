@@ -136,8 +136,8 @@ function logAudit(userId: string | null, userName: string | null, action: string
 // ==========================================
 
 // Gmail Admin Authentication (Required for Admin Panel)
-apiRouter.post('/auth/gmail-login', (req: Request, res: Response) => {
-  const { email, fullName } = req.body;
+function handleGmailLogin(req: Request, res: Response) {
+  const { email, fullName } = req.body || {};
   const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
 
   if (!cleanEmail || !cleanEmail.endsWith('@gmail.com')) {
@@ -185,7 +185,7 @@ apiRouter.post('/auth/gmail-login', (req: Request, res: Response) => {
   const token = signSessionToken(sessionPayload);
   logAudit(user.id, sessionPayload.fullName, 'ADMIN_GMAIL_LOGIN', 'users', user.id, `Admin authenticated via Gmail (${cleanEmail})`);
 
-  res.json({
+  return res.json({
     token,
     user: {
       id: user.id,
@@ -195,15 +195,27 @@ apiRouter.post('/auth/gmail-login', (req: Request, res: Response) => {
       role: 'admin'
     }
   });
-});
+}
+
+apiRouter.post('/auth/gmail-login', handleGmailLogin);
+apiRouter.post('/auth/admin-login', handleGmailLogin);
+apiRouter.post('/admin/login', handleGmailLogin);
 
 apiRouter.post('/auth/login', (req: Request, res: Response) => {
-  const { username } = req.body;
-  if (!username) {
+  const { username, email } = req.body || {};
+  const rawInput = typeof username === 'string' && username.trim() ? username : typeof email === 'string' ? email : '';
+  if (!rawInput) {
     return res.status(400).json({ error: 'Username or email is required' });
   }
 
-  const cleanInput = username.trim().toLowerCase();
+  const cleanInput = rawInput.trim().toLowerCase();
+
+  // Allow authorized Admin Gmail accounts to sign in directly via /auth/login as well
+  if (cleanInput.endsWith('@gmail.com') && getAuthorizedAdminGmails().has(cleanInput)) {
+    req.body = { ...req.body, email: cleanInput };
+    return handleGmailLogin(req, res);
+  }
+
   const user = db.prepare(`
     SELECT id, username, email, full_name, role, is_active FROM users 
     WHERE (LOWER(username) = ? OR LOWER(email) = ?) AND is_active = 1
@@ -247,31 +259,33 @@ apiRouter.get('/auth/staff-accounts', requireAuth, (_req: Request, res: Response
 });
 
 apiRouter.post('/auth/switch-role', (req: Request, res: Response) => {
-  const { role } = req.body;
+  const { role } = req.body || {};
   if (role === 'admin') {
     return res.status(403).json({ error: 'Admin login requires Gmail authentication.' });
   }
 
+  const allowedStaffRoles: Record<string, { id: string; username: string; email: string; full_name: string }> = {
+    manager: { id: 'usr-manager', username: 'manager', email: 'manager@atlasstore.rw', full_name: 'Jean Paul Habimana (Store Manager)' },
+    salesperson: { id: 'usr-sales', username: 'sales', email: 'sales@atlasstore.rw', full_name: 'Aline Mukamana (POS Cashier)' },
+    stockkeeper: { id: 'usr-stock', username: 'stock', email: 'stock@atlasstore.rw', full_name: 'Eric Ndayishimiye (Warehouse)' },
+    wholesaler: { id: 'usr-wholesaler', username: 'wholesaler', email: 'wholesale@atlasstore.rw', full_name: 'Patrick Ntwari (Wholesale Partner)' }
+  };
+
   let user = db.prepare('SELECT id, username, email, full_name, role FROM users WHERE role = ? LIMIT 1').get(role) as any;
-  if (!user && role === 'wholesaler') {
+  if (!user && allowedStaffRoles[role]) {
     const now = new Date().toISOString();
-    user = {
-      id: 'usr-wholesaler',
-      username: 'wholesaler',
-      email: 'wholesale@atlasstore.rw',
-      full_name: 'Patrick Ntwari (Wholesale Partner)',
-      role: 'wholesaler'
-    };
+    const seed = allowedStaffRoles[role];
+    user = { ...seed, role };
     try {
       db.prepare(`
         INSERT OR IGNORE INTO users (id, username, email, password_hash, full_name, role, phone, is_active, created_at)
-        VALUES (?, ?, ?, 'mock_hash', ?, ?, '+250 788 345 678', 1, ?)
-      `).run(user.id, user.username, user.email, user.full_name, user.role, now);
+        VALUES (?, ?, ?, 'staff_role_account', ?, ?, '+250 784 712 373', 1, ?)
+      `).run(seed.id, seed.username, seed.email, seed.full_name, role, now);
     } catch (_e) {}
   }
 
   if (!user) {
-    return res.status(404).json({ error: 'Role account not found' });
+    return res.status(400).json({ error: 'Unsupported staff role requested' });
   }
 
   const token = signSessionToken({
@@ -1936,4 +1950,8 @@ apiRouter.get('/reports/export-inventory-csv', requireAuth, (_req: Request, res:
   res.setHeader('Content-Type', 'text/csv');
   res.setHeader('Content-Disposition', 'attachment; filename="atlas_inventory_export.csv"');
   res.send(csv);
+});
+
+apiRouter.use((_req: Request, res: Response) => {
+  res.status(404).json({ error: 'API endpoint not found' });
 });

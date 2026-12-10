@@ -207,14 +207,28 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       fullName?: string
     ): Promise<{ success: boolean; user?: User; token?: string; error?: string }> => {
       try {
-        const res = await fetch('/api/auth/gmail-login', {
+        const payload = JSON.stringify({ email: email.trim().toLowerCase(), fullName });
+        let res = await fetch('/api/auth/gmail-login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: email.trim().toLowerCase(), fullName })
+          body: payload
         });
-        const data = await res.json();
+        if (res.status === 404) {
+          res = await fetch('/api/auth/admin-login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: payload
+          });
+        }
+        const rawText = await res.text();
+        let data: any = {};
+        try {
+          data = rawText ? JSON.parse(rawText) : {};
+        } catch {
+          data = {};
+        }
         if (!res.ok) {
-          return { success: false, error: data.error || 'Gmail authentication failed' };
+          return { success: false, error: data.error || `Gmail authentication failed (${res.status})` };
         }
         loginStaff(data.user, data.token);
         return { success: true, user: data.user, token: data.token };

@@ -9,10 +9,9 @@ import {
 import { getAnalytics, isSupported } from 'firebase/analytics';
 import firebaseConfigData from '../firebase-applet-config.json';
 
-// Ensure measurementId from user config is included if missing
+// Keep firebase-applet-config values intact
 const firebaseConfig = {
   ...firebaseConfigData,
-  measurementId: firebaseConfigData.measurementId || 'G-BTLCXYEXLH',
 };
 
 // Initialize or reuse app
@@ -26,13 +25,12 @@ export const db: Firestore = firebaseConfig.firestoreDatabaseId
 // Initialize Auth
 export const auth = getAuth(app);
 
-// Initialize Analytics safely (only supported in browser environments)
+// Initialize Analytics safely (only when measurementId is configured)
 export let analytics: ReturnType<typeof getAnalytics> | null = null;
-if (typeof window !== 'undefined') {
+if (typeof window !== 'undefined' && firebaseConfig.measurementId) {
   isSupported().then((supported) => {
     if (supported) {
       analytics = getAnalytics(app);
-      console.log('Firebase Analytics initialized successfully.');
     }
   }).catch(() => {
     // Analytics optional in preview iframe

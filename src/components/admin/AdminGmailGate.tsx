@@ -45,10 +45,16 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
         await handleServerGmailAuth(res.user.email, res.user.fullName);
         return;
       }
-      if (res.isUnauthorizedDomain || res.error?.includes('unauthorized-domain') || res.error?.includes('Domain')) {
+      if (
+        res.isUnauthorizedDomain ||
+        res.error?.includes('unauthorized-domain') ||
+        res.error?.includes('Domain') ||
+        res.error?.includes('operation-not-allowed') ||
+        res.error?.includes('internal-error')
+      ) {
         setShowDomainNotice(true);
       } else {
-        setError(res.error || 'Google sign-in did not complete.');
+        setError(res.error || 'Google sign-in did not complete. You can sign in using one of the authorized Gmail buttons below.');
       }
     } catch (err: any) {
       setError(err.message || 'Google sign-in error');

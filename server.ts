@@ -1,4 +1,5 @@
 import express from 'express';
+import fs from 'node:fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import dotenv from 'dotenv';
@@ -25,14 +26,30 @@ app.use('/assets', express.static(path.resolve(__dirname, 'public/assets')));
 app.use('/assets', express.static(path.resolve(__dirname, 'src/assets')));
 app.use(express.static(path.resolve(__dirname, 'public')));
 
+app.get('/favicon.ico', (_req, res) => {
+  const svgIcon = path.resolve(__dirname, 'public/favicon.svg');
+  if (fs.existsSync(svgIcon)) {
+    res.type('image/svg+xml');
+    return res.sendFile(svgIcon);
+  }
+  return res.status(204).end();
+});
+
 // Mount API routes
 app.use('/api', apiRouter);
 
 async function startServer() {
   if (process.env.NODE_ENV === 'production') {
-    app.use(express.static(path.resolve(__dirname, 'dist')));
+    const distDir = path.resolve(__dirname, 'dist');
+    const distIndex = path.resolve(distDir, 'index.html');
+    if (fs.existsSync(distDir)) {
+      app.use(express.static(distDir));
+    }
     app.get('*', (_req, res) => {
-      res.sendFile(path.resolve(__dirname, 'dist/index.html'));
+      if (fs.existsSync(distIndex)) {
+        return res.sendFile(distIndex);
+      }
+      return res.sendFile(path.resolve(__dirname, 'index.html'));
     });
   } else {
     const { createServer } = await import('vite');
