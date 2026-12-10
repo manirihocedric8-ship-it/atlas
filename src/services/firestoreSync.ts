@@ -57,21 +57,10 @@ export async function saveProductToFirestore(product: Product): Promise<void> {
 }
 
 /**
- * Seed initial equipment and appliance products to Firestore if empty
+ * Auto-seeding disabled: store starts with clean empty inventory for real admin uploads.
  */
-export async function seedProductsToFirestoreIfEmpty(catalog: Product[]): Promise<void> {
-  try {
-    const existing = await getFirestoreProducts();
-    if (existing.length === 0 && catalog.length > 0) {
-      console.log(`Seeding ${catalog.length} equipment products to Firebase Firestore...`);
-      for (const prod of catalog) {
-        await saveProductToFirestore(prod);
-      }
-      console.log('Seeding to Firestore complete.');
-    }
-  } catch (err) {
-    console.warn('Firestore seeding notice:', err);
-  }
+export async function seedProductsToFirestoreIfEmpty(_catalog: Product[]): Promise<void> {
+  return;
 }
 
 /**

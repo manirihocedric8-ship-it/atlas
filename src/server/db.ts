@@ -723,291 +723,37 @@ function syncApplianceCatalog() {
     insertCat.run(cat.id, cat.name, cat.slug, cat.description, now);
   }
 
-  // 2. Comprehensive Products List covering all user requests
-  const applianceProducts = [
-    {
-      id: 'prod-gas-cylinder',
-      name: 'SafeGas 12kg LPG Cooking Gas Cylinder & Regulator Set',
-      sku: 'ATL-GAS-012',
-      barcode: '600980034101',
-      category_id: 'cat-commercial',
-      brand: 'SafeGas',
-      description: 'Refillable 12kg LPG cooking gas cylinder with safety brass shut-off valve, double-stage gas pressure regulator, and 2-meter reinforced hose with heavy clamps.',
-      purchase_cost: 58000,
-      selling_price: 78000,
-      stock_quantity: 24,
-      min_stock_level: 6,
-      is_featured: 1,
-      image_url: '/src/assets/images/prod_gas_cylinder_1792663326617.jpg'
-    },
-    {
-      id: 'prod-electric-cooker',
-      name: 'ThermoSmart Double Induction Electric Cooker 2200W',
-      sku: 'ATL-APP-013',
-      barcode: '600980034102',
-      category_id: 'cat-kitchen',
-      brand: 'ThermoSmart',
-      description: 'Dual-burner induction electric stove with digital touch controls, 8 temperature presets, timer, child safety lock, and high-strength crystal black glass plate.',
-      purchase_cost: 68000,
-      selling_price: 95000,
-      stock_quantity: 18,
-      min_stock_level: 5,
-      is_featured: 1,
-      image_url: '/src/assets/images/prod_electric_cooker_1792663327882.jpg'
-    },
-    {
-      id: 'prod-espresso-machine',
-      name: 'Aura Milano 20-Bar Barista Espresso & Cappuccino Machine',
-      sku: 'ATL-APP-014',
-      barcode: '600980034103',
-      category_id: 'cat-kitchen',
-      brand: 'Aura Milano',
-      description: 'Commercial-grade 20-bar Italian pressure pump with stainless steel milk steam frothing wand, cup warming tray, portafilter, and 1.5L detachable water reservoir.',
-      purchase_cost: 195000,
-      selling_price: 260000,
-      stock_quantity: 10,
-      min_stock_level: 3,
-      is_featured: 1,
-      image_url: '/src/assets/images/prod_espresso_machine_1792663328711.jpg'
-    },
-    {
-      id: 'prod-double-door-fridge',
-      name: 'CoolFrost 245L Double-Door Frost-Free Refrigerator',
-      sku: 'ATL-APP-015',
-      barcode: '600980034104',
-      category_id: 'cat-kitchen',
-      brand: 'CoolFrost',
-      description: 'Energy-saving double door refrigerator with smart inverter compressor, multi-airflow frost-free cooling, tempered glass shelves, vegetable crisper box, and door lock.',
-      purchase_cost: 380000,
-      selling_price: 480000,
-      stock_quantity: 7,
-      min_stock_level: 2,
-      is_featured: 1,
-      image_url: '/src/assets/images/prod_double_door_fridge_1792663342712.jpg'
-    },
-    {
-      id: 'prod-commercial-balance',
-      name: 'Quantum 40kg Commercial Digital Electronic Balance Scale',
-      sku: 'ATL-EQP-016',
-      barcode: '600980034105',
-      category_id: 'cat-commercial',
-      brand: 'Quantum',
-      description: 'High-precision retail weighing scale with dual front/rear blue LED display, price memory keys, stainless steel weighing pan, and rechargeable 40-hour battery.',
-      purchase_cost: 38000,
-      selling_price: 55000,
-      stock_quantity: 22,
-      min_stock_level: 5,
-      is_featured: 1,
-      image_url: '/src/assets/images/prod_digital_balance_1792663343618.jpg'
-    },
-    {
-      id: 'prod-precision-balance',
-      name: 'MicroWeigh Digital Electronic Precision Laboratory Balance (0.01g)',
-      sku: 'ATL-EQP-028',
-      barcode: '600980034117',
-      category_id: 'cat-commercial',
-      brand: 'MicroWeigh',
-      description: '0.01g high precision electronic balance scale with stainless steel platform, tare button, piece counting mode, backlit LCD screen, and dual battery/adapter power.',
-      purchase_cost: 26000,
-      selling_price: 42000,
-      stock_quantity: 18,
-      min_stock_level: 4,
-      is_featured: 0,
-      image_url: '/src/assets/images/prod_digital_balance_1792663343618.jpg'
-    },
-    {
-      id: 'prod-heavy-blender',
-      name: 'Pro-Mix 2-in-1 Heavy Duty 1500W Kitchen Blender & Grinder',
-      sku: 'ATL-APP-017',
-      barcode: '600980034106',
-      category_id: 'cat-kitchen',
-      brand: 'Pro-Mix',
-      description: 'High-power 1500W pure copper motor, 2.0L thick shock-resistant glass pitcher, stainless steel 6-leaf ice crush blades, and stainless steel dry spice milling cup.',
-      purchase_cost: 32000,
-      selling_price: 48000,
-      stock_quantity: 28,
-      min_stock_level: 6,
-      is_featured: 1,
-      image_url: '/src/assets/images/prod_heavy_blender_1792663343470.jpg'
-    },
-    {
-      id: 'prod-steam-iron',
-      name: 'SteamPro 2400W Ceramic Non-Stick Soleplate Steam Iron',
-      sku: 'ATL-APP-018',
-      barcode: '600980034107',
-      category_id: 'cat-home',
-      brand: 'SteamPro',
-      description: 'Smooth ceramic glide soleplate with powerful steam surge, vertical garment steaming, anti-calc self-cleaning cartridge, anti-drip valve, and 300ml water tank.',
-      purchase_cost: 22000,
-      selling_price: 35000,
-      stock_quantity: 35,
-      min_stock_level: 10,
-      is_featured: 0,
-      image_url: '/src/assets/images/prod_steam_iron_1792663361824.jpg'
-    },
-    {
-      id: 'prod-iron-table',
-      name: 'SturdyPro Deluxe Multi-Height Foldable Ironing Table Board',
-      sku: 'ATL-HOM-019',
-      barcode: '600980034108',
-      category_id: 'cat-home',
-      brand: 'SturdyPro',
-      description: 'Sturdy steel mesh deck with breathable heat-reflective metallic cotton cover, silicone iron rest bracket, 7-position adjustable height, and anti-slip feet.',
-      purchase_cost: 24000,
-      selling_price: 38000,
-      stock_quantity: 25,
-      min_stock_level: 6,
-      is_featured: 0,
-      image_url: '/src/assets/images/prod_iron_table_1793085091239.jpg'
-    },
-    {
-      id: 'prod-carwash-gun',
-      name: 'AquaBlast 20V Cordless High-Pressure Car Wash Spray Gun',
-      sku: 'ATL-EQP-020',
-      barcode: '600980034109',
-      category_id: 'cat-commercial',
-      brand: 'AquaBlast',
-      description: 'Cordless high pressure washer with 20V 4.0Ah rechargeable battery, foam cannon bottle, 5m water intake hose with self-priming filter, and 6-in-1 multi-spray nozzle.',
-      purchase_cost: 52000,
-      selling_price: 75000,
-      stock_quantity: 15,
-      min_stock_level: 4,
-      is_featured: 1,
-      image_url: '/src/assets/images/prod_carwash_gun_1792663362618.jpg'
-    },
-    {
-      id: 'prod-egg-pan',
-      name: 'MasterChef 4-Cup Non-Stick Granite Egg & Pancake Skillet',
-      sku: 'ATL-KIT-021',
-      barcode: '600980034110',
-      category_id: 'cat-kitchen',
-      brand: 'MasterChef',
-      description: '4-hole simultaneous frying pan with healthy granite stone non-stick coating, thermal sensor strip, stay-cool wood grain handle, suitable for gas and electric stoves.',
-      purchase_cost: 13000,
-      selling_price: 22000,
-      stock_quantity: 38,
-      min_stock_level: 8,
-      is_featured: 0,
-      image_url: '/src/assets/images/prod_egg_pan_1793085080690.jpg'
-    },
-    {
-      id: 'prod-plastic-chairs',
-      name: 'ErgoPlas Heavy-Duty Stacking Armchairs (Set of 4)',
-      sku: 'ATL-HOM-022',
-      barcode: '600980034111',
-      category_id: 'cat-home',
-      brand: 'ErgoPlas',
-      description: 'Pack of 4 durable stackable armchairs molded from UV-stabilized heavy-duty polymer. 160kg test load capacity, ergonomic curved lumbar support, suitable for indoor & outdoor.',
-      purchase_cost: 36000,
-      selling_price: 52000,
-      stock_quantity: 40,
-      min_stock_level: 10,
-      is_featured: 0,
-      image_url: '/src/assets/images/prod_plastic_chairs_1793085069918.jpg'
-    },
-    {
-      id: 'prod-tv-stand',
-      name: 'Horizon Modern Tempered Glass & Wood TV Stand Cabinet',
-      sku: 'ATL-HOM-023',
-      barcode: '600980034112',
-      category_id: 'cat-home',
-      brand: 'Horizon Living',
-      description: 'Contemporary entertainment console for 43" to 75" televisions with heavy black tempered safety glass, dual audio/decoder shelves, and rear wire management channels.',
-      purchase_cost: 98000,
-      selling_price: 145000,
-      stock_quantity: 11,
-      min_stock_level: 3,
-      is_featured: 0,
-      image_url: '/src/assets/images/prod_tv_stand_1793085007414.jpg'
-    },
-    {
-      id: 'prod-extension-cable',
-      name: 'SafePower 6-Way Multi-Socket Surge Protector Extension (5M)',
-      sku: 'ATL-ELC-024',
-      barcode: '600980034113',
-      category_id: 'cat-electronics',
-      brand: 'SafePower',
-      description: '5-meter pure copper cable with 6 universal outlets, individual neon power switches, automatic surge protection breaker, and fire-resistant casing.',
-      purchase_cost: 14000,
-      selling_price: 24000,
-      stock_quantity: 50,
-      min_stock_level: 12,
-      is_featured: 0,
-      image_url: '/src/assets/images/prod_extension_cable_1793085018608.jpg'
-    },
-    {
-      id: 'prod-cctv-camera',
-      name: 'SmartVision 360° WiFi PTZ Night-Vision Security Camera',
-      sku: 'ATL-ELC-025',
-      barcode: '600980034114',
-      category_id: 'cat-electronics',
-      brand: 'SmartVision',
-      description: '1080p HD security camera with 360-degree motor rotation, motion-tracking alerts, infrared night vision, two-way intercom speaker, and phone app live streaming.',
-      purchase_cost: 30000,
-      selling_price: 48000,
-      stock_quantity: 22,
-      min_stock_level: 5,
-      is_featured: 0,
-      image_url: '/src/assets/images/prod_cctv_camera_1793085030526.jpg'
-    },
-    {
-      id: 'prod-led-bulbs',
-      name: 'LumiBright 12W Energy-Saving LED Light Bulbs (Pack of 3)',
-      sku: 'ATL-ELC-026',
-      barcode: '600980034115',
-      category_id: 'cat-electronics',
-      brand: 'LumiBright',
-      description: 'Pack of 3 standard E27 screw bulbs producing 1200 lumens of clean bright daylight with 85% energy savings and 25,000-hour rated lifespan.',
-      purchase_cost: 10000,
-      selling_price: 18000,
-      stock_quantity: 65,
-      min_stock_level: 15,
-      is_featured: 0,
-      image_url: '/src/assets/images/prod_led_bulb_1793085041521.jpg'
-    },
-    {
-      id: 'prod-party-speaker',
-      name: 'Atlas SoundPro 60W Wireless Bluetooth Party Boombox Speaker',
-      sku: 'ATL-ELC-027',
-      barcode: '600980034116',
-      category_id: 'cat-electronics',
-      brand: 'Atlas Audio',
-      description: '60W portable party boombox speaker with dual punchy bass radiators, wireless microphone, vibrant RGB music light rings, USB/TF playback, and 12-hour rechargeable battery.',
-      purchase_cost: 55000,
-      selling_price: 85000,
-      stock_quantity: 16,
-      min_stock_level: 4,
-      is_featured: 1,
-      image_url: '/src/assets/images/prod_party_speaker_1793085054051.jpg'
-    }
+  // Default demo stock removed: ensure default seeded IDs are purged if unreferenced so admin starts clean
+  const defaultSeededIds = [
+    'prod-gas-cylinder',
+    'prod-electric-cooker',
+    'prod-espresso-machine',
+    'prod-double-door-fridge',
+    'prod-commercial-balance',
+    'prod-precision-balance',
+    'prod-heavy-blender',
+    'prod-steam-iron',
+    'prod-iron-table',
+    'prod-carwash-gun',
+    'prod-egg-pan',
+    'prod-plastic-chairs',
+    'prod-tv-stand',
+    'prod-extension-cable',
+    'prod-cctv-camera',
+    'prod-led-bulbs',
+    'prod-party-speaker'
   ];
 
-  const checkStmt = db.prepare('SELECT id FROM products WHERE id = ?');
-  const insertStmt = db.prepare(`
-    INSERT OR REPLACE INTO products (
-      id, name, sku, barcode, category_id, brand, description,
-      purchase_cost, selling_price, stock_quantity, min_stock_level,
-      is_featured, is_active, image_url, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)
-  `);
+  const hasOrderItemStmt = db.prepare('SELECT 1 FROM order_items WHERE product_id = ? LIMIT 1');
+  const hasPoItemStmt = db.prepare('SELECT 1 FROM purchase_order_items WHERE product_id = ? LIMIT 1');
 
-  const insertMov = db.prepare(`
-    INSERT OR IGNORE INTO inventory_movements (
-      id, product_id, movement_type, quantity_delta, previous_quantity,
-      new_quantity, unit_cost, reference_id, reason, notes, user_id, user_name, created_at
-    ) VALUES (?, ?, 'purchase_received', ?, 0, ?, ?, 'RESTOCK-APPLIANCE', 'Appliance & Equipment Catalog Integration', 'Warehouse verified intake', 'usr-stock', 'Emmanuel Habimana (Logistics)', ?)
-  `);
-
-  for (const p of applianceProducts) {
-    const existing = checkStmt.get(p.id);
-    insertStmt.run(
-      p.id, p.name, p.sku, p.barcode, p.category_id, p.brand, p.description,
-      p.purchase_cost, p.selling_price, p.stock_quantity, p.min_stock_level,
-      p.is_featured, p.image_url, now, now
-    );
-
-    if (!existing) {
-      insertMov.run(`mov-${p.id}`, p.id, p.stock_quantity, p.stock_quantity, p.purchase_cost, now);
+  for (const seedId of defaultSeededIds) {
+    const inOrder = hasOrderItemStmt.get(seedId);
+    const inPo = hasPoItemStmt.get(seedId);
+    if (!inOrder && !inPo) {
+      db.prepare('DELETE FROM cart_notifications WHERE product_id = ?').run(seedId);
+      db.prepare('DELETE FROM inventory_movements WHERE product_id = ?').run(seedId);
+      db.prepare('DELETE FROM products WHERE id = ?').run(seedId);
     }
   }
 }

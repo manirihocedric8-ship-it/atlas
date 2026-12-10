@@ -158,7 +158,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   };
 
-  const [products, setProducts] = useState<Product[]>(initialProducts);
+  const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>(initialCategories);
   const [promotions, setPromotions] = useState<Promotion[]>([]);
   const [settings, setSettings] = useState<BusinessSettings>(initialSettings);
@@ -316,16 +316,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
       if (prodRes && prodRes.ok) {
         const loadedProducts = await prodRes.json();
-        setProducts(loadedProducts);
-        seedProductsToFirestoreIfEmpty(loadedProducts || initialProducts);
+        if (Array.isArray(loadedProducts) && loadedProducts.length > 0) {
+          setProducts(loadedProducts);
+        } else {
+          const fsProds = await getFirestoreProducts();
+          setProducts(fsProds.filter((p) => p.is_active !== 0));
+        }
       } else {
         const fsProds = await getFirestoreProducts();
-        if (fsProds.length > 0) {
-          setProducts(fsProds.filter((p) => p.is_active !== 0));
-        } else {
-          setProducts(initialProducts);
-          seedProductsToFirestoreIfEmpty(initialProducts);
-        }
+        setProducts(fsProds.filter((p) => p.is_active !== 0));
       }
 
       if (catRes && catRes.ok) {

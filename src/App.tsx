@@ -273,17 +273,45 @@ const MainAppContent: React.FC = () => {
 
               {/* Product Grid */}
               {filteredProducts.length === 0 ? (
-                <div className="py-20 text-center space-y-3 bg-slate-50 rounded-2xl border border-slate-200 shadow-2xs">
-                  <p className="text-slate-600 text-sm font-medium">No products match your current search or category filter.</p>
-                  <button
-                    onClick={() => {
-                      setSearchQuery('');
-                      setSelectedCategory('all');
-                    }}
-                    className="px-4 py-2 text-xs font-bold rounded-lg bg-orange-600 text-white hover:bg-orange-700 transition-colors cursor-pointer"
-                  >
-                    Reset Store Catalog
-                  </button>
+                <div className="py-16 px-4 text-center space-y-3 bg-slate-50 rounded-2xl border border-slate-200 shadow-2xs">
+                  {products.length === 0 ? (
+                    <>
+                      <p className="text-slate-900 text-base font-extrabold">Store Inventory Is Empty &amp; Ready for Real Products</p>
+                      <p className="text-slate-500 text-xs sm:text-sm max-w-md mx-auto">
+                        Default demo stock has been cleared. Sign in to the Admin Panel or click below to upload your real products and stock quantities.
+                      </p>
+                      <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
+                        <button
+                          onClick={() => setIsAddProductModalOpen(true)}
+                          className={`px-4 py-2 text-xs font-bold rounded-lg ${theme.primaryBtn} transition-colors cursor-pointer`}
+                        >
+                          Upload Real Product
+                        </button>
+                        <button
+                          onClick={() => {
+                            setRequestedAdminTab('products');
+                            setCurrentView('admin');
+                          }}
+                          className="px-4 py-2 text-xs font-bold rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                        >
+                          Open Admin Panel
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-slate-600 text-sm font-medium">No products match your current search or category filter.</p>
+                      <button
+                        onClick={() => {
+                          setSearchQuery('');
+                          setSelectedCategory('all');
+                        }}
+                        className="px-4 py-2 text-xs font-bold rounded-lg bg-orange-600 text-white hover:bg-orange-700 transition-colors cursor-pointer"
+                      >
+                        Reset Store Catalog
+                      </button>
+                    </>
+                  )}
                 </div>
               ) : (
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4.5">
