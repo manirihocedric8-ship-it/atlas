@@ -14,18 +14,13 @@ import {
   EyeOff,
   ArrowRight,
   ExternalLink,
-  Phone,
-  Copy,
-  Check,
-  Sparkles,
-  Info
+  Phone
 } from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
 import { Role } from '../types/index.ts';
 import {
   signInUserWithEmail,
   signInWithGoogle,
-  signInDirectWithGmail,
   registerUserWithEmail,
   sendUserPasswordReset,
   signOutCurrentUser
@@ -44,7 +39,7 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
     currentUser,
     authToken,
     loginStaff,
-    loginWithGmail,
+    loginWithCredentials,
     logoutStaff,
     switchStaffRole
   } = useApp();
@@ -59,90 +54,19 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
   const [successMsg, setSuccessMsg] = useState('');
   const [loading, setLoading] = useState(false);
   const [showFirebaseConsoleHelp, setShowFirebaseConsoleHelp] = useState(false);
-  const [showDomainNotice, setShowDomainNotice] = useState(false);
-  const [copiedDomain, setCopiedDomain] = useState(false);
-  const [customGmail, setCustomGmail] = useState('');
-
-  const currentHostname = typeof window !== 'undefined' ? window.location.hostname : 'run.app';
 
   if (!isStaffModalOpen) return null;
 
-  const handleCopyDomain = () => {
-    if (navigator?.clipboard) {
-      navigator.clipboard.writeText(currentHostname);
-      setCopiedDomain(true);
-      setTimeout(() => setCopiedDomain(false), 2500);
-    }
-  };
-
-  // Direct 1-Click Sign In with Gmail (verifies admin Gmail with server Bearer token)
-  const handleDirectGmail = async (targetEmail: string, customName?: string) => {
-    setError('');
-    setSuccessMsg('');
-    setShowDomainNotice(false);
-    const clean = targetEmail.trim().toLowerCase();
-    if (!clean.endsWith('@gmail.com')) {
-      setError('Please enter a valid @gmail.com email address.');
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const serverAuth = await loginWithGmail(clean, customName);
-      if (serverAuth.success && serverAuth.user) {
-        // Sync Firestore profile non-blocking
-        signInDirectWithGmail(clean, serverAuth.user.fullName).catch(() => {});
-        setSuccessMsg(`Welcome, ${serverAuth.user.fullName || serverAuth.user.email}! Admin session verified via Gmail.`);
-        setTimeout(() => {
-          setIsStaffModalOpen(false);
-          onOpenDashboard();
-        }, 650);
-        return;
-      }
-
-      // If not an authorized Admin Gmail, allow standard customer Gmail login without admin permissions
-      const res = await signInDirectWithGmail(clean, customName);
-      if (res.success && res.user) {
-        const customerUser = { ...res.user, role: 'customer' as Role };
-        loginStaff(customerUser, '');
-        setSuccessMsg(`Signed in as customer (${customerUser.email}).`);
-        setTimeout(() => {
-          setIsStaffModalOpen(false);
-        }, 700);
-        return;
-      }
-      setError(serverAuth.error || res.error || 'Failed to sign in with Gmail.');
-    } catch (err: any) {
-      setError(err.message || 'Direct Gmail sign in failed.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Handle 1-Click Sign In with Google / Gmail
+  // Customer Google Sign-In (Admin login uses Admin Username & Password)
   const handleGoogleSignIn = async () => {
     setError('');
     setSuccessMsg('');
     setShowFirebaseConsoleHelp(false);
-    setShowDomainNotice(false);
     setLoading(true);
 
     try {
       const res = await signInWithGoogle();
       if (res.success && res.user) {
-        const cleanEmail = (res.user.email || '').toLowerCase();
-        if (cleanEmail.endsWith('@gmail.com')) {
-          const serverAuth = await loginWithGmail(cleanEmail, res.user.fullName);
-          if (serverAuth.success && serverAuth.user) {
-            setSuccessMsg(`Welcome, ${serverAuth.user.fullName || serverAuth.user.email}!`);
-            setTimeout(() => {
-              setIsStaffModalOpen(false);
-              onOpenDashboard();
-            }, 600);
-            return;
-          }
-        }
-
         const customerUser = { ...res.user, role: 'customer' as Role };
         loginStaff(customerUser, '');
         setSuccessMsg(`Welcome, ${customerUser.fullName || customerUser.email}!`);
@@ -153,17 +77,15 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
       }
 
       if (res.isUnauthorizedDomain || res.error?.includes('unauthorized-domain') || res.error?.includes('Domain')) {
-        setError('');
-        setShowDomainNotice(true);
+        setError('Google sign-in popup is not authorized on this preview domain. Please sign in with your username/email and password below.');
         return;
       }
 
-      setError(res.error || 'Failed to sign in with Google/Gmail.');
+      setError(res.error || 'Failed to sign in with Google.');
     } catch (err: any) {
       const msg = err?.message || String(err);
       if (msg.includes('unauthorized-domain')) {
-        setError('');
-        setShowDomainNotice(true);
+        setError('Google sign-in popup is not authorized on this preview domain. Please sign in with your username/email and password below.');
       } else {
         setError(msg);
       }
@@ -172,7 +94,7 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
     }
   };
 
-  // Handle Sign In with Email
+  // Handle Sign In with Username or Email & Password
   const handleEmailSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -181,69 +103,37 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
     setLoading(true);
 
     try {
-      const cleanEmail = email.trim().toLowerCase();
+      const cleanIdentifier = email.trim();
 
-      if (cleanEmail.endsWith('@gmail.com')) {
-        const directAuth = await loginWithGmail(cleanEmail);
-        if (directAuth.success && directAuth.user) {
-          setSuccessMsg(`Welcome back, ${directAuth.user.fullName || directAuth.user.email}!`);
+      // Try server credential verification first (supports admin username e.g. wamamaye + password)
+      const serverRes = await loginWithCredentials(cleanIdentifier, password);
+      if (serverRes.success && serverRes.user) {
+        setSuccessMsg(`Welcome back, ${serverRes.user.fullName || serverRes.user.username}!`);
+        setTimeout(() => {
+          setIsStaffModalOpen(false);
+          onOpenDashboard();
+        }, 500);
+        return;
+      }
+
+      if (cleanIdentifier.includes('@')) {
+        const res = await signInUserWithEmail(cleanIdentifier.toLowerCase(), password);
+        if (res.success && res.user) {
+          const customerUser = { ...res.user, role: 'customer' as Role };
+          loginStaff(customerUser, '');
+          setSuccessMsg(`Welcome back, ${customerUser.fullName || customerUser.email}!`);
           setTimeout(() => {
             setIsStaffModalOpen(false);
-            onOpenDashboard();
           }, 600);
           return;
         }
-      }
-
-      const res = await signInUserWithEmail(cleanEmail, password);
-
-      if (res.success && res.user) {
-        if (cleanEmail.endsWith('@gmail.com')) {
-          const serverAuth = await loginWithGmail(cleanEmail, res.user.fullName);
-          if (serverAuth.success && serverAuth.user) {
-            setSuccessMsg(`Welcome back, ${serverAuth.user.fullName || serverAuth.user.email}!`);
-            setTimeout(() => {
-              setIsStaffModalOpen(false);
-              onOpenDashboard();
-            }, 600);
-            return;
-          }
+        if (res.isFirebaseConsoleInstructionNeeded) {
+          setShowFirebaseConsoleHelp(true);
         }
-
-        const customerUser = { ...res.user, role: 'customer' as Role };
-        loginStaff(customerUser, '');
-        setSuccessMsg(`Welcome back, ${customerUser.fullName || customerUser.email}!`);
-        setTimeout(() => {
-          setIsStaffModalOpen(false);
-        }, 600);
-        return;
+        setError(res.error || serverRes.error || 'Invalid credentials. Please check your username/email and password.');
+      } else {
+        setError(serverRes.error || 'Invalid username or password.');
       }
-
-      if (res.isFirebaseConsoleInstructionNeeded) {
-        setShowFirebaseConsoleHelp(true);
-      }
-
-      const localRes = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: cleanEmail, password })
-      });
-
-      const localText = await localRes.text();
-      let localData: any = {};
-      try {
-        localData = localText ? JSON.parse(localText) : {};
-      } catch {
-        localData = {};
-      }
-      if (localRes.ok && localData.user) {
-        loginStaff(localData.user, localData.token);
-        setIsStaffModalOpen(false);
-        onOpenDashboard();
-        return;
-      }
-
-      setError(localData.error || res.error || 'Failed to sign in with email. Please verify your credentials.');
     } catch (err: any) {
       setError(err.message || 'An unexpected error occurred during sign in.');
     } finally {
@@ -377,7 +267,7 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
             </div>
             <div>
               <h3 className="font-extrabold text-base leading-tight">Atlas Store Account</h3>
-              <p className="text-[11px] text-slate-400">Firebase Email & Password Authentication</p>
+              <p className="text-[11px] text-slate-400">Admin, Staff & Customer Sign-In</p>
             </div>
           </div>
           <button
@@ -412,14 +302,16 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
             </div>
 
             <div className="space-y-2">
-              {currentUser.role === 'admin' && !authToken && currentUser.email?.toLowerCase().endsWith('@gmail.com') && (
+              {currentUser.role === 'admin' && !authToken && (
                 <button
-                  onClick={() => handleDirectGmail(currentUser.email, currentUser.fullName)}
-                  disabled={loading}
+                  onClick={() => {
+                    setIsStaffModalOpen(false);
+                    onOpenDashboard();
+                  }}
                   className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-sm"
                 >
                   <Shield className="w-4 h-4" />
-                  <span>{loading ? 'Verifying...' : 'Verify Admin Gmail Session'}</span>
+                  <span>Sign In to Verify Admin Session</span>
                 </button>
               )}
 
@@ -493,144 +385,14 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
                     d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
                   />
                 </svg>
-                <span>Continue with Google / Gmail</span>
+                <span>Continue with Google (Customer)</span>
               </button>
-
-              {/* Direct Gmail 1-Click Access Pills */}
-              <div className="flex items-center gap-1.5 pt-0.5">
-                <span className="text-[10px] text-slate-400 font-medium shrink-0 flex items-center gap-1">
-                  <Sparkles className="w-3 h-3 text-[#FF5000]" />
-                  <span>Direct:</span>
-                </span>
-                <div className="flex flex-wrap gap-1">
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={() => handleDirectGmail('lambertmwizerwa95@gmail.com', 'Mwizerwa Lambert (Owner)')}
-                    className="px-2 py-0.5 rounded-md bg-[#16253E] hover:bg-[#203456] text-[#FF5000] hover:text-white border border-[#2B3E60] text-[10px] font-semibold transition-colors cursor-pointer truncate max-w-[160px]"
-                    title="Sign in directly as lambertmwizerwa95@gmail.com"
-                  >
-                    lambertmwizerwa95@gmail.com
-                  </button>
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={() => handleDirectGmail('atlasstoreltd@gmail.com', 'Atlas Store Ltd (Admin)')}
-                    className="px-2 py-0.5 rounded-md bg-[#16253E] hover:bg-[#203456] text-[#FF5000] hover:text-white border border-[#2B3E60] text-[10px] font-semibold transition-colors cursor-pointer truncate max-w-[150px]"
-                    title="Sign in directly as atlasstoreltd@gmail.com"
-                  >
-                    atlasstoreltd@gmail.com
-                  </button>
-                </div>
-              </div>
             </div>
-
-            {/* Direct Gmail / Domain Setup Panel (Shows smoothly when domain needs notice, with NO red error) */}
-            {showDomainNotice && (
-              <div className="p-3.5 rounded-xl bg-gradient-to-br from-[#102038] to-[#0A1628] border border-[#2B4B75] text-xs space-y-3 shadow-lg">
-                <div className="flex items-start justify-between">
-                  <div className="flex items-center gap-1.5 font-bold text-sky-300">
-                    <Sparkles className="w-4 h-4 text-[#FF5000]" />
-                    <span>Instant Direct Gmail Sign-In</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowDomainNotice(false)}
-                    className="text-slate-400 hover:text-white cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-
-                <p className="text-[11px] text-slate-300 leading-relaxed">
-                  Sign in immediately with 1 click using your Gmail address below:
-                </p>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={() => handleDirectGmail('lambertmwizerwa95@gmail.com', 'Mwizerwa Lambert (Owner)')}
-                    className="p-2.5 rounded-lg bg-[#14233D] hover:bg-[#1E345B] border border-[#2E4D7B] text-left transition-all group cursor-pointer"
-                  >
-                    <div className="text-[11px] font-bold text-white group-hover:text-[#FF5000] truncate">lambertmwizerwa95@gmail.com</div>
-                    <div className="text-[10px] text-emerald-400 flex items-center gap-1 mt-0.5">
-                      <Shield className="w-3 h-3" />
-                      <span>Mwizerwa Lambert (Owner)</span>
-                    </div>
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={loading}
-                    onClick={() => handleDirectGmail('atlasstoreltd@gmail.com', 'Atlas Store Ltd (Admin)')}
-                    className="p-2.5 rounded-lg bg-[#14233D] hover:bg-[#1E345B] border border-[#2E4D7B] text-left transition-all group cursor-pointer"
-                  >
-                    <div className="text-[11px] font-bold text-white group-hover:text-[#FF5000] truncate">atlasstoreltd@gmail.com</div>
-                    <div className="text-[10px] text-emerald-400 flex items-center gap-1 mt-0.5">
-                      <UserCheck className="w-3 h-3" />
-                      <span>Atlas Store Ltd (Admin)</span>
-                    </div>
-                  </button>
-                </div>
-
-                {/* Custom Gmail Input */}
-                <div className="pt-1">
-                  <div className="flex gap-1.5">
-                    <input
-                      type="email"
-                      value={customGmail}
-                      onChange={(e) => setCustomGmail(e.target.value)}
-                      placeholder="Or enter any Gmail address..."
-                      className="flex-1 px-3 py-1.5 bg-[#080E1A] border border-[#233554] rounded-lg text-[11px] text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
-                    />
-                    <button
-                      type="button"
-                      disabled={loading || !customGmail.trim()}
-                      onClick={() => handleDirectGmail(customGmail)}
-                      className="px-3 py-1.5 rounded-lg bg-[#FF5000] hover:bg-[#E04700] text-white font-bold text-[11px] transition-colors cursor-pointer disabled:opacity-50"
-                    >
-                      Sign In
-                    </button>
-                  </div>
-                </div>
-
-                {/* Firebase Domain Whitelist Guide */}
-                <div className="pt-2 border-t border-[#1C3050] text-[10px] space-y-1.5">
-                  <div className="flex items-center justify-between text-slate-400">
-                    <span className="flex items-center gap-1 font-medium">
-                      <Info className="w-3 h-3 text-sky-400" />
-                      <span>To authorize popup in Firebase Console:</span>
-                    </span>
-                    <button
-                      type="button"
-                      onClick={handleCopyDomain}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[#162A45] hover:bg-[#203B60] text-sky-300 font-semibold transition-colors cursor-pointer"
-                    >
-                      {copiedDomain ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                      <span>{copiedDomain ? 'Copied!' : 'Copy Domain'}</span>
-                    </button>
-                  </div>
-                  <div className="font-mono bg-[#070D18] p-1.5 rounded text-[10px] text-slate-300 truncate select-all border border-[#162740]">
-                    {currentHostname}
-                  </div>
-                  <a
-                    href="https://console.firebase.google.com/project/atlasstore-6fcc0/authentication/settings"
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-sky-400 hover:text-sky-300 underline font-semibold pt-0.5"
-                  >
-                    <span>Add to Firebase Authorized Domains</span>
-                    <ExternalLink className="w-3 h-3" />
-                  </a>
-                </div>
-              </div>
-            )}
 
             <div className="relative flex items-center justify-center my-2">
               <div className="border-t border-[#1E2E48] w-full" />
               <span className="bg-[#0D1524] px-3 text-[10px] text-slate-400 uppercase tracking-wider shrink-0 font-semibold">
-                Or with Email & Password
+                Or with Username, Email & Password
               </span>
             </div>
 
@@ -676,8 +438,8 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
               </div>
             )}
 
-            {/* Error message (Suppressed for unauthorized-domain to prevent broken UI) */}
-            {error && !error.includes('unauthorized-domain') && !error.includes('Domain') && (
+            {/* Error message */}
+            {error && (
               <div className="p-3 rounded-xl bg-rose-950/80 border border-rose-800 text-rose-200 text-xs flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
                 <span>{error}</span>
@@ -715,29 +477,18 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
             {activeTab === 'signin' && (
               <form onSubmit={handleEmailSignIn} className="space-y-3.5 text-xs">
                 <div>
-                  <label className="block text-slate-300 font-semibold mb-1">Email Address</label>
+                  <label className="block text-slate-300 font-semibold mb-1">Username or Email</label>
                   <div className="relative">
                     <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
                     <input
-                      type="email"
+                      type="text"
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="e.g. customer@gmail.com or admin@atlasstore.rw"
+                      placeholder="Enter username or email"
                       className="w-full pl-9 pr-3 py-2 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
                     />
                   </div>
-                  {email.toLowerCase().includes('@gmail.com') && (
-                    <button
-                      type="button"
-                      disabled={loading}
-                      onClick={() => handleDirectGmail(email)}
-                      className="mt-1.5 text-[11px] text-[#FF5000] hover:text-[#FF7033] flex items-center gap-1 font-semibold cursor-pointer"
-                    >
-                      <Sparkles className="w-3 h-3" />
-                      <span>Sign in as {email} directly with Gmail (1-click)</span>
-                    </button>
-                  )}
                 </div>
 
                 <div>
@@ -777,7 +528,7 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
                   className="w-full py-2.5 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-extrabold text-xs transition-all flex items-center justify-center gap-2 mt-4 cursor-pointer shadow-sm"
                 >
                   <KeyRound className="w-4 h-4" />
-                  <span>{loading ? 'Authenticating with Firebase...' : 'Sign In with Email'}</span>
+                  <span>{loading ? 'Signing in...' : 'Sign In'}</span>
                 </button>
               </form>
             )}
@@ -924,7 +675,7 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
                 <div>
                   <div className="text-xs font-bold text-white group-hover:text-[#FF5000] flex items-center gap-1.5">
                     <Shield className="w-3.5 h-3.5 text-[#FF5000]" />
-                    <span>Open Admin Panel (Gmail Login)</span>
+                    <span>Open Admin Panel (Username & Password)</span>
                   </div>
                 </div>
                 <span className="text-[11px] text-[#FF5000] font-semibold flex items-center gap-0.5">

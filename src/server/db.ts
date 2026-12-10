@@ -335,8 +335,40 @@ export function initDatabase() {
   }
 
   seedInitialData();
+  ensureAdminAccount();
   seedVisitorData();
   syncApplianceCatalog();
+}
+
+function ensureAdminAccount() {
+  const now = new Date().toISOString();
+  const initialScryptHash =
+    'scrypt:8e5782964ae6d3f9a5b4f95c7d08a24d:e83f4ec7910d7121ea6e65ba42b80cc695d8a7e4e4b443a328dedd02d9e1ea6f5e35557a04e8ec40843e064ad0dcc40d7a6b855fb36e75d75572060cc87de2a4';
+
+  const existingByUsername = db
+    .prepare('SELECT id, password_hash FROM users WHERE LOWER(username) = ?')
+    .get('wamamaye') as { id: string; password_hash: string } | undefined;
+
+  if (existingByUsername) {
+    if (!String(existingByUsername.password_hash || '').startsWith('scrypt:')) {
+      db.prepare('UPDATE users SET password_hash = ?, role = ?, is_active = 1 WHERE id = ?').run(
+        initialScryptHash,
+        'admin',
+        existingByUsername.id
+      );
+    }
+    return;
+  }
+
+  const emailInUse = db
+    .prepare('SELECT id FROM users WHERE LOWER(email) = ?')
+    .get('atlasstoreltd@gmail.com') as { id: string } | undefined;
+
+  const adminEmail = emailInUse ? 'wamamaye@atlasstore.rw' : 'atlasstoreltd@gmail.com';
+  db.prepare(`
+    INSERT INTO users (id, username, email, password_hash, full_name, role, phone, is_active, created_at)
+    VALUES (?, ?, ?, ?, ?, 'admin', '+250 784 712 373', 1, ?)
+  `).run('usr-wamamaye', 'wamamaye', adminEmail, initialScryptHash, 'Mwizerwa Lambert (Admin)', now);
 }
 
 function seedVisitorData() {

@@ -35,7 +35,6 @@ import {
   getFirestoreSettings,
   saveAuditLogToFirestore
 } from '../services/firestoreSync.ts';
-import { listenToAuthState } from '../services/authService.ts';
 import {
   trackPageView,
   playCartAlertChime,
@@ -64,6 +63,7 @@ interface AppContextType {
   currentUser: User | null;
   authToken: string | null;
   loginStaff: (user: User, token: string) => void;
+  loginWithCredentials: (username: string, password: string) => Promise<{ success: boolean; user?: User; token?: string; error?: string }>;
   loginWithGmail: (email: string, fullName?: string) => Promise<{ success: boolean; user?: User; token?: string; error?: string }>;
   logoutStaff: () => void;
   switchStaffRole: (role: Role) => Promise<{ success: boolean; error?: string }>;
@@ -201,14 +201,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   }, []);
 
-  const loginWithGmail = useCallback(
+  const loginWithCredentials = useCallback(
     async (
-      email: string,
-      fullName?: string
+      username: string,
+      password: string
     ): Promise<{ success: boolean; user?: User; token?: string; error?: string }> => {
       try {
-        const payload = JSON.stringify({ email: email.trim().toLowerCase(), fullName });
-        let res = await fetch('/api/auth/gmail-login', {
+        const payload = JSON.stringify({ username: username.trim(), password: password.trim() });
+        let res = await fetch('/api/auth/login', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: payload
@@ -228,26 +228,26 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           data = {};
         }
         if (!res.ok) {
-          return { success: false, error: data.error || `Gmail authentication failed (${res.status})` };
+          return { success: false, error: data.error || `Authentication failed (${res.status})` };
         }
         loginStaff(data.user, data.token);
         return { success: true, user: data.user, token: data.token };
       } catch (err: any) {
-        return { success: false, error: err.message || 'Network error during Gmail login' };
+        return { success: false, error: err.message || 'Network error during login' };
       }
     },
     [loginStaff]
   );
 
-  // Silently re-issue server Bearer token on reload if Firebase Google session is active
-  useEffect(() => {
-    const unsubscribe = listenToAuthState(async (fbUser) => {
-      if (fbUser?.email && fbUser.email.toLowerCase().endsWith('@gmail.com') && !authToken) {
-        await loginWithGmail(fbUser.email, fbUser.displayName || undefined);
-      }
-    });
-    return () => unsubscribe();
-  }, [authToken, loginWithGmail]);
+  const loginWithGmail = useCallback(
+    async (
+      _email: string,
+      _fullName?: string
+    ): Promise<{ success: boolean; user?: User; token?: string; error?: string }> => {
+      return { success: false, error: 'Admin login requires username and password.' };
+    },
+    []
+  );
 
   // Fetch initial data
   const refreshData = useCallback(async () => {
@@ -936,6 +936,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         currentUser,
         authToken,
         loginStaff,
+        loginWithCredentials,
         loginWithGmail,
         logoutStaff,
         switchStaffRole,

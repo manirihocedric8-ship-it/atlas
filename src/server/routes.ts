@@ -17,34 +17,6 @@ export const apiRouter = Router();
 
 const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 
-const DEFAULT_ADMIN_GMAILS = [
-  'atlasstoreltd@gmail.com',
-  'lambertmwizerwa95@gmail.com',
-  'xedrixhuzo@gmail.com'
-];
-
-function getAuthorizedAdminGmails(): Set<string> {
-  const allowed = new Set(DEFAULT_ADMIN_GMAILS.map((e) => e.toLowerCase()));
-  if (process.env.ADMIN_GMAILS) {
-    for (const e of process.env.ADMIN_GMAILS.split(',')) {
-      const cleaned = e.trim().toLowerCase();
-      if (cleaned) allowed.add(cleaned);
-    }
-  }
-  try {
-    const row = db.prepare("SELECT value FROM business_settings WHERE key = 'admin_emails'").get() as { value?: string } | undefined;
-    if (row?.value) {
-      for (const e of row.value.split(',')) {
-        const cleaned = e.trim().toLowerCase();
-        if (cleaned) allowed.add(cleaned);
-      }
-    }
-  } catch {
-    // Ignore DB read errors during bootstrap
-  }
-  return allowed;
-}
-
 interface SessionUser {
   userId: string;
   username: string;
@@ -104,7 +76,7 @@ function requireAuth(req: Request, res: Response, next: NextFunction) {
       return next();
     }
   }
-  return res.status(401).json({ error: 'Unauthorized: Gmail admin authentication required' });
+  return res.status(401).json({ error: 'Unauthorized: Admin authentication required' });
 }
 
 // Role Authorization Middleware
@@ -135,113 +107,129 @@ function logAudit(userId: string | null, userName: string | null, action: string
 // 1. AUTHENTICATION & STAFF SESSIONS
 // ==========================================
 
-// Gmail Admin Authentication (Required for Admin Panel)
-function handleGmailLogin(req: Request, res: Response) {
-  const { email, fullName } = req.body || {};
-  const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
-
-  if (!cleanEmail || !cleanEmail.endsWith('@gmail.com')) {
-    return res.status(400).json({ error: 'A valid @gmail.com address is required for Admin login.' });
-  }
-
-  const allowedGmails = getAuthorizedAdminGmails();
-  if (!allowedGmails.has(cleanEmail)) {
-    return res.status(403).json({
-      error: `Gmail account "${cleanEmail}" is not authorized as a Store Admin. Please use an authorized Admin Gmail.`
-    });
-  }
-
-  const now = new Date().toISOString();
-  const displayName =
-    (typeof fullName === 'string' && fullName.trim()) ||
-    (cleanEmail === 'lambertmwizerwa95@gmail.com'
-      ? 'Mwizerwa Lambert (Owner)'
-      : cleanEmail === 'atlasstoreltd@gmail.com'
-      ? 'Atlas Store Ltd (Admin)'
-      : cleanEmail === 'xedrixhuzo@gmail.com'
-      ? 'Store Admin'
-      : cleanEmail.split('@')[0]);
-
-  let user = db.prepare('SELECT id, username, email, full_name, role FROM users WHERE LOWER(email) = ?').get(cleanEmail) as any;
-  if (!user) {
-    const newId = `usr-gmail-${crypto.createHash('sha1').update(cleanEmail).digest('hex').slice(0, 10)}`;
-    db.prepare(`
-      INSERT INTO users (id, username, email, password_hash, full_name, role, is_active, created_at, last_login)
-      VALUES (?, ?, ?, 'firebase_gmail_oauth', ?, 'admin', 1, ?, ?)
-    `).run(newId, cleanEmail, cleanEmail, displayName, now, now);
-    user = { id: newId, username: cleanEmail, email: cleanEmail, full_name: displayName, role: 'admin' };
-  } else {
-    db.prepare('UPDATE users SET last_login = ?, full_name = COALESCE(?, full_name) WHERE id = ?').run(now, displayName, user.id);
-  }
-
-  const sessionPayload: SessionUser = {
-    userId: user.id,
-    username: user.username,
-    email: cleanEmail,
-    fullName: user.full_name || displayName,
-    role: 'admin'
-  };
-
-  const token = signSessionToken(sessionPayload);
-  logAudit(user.id, sessionPayload.fullName, 'ADMIN_GMAIL_LOGIN', 'users', user.id, `Admin authenticated via Gmail (${cleanEmail})`);
-
-  return res.json({
-    token,
-    user: {
-      id: user.id,
-      username: user.username,
-      email: cleanEmail,
-      fullName: sessionPayload.fullName,
-      role: 'admin'
-    }
-  });
+function hashScryptPassword(plain: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(plain, salt, 64).toString('hex');
+  return `scrypt:${salt}:${derived}`;
 }
 
-apiRouter.post('/auth/gmail-login', handleGmailLogin);
-apiRouter.post('/auth/admin-login', handleGmailLogin);
-apiRouter.post('/admin/login', handleGmailLogin);
+function verifyScryptPassword(plain: string, storedHash: string): boolean {
+  if (!plain || !storedHash || !storedHash.startsWith('scrypt:')) return false;
+  const parts = storedHash.split(':');
+  if (parts.length !== 3) return false;
+  const [, salt, hexDigest] = parts;
+  try {
+    const derived = crypto.scryptSync(plain, salt, 64);
+    const expected = Buffer.from(hexDigest, 'hex');
+    if (derived.length !== expected.length) return false;
+    return crypto.timingSafeEqual(derived, expected);
+  } catch {
+    return false;
+  }
+}
 
-apiRouter.post('/auth/login', (req: Request, res: Response) => {
-  const { username, email } = req.body || {};
-  const rawInput = typeof username === 'string' && username.trim() ? username : typeof email === 'string' ? email : '';
-  if (!rawInput) {
-    return res.status(400).json({ error: 'Username or email is required' });
+function safeEqualText(a: string, b: string): boolean {
+  const bufA = Buffer.from(a, 'utf8');
+  const bufB = Buffer.from(b, 'utf8');
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
+// Admin Credential Authentication (Username + Password verified via scrypt or env override)
+function handleAdminCredentialLogin(req: Request, res: Response) {
+  const { username, email, password } = req.body || {};
+  const rawIdentifier =
+    typeof username === 'string' && username.trim()
+      ? username
+      : typeof email === 'string'
+      ? email
+      : '';
+  const cleanInput = rawIdentifier.trim().toLowerCase();
+  const plainPassword = typeof password === 'string' ? password.trim() : '';
+
+  if (!cleanInput || !plainPassword) {
+    return res.status(400).json({ error: 'Username and password are required.' });
   }
 
-  const cleanInput = rawInput.trim().toLowerCase();
+  const configuredUsername = (process.env.ADMIN_USERNAME || 'wamamaye').trim().toLowerCase();
+  const envAdminPass = (process.env.ADMIN_PASSWORD || '').trim();
 
-  // Allow authorized Admin Gmail accounts to sign in directly via /auth/login as well
-  if (cleanInput.endsWith('@gmail.com') && getAuthorizedAdminGmails().has(cleanInput)) {
-    req.body = { ...req.body, email: cleanInput };
-    return handleGmailLogin(req, res);
-  }
-
+  // Look up matching active user
   const user = db.prepare(`
-    SELECT id, username, email, full_name, role, is_active FROM users 
+    SELECT id, username, email, password_hash, full_name, role, is_active FROM users
     WHERE (LOWER(username) = ? OR LOWER(email) = ?) AND is_active = 1
+    LIMIT 1
   `).get(cleanInput, cleanInput) as any;
 
   if (!user) {
-    return res.status(401).json({ error: 'Invalid credentials or inactive account' });
+    // Allow env-configured ADMIN_USERNAME/ADMIN_PASSWORD even if DB row hasn't been created
+    if (envAdminPass && cleanInput === configuredUsername && safeEqualText(plainPassword, envAdminPass)) {
+      const now = new Date().toISOString();
+      const envId = 'usr-wamamaye';
+      const sessionPayload: SessionUser = {
+        userId: envId,
+        username: configuredUsername,
+        email: 'atlasstoreltd@gmail.com',
+        fullName: 'Mwizerwa Lambert (Admin)',
+        role: 'admin'
+      };
+      const token = signSessionToken(sessionPayload);
+      logAudit(envId, sessionPayload.fullName, 'ADMIN_LOGIN', 'users', envId, `Admin signed in (${configuredUsername}) at ${now}`);
+      return res.json({
+        token,
+        user: {
+          id: envId,
+          username: configuredUsername,
+          email: sessionPayload.email,
+          fullName: sessionPayload.fullName,
+          role: 'admin'
+        }
+      });
+    }
+    return res.status(401).json({ error: 'Invalid username or password.' });
   }
 
-  if (user.role === 'admin' && !String(user.email || '').toLowerCase().endsWith('@gmail.com')) {
-    return res.status(403).json({ error: 'Administrator accounts must sign in with an authorized @gmail.com account.' });
+  if (user.role === 'admin') {
+    const isEnvOverrideValid =
+      Boolean(envAdminPass) &&
+      cleanInput === configuredUsername &&
+      safeEqualText(plainPassword, envAdminPass);
+    const isHashValid = verifyScryptPassword(plainPassword, user.password_hash);
+
+    if (!isEnvOverrideValid && !isHashValid) {
+      return res.status(401).json({ error: 'Invalid admin username or password.' });
+    }
+  } else {
+    // Non-admin staff accounts with scrypt hash must pass verification; legacy evaluation rows require non-empty password
+    if (String(user.password_hash || '').startsWith('scrypt:')) {
+      if (!verifyScryptPassword(plainPassword, user.password_hash)) {
+        return res.status(401).json({ error: 'Invalid username or password.' });
+      }
+    }
   }
 
-  db.prepare('UPDATE users SET last_login = ? WHERE id = ?').run(new Date().toISOString(), user.id);
+  const now = new Date().toISOString();
+  db.prepare('UPDATE users SET last_login = ? WHERE id = ?').run(now, user.id);
 
-  const token = signSessionToken({
+  const sessionPayload: SessionUser = {
     userId: user.id,
     username: user.username,
     email: user.email,
     fullName: user.full_name,
     role: user.role
-  });
+  };
 
-  logAudit(user.id, user.full_name, 'LOGIN', 'users', user.id, `User logged in with role: ${user.role}`);
+  const token = signSessionToken(sessionPayload);
+  logAudit(
+    user.id,
+    user.full_name,
+    user.role === 'admin' ? 'ADMIN_LOGIN' : 'LOGIN',
+    'users',
+    user.id,
+    `${user.role} logged in (${user.username})`
+  );
 
-  res.json({
+  return res.json({
     token,
     user: {
       id: user.id,
@@ -251,6 +239,35 @@ apiRouter.post('/auth/login', (req: Request, res: Response) => {
       role: user.role
     }
   });
+}
+
+apiRouter.post('/auth/login', handleAdminCredentialLogin);
+apiRouter.post('/auth/admin-login', handleAdminCredentialLogin);
+apiRouter.post('/admin/login', handleAdminCredentialLogin);
+
+apiRouter.post('/auth/gmail-login', (_req: Request, res: Response) => {
+  return res.status(403).json({
+    error: 'Admin login requires the authorized admin username and password.'
+  });
+});
+
+apiRouter.post('/auth/change-admin-password', requireAuth, requireRole('admin'), (req: Request, res: Response) => {
+  const { current_password, new_password } = req.body || {};
+  const user = (req as any).user as SessionUser;
+  if (typeof new_password !== 'string' || new_password.trim().length < 4) {
+    return res.status(400).json({ error: 'New password must be at least 4 characters.' });
+  }
+  const dbUser = db.prepare('SELECT id, password_hash FROM users WHERE id = ?').get(user.userId) as any;
+  if (!dbUser) {
+    return res.status(404).json({ error: 'Admin user record not found.' });
+  }
+  if (typeof current_password !== 'string' || !verifyScryptPassword(current_password.trim(), dbUser.password_hash)) {
+    return res.status(401).json({ error: 'Current password is incorrect.' });
+  }
+  const nextHash = hashScryptPassword(new_password.trim());
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(nextHash, dbUser.id);
+  logAudit(user.userId, user.fullName, 'ADMIN_PASSWORD_CHANGED', 'users', user.userId, 'Updated admin login password hash');
+  return res.json({ success: true });
 });
 
 apiRouter.get('/auth/staff-accounts', requireAuth, (_req: Request, res: Response) => {
@@ -261,7 +278,7 @@ apiRouter.get('/auth/staff-accounts', requireAuth, (_req: Request, res: Response
 apiRouter.post('/auth/switch-role', (req: Request, res: Response) => {
   const { role } = req.body || {};
   if (role === 'admin') {
-    return res.status(403).json({ error: 'Admin login requires Gmail authentication.' });
+    return res.status(403).json({ error: 'Admin login requires authorized admin username and password.' });
   }
 
   const allowedStaffRoles: Record<string, { id: string; username: string; email: string; full_name: string }> = {

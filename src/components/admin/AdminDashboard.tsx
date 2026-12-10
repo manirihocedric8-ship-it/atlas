@@ -71,7 +71,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
   const isVerifiedAdmin = Boolean(
     currentUser &&
       currentUser.role === 'admin' &&
-      currentUser.email?.toLowerCase().endsWith('@gmail.com') &&
       authToken
   );
 
@@ -346,7 +345,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
             }}
           />
           <span className="text-slate-400 hidden sm:inline">
-            Gmail Admin: <strong className="text-white">{currentUser?.email}</strong>
+            Admin: <strong className="text-white">{currentUser?.username || currentUser?.fullName}</strong>
           </span>
           <button
             onClick={logoutStaff}
