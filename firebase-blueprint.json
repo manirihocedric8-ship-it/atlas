@@ -19,6 +19,7 @@
         "is_featured": { "type": "boolean" },
         "is_active": { "type": "boolean" },
         "image_url": { "type": "string" },
+        "gallery_images": { "type": "array", "items": { "type": "string" } },
         "created_at": { "type": "string" },
         "updated_at": { "type": "string" }
       },

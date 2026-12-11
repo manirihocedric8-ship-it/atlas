@@ -166,12 +166,21 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
         safeApiFetch('/api/reports/audit-logs')
       ]);
 
+      let deletedProductIds = new Set<string>();
+      try {
+        const rawDel = localStorage.getItem('atlas_deleted_product_ids');
+        const arr = rawDel ? JSON.parse(rawDel) : [];
+        if (Array.isArray(arr)) deletedProductIds = new Set(arr.filter((x) => typeof x === 'string'));
+      } catch {
+        // Ignore storage error
+      }
+
       const apiProducts: Product[] = prodsRes && prodsRes.ok ? await prodsRes.json().catch(() => []) : [];
       const prodMap = new Map<string, Product>();
       for (const sourceList of [sbProducts, fsProducts, apiProducts]) {
         if (!Array.isArray(sourceList)) continue;
         for (const p of sourceList) {
-          if (!p?.id) continue;
+          if (!p?.id || deletedProductIds.has(p.id)) continue;
           const prev = prodMap.get(p.id);
           if (!prev) {
             prodMap.set(p.id, p);
@@ -185,7 +194,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
       const resolvedProducts: Product[] = Array.from(prodMap.values()).sort(
         (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
       );
-      setProductsList(resolvedProducts.length > 0 ? resolvedProducts : contextProducts);
+      setProductsList(resolvedProducts);
 
       const apiOrders: Order[] = ordRes && ordRes.ok ? await ordRes.json().catch(() => []) : [];
       const mergedOrdMap = new Map<string, Order>();

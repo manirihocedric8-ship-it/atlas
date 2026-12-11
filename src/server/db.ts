@@ -563,11 +563,18 @@ function seedInitialData() {
 }
 
 function syncApplianceCatalog() {
+  const getSettingStmt = db.prepare('SELECT value FROM business_settings WHERE key = ?');
+  const setSettingStmt = db.prepare('INSERT OR REPLACE INTO business_settings (key, value) VALUES (?, ?)');
+
+  // Run one-time migration only once so subsequent server restarts never reset admin changes
+  const alreadyMigrated = getSettingStmt.get('atlas_initial_migration_v2') as { value?: string } | undefined;
+  if (alreadyMigrated?.value === '1') {
+    return;
+  }
+
   const now = new Date().toISOString();
 
   // Migrate legacy identity/contact rows cleanly without clobbering future custom admin edits
-  const getSettingStmt = db.prepare('SELECT value FROM business_settings WHERE key = ?');
-  const setSettingStmt = db.prepare('INSERT OR REPLACE INTO business_settings (key, value) VALUES (?, ?)');
   const migrateSetting = (key: string, nextValue: string, legacyMatches: string[] = []) => {
     const row = getSettingStmt.get(key) as { value?: string } | undefined;
     const cur = (row?.value || '').trim();
@@ -667,15 +674,6 @@ function syncApplianceCatalog() {
     db.prepare('DELETE FROM products WHERE id = ?').run(id);
   }
 
-  // Delete any accidental items containing phone, laptop, or headset
-  db.prepare(`
-    DELETE FROM products 
-    WHERE LOWER(name) LIKE '%laptop%' 
-       OR LOWER(name) LIKE '%headset%' 
-       OR LOWER(name) LIKE '%headphone%' 
-       OR LOWER(name) LIKE '%smartwatch%'
-  `).run();
-
   const deprecatedCategories = [
     'cat-smartphones',
     'cat-laptops',
@@ -688,7 +686,7 @@ function syncApplianceCatalog() {
     db.prepare('DELETE FROM categories WHERE id = ?').run(cid);
   }
 
-  // 1. Categories
+  // 1. Categories (INSERT OR IGNORE so user-edited categories are preserved)
   const categoriesList = [
     { id: 'cat-kitchen', name: 'Kitchen & Cooking', slug: 'kitchen-cooking', description: 'Electric cookers, espresso machines, blenders, egg pans, and refrigeration' },
     { id: 'cat-commercial', name: 'Gas & Commercial Equipment', slug: 'gas-commercial', description: 'LPG gas cylinders, digital balances, scales, and carwash sprayers' },
@@ -696,12 +694,15 @@ function syncApplianceCatalog() {
     { id: 'cat-electronics', name: 'Electronics & Lighting', slug: 'electronics-lighting', description: 'Extension cables, smart LED bulbs, security cameras, and audio speakers' }
   ];
 
-  const insertCat = db.prepare('INSERT OR REPLACE INTO categories (id, name, slug, description, created_at) VALUES (?, ?, ?, ?, ?)');
-  for (const cat of categoriesList) {
-    insertCat.run(cat.id, cat.name, cat.slug, cat.description, now);
+  const existingCats = db.prepare('SELECT COUNT(*) as count FROM categories').get() as { count: number };
+  if (existingCats.count === 0) {
+    const insertCat = db.prepare('INSERT OR IGNORE INTO categories (id, name, slug, description, created_at) VALUES (?, ?, ?, ?, ?)');
+    for (const cat of categoriesList) {
+      insertCat.run(cat.id, cat.name, cat.slug, cat.description, now);
+    }
   }
 
-  // Default demo stock removed: ensure default seeded IDs are purged if unreferenced so admin starts clean
+  // Default demo stock removed: ensure default seeded IDs are purged once if unreferenced so admin starts clean
   const defaultSeededIds = [
     'prod-gas-cylinder',
     'prod-electric-cooker',
@@ -734,4 +735,6 @@ function syncApplianceCatalog() {
       db.prepare('DELETE FROM products WHERE id = ?').run(seedId);
     }
   }
+
+  setSettingStmt.run('atlas_initial_migration_v2', '1');
 }

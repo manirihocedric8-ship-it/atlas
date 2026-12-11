@@ -74,6 +74,37 @@ function mergeEntitiesById<T extends { id: string; updated_at?: string; created_
   return Array.from(map.values());
 }
 
+function readDeletedIds(storageKey: string): Set<string> {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    const arr = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(arr) ? arr.filter((x) => typeof x === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function addDeletedId(storageKey: string, id: string) {
+  try {
+    const set = readDeletedIds(storageKey);
+    set.add(id);
+    localStorage.setItem(storageKey, JSON.stringify(Array.from(set).slice(-200)));
+  } catch {
+    // Ignore storage error
+  }
+}
+
+function removeDeletedId(storageKey: string, id: string) {
+  try {
+    const set = readDeletedIds(storageKey);
+    if (set.delete(id)) {
+      localStorage.setItem(storageKey, JSON.stringify(Array.from(set)));
+    }
+  } catch {
+    // Ignore storage error
+  }
+}
+
 async function compressDataUrlForCloud(dataUrl: string, maxDim = 760, quality = 0.78): Promise<string> {
   if (typeof document === 'undefined' || !dataUrl.startsWith('data:image/')) return dataUrl;
   return new Promise((resolve) => {
@@ -208,7 +239,17 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>(initialCategories);
   const [promotions, setPromotions] = useState<Promotion[]>([]);
-  const [settings, setSettings] = useState<BusinessSettings>(initialSettings);
+  const [settings, setSettings] = useState<BusinessSettings>(() => {
+    try {
+      const cached = localStorage.getItem('atlas_cached_settings');
+      if (cached) {
+        return { ...initialSettings, ...JSON.parse(cached) };
+      }
+    } catch {
+      // Ignore storage error
+    }
+    return initialSettings;
+  });
   const [cart, setCart] = useState<CartItem[]>(() => {
     try {
       const saved = localStorage.getItem('atlas_cart');
@@ -225,8 +266,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       return null;
     }
   });
-  // Keep verified server bearer token strictly in memory (not localStorage)
-  const [authToken, setAuthToken] = useState<string | null>(null);
+  const [authToken, setAuthToken] = useState<string | null>(() => {
+    try {
+      return sessionStorage.getItem('atlas_staff_session_token');
+    } catch {
+      return null;
+    }
+  });
 
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
@@ -267,6 +313,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setAuthToken(token || null);
     try {
       localStorage.setItem('atlas_staff_user', JSON.stringify(user));
+      if (token) {
+        sessionStorage.setItem('atlas_staff_session_token', token);
+      } else {
+        sessionStorage.removeItem('atlas_staff_session_token');
+      }
     } catch {
       // Ignore storage failure
     }
@@ -278,6 +329,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     try {
       localStorage.removeItem('atlas_staff_user');
       localStorage.removeItem('atlas_staff_token');
+      sessionStorage.removeItem('atlas_staff_session_token');
     } catch {
       // Ignore storage failure
     }
@@ -376,9 +428,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         getFirestoreSettings().catch(() => null)
       ]);
 
+      const deletedProductIds = readDeletedIds('atlas_deleted_product_ids');
+      const deletedCategoryIds = readDeletedIds('atlas_deleted_category_ids');
+
       const apiProducts: Product[] = prodRes && prodRes.ok ? await prodRes.json().catch(() => []) : [];
       const mergedProducts = mergeEntitiesById<Product>(sbProducts, fsProducts, apiProducts)
-        .filter((p) => p.is_active !== 0)
+        .filter((p) => p.is_active !== 0 && !deletedProductIds.has(p.id))
         .sort((a, b) => {
           const featDiff = (b.is_featured || 0) - (a.is_featured || 0);
           if (featDiff !== 0) return featDiff;
@@ -388,11 +443,20 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
       const apiCategories: Category[] = catRes && catRes.ok ? await catRes.json().catch(() => []) : [];
       let mergedCategories = mergeEntitiesById<Category>(sbCategories, fsCategories, apiCategories)
+        .filter((c) => !deletedCategoryIds.has(c.id))
         .sort((a, b) => a.name.localeCompare(b.name));
 
-      if (mergedCategories.length === 0) {
-        mergedCategories = initialCategories;
-        seedCategoriesToFirestoreIfEmpty(initialCategories).catch(() => {});
+      const alreadySeededCats = typeof localStorage !== 'undefined' && localStorage.getItem('atlas_categories_seeded') === '1';
+      if (mergedCategories.length === 0 && !alreadySeededCats) {
+        mergedCategories = initialCategories.filter((c) => !deletedCategoryIds.has(c.id));
+        seedCategoriesToFirestoreIfEmpty(mergedCategories).catch(() => {});
+      }
+      if (mergedCategories.length > 0 && typeof localStorage !== 'undefined') {
+        try {
+          localStorage.setItem('atlas_categories_seeded', '1');
+        } catch {
+          // Ignore storage failure
+        }
       }
       setCategories(mergedCategories);
 
@@ -413,11 +477,20 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         ]);
       }
 
-      if (setRes && setRes.ok) {
-        const apiSettings = await setRes.json();
-        setSettings({ ...initialSettings, ...(fsSettings || {}), ...apiSettings });
-      } else if (fsSettings) {
-        setSettings({ ...initialSettings, ...fsSettings });
+      const apiSettings: BusinessSettings | null = setRes && setRes.ok ? await setRes.json().catch(() => null) : null;
+      if (apiSettings || fsSettings) {
+        const fsTime = new Date((fsSettings as any)?.updated_at || 0).getTime();
+        const apiTime = new Date((apiSettings as any)?.updated_at || 0).getTime();
+        const resolvedSettings: BusinessSettings =
+          fsSettings && fsTime >= apiTime
+            ? { ...initialSettings, ...(apiSettings || {}), ...fsSettings }
+            : { ...initialSettings, ...(fsSettings || {}), ...(apiSettings || {}) };
+        setSettings(resolvedSettings);
+        try {
+          localStorage.setItem('atlas_cached_settings', JSON.stringify(resolvedSettings));
+        } catch {
+          // Ignore storage error
+        }
       }
 
       if (storeRes && storeRes.ok) {
@@ -726,6 +799,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             product_count: 0,
             created_at: result.created_at || new Date().toISOString()
           };
+          removeDeletedId('atlas_deleted_category_ids', createdCategory.id);
           saveCategoryToFirestore(createdCategory).catch(() => {});
           syncCategoryToBrowserSupabase(createdCategory).catch(() => {});
           await refreshData();
@@ -733,6 +807,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         }
       }
 
+      removeDeletedId('atlas_deleted_category_ids', fallbackCategory.id);
       await saveCategoryToFirestore(fallbackCategory);
       syncCategoryToBrowserSupabase(fallbackCategory).catch(() => {});
       await saveAuditLogToFirestore({
@@ -821,15 +896,21 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           if (!res.ok) {
             return { success: false, error: result.error || 'Failed to delete category' };
           }
-          deleteCategoryFromFirestore(categoryId).catch(() => {});
-          deleteCategoryFromBrowserSupabase(categoryId).catch(() => {});
+          addDeletedId('atlas_deleted_category_ids', categoryId);
+          await Promise.allSettled([
+            deleteCategoryFromFirestore(categoryId),
+            deleteCategoryFromBrowserSupabase(categoryId)
+          ]);
           await refreshData();
           return { success: true };
         }
       }
 
-      await deleteCategoryFromFirestore(categoryId);
-      deleteCategoryFromBrowserSupabase(categoryId).catch(() => {});
+      addDeletedId('atlas_deleted_category_ids', categoryId);
+      await Promise.allSettled([
+        deleteCategoryFromFirestore(categoryId),
+        deleteCategoryFromBrowserSupabase(categoryId)
+      ]);
       setCategories((prev) => prev.filter((c) => c.id !== categoryId));
       return { success: true };
     } catch (e: any) {
@@ -910,24 +991,32 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           if (!res.ok) {
             return { success: false, error: result.error || 'Failed to delete product' };
           }
+          addDeletedId('atlas_deleted_product_ids', productId);
           if (result.archived) {
             const existing = products.find((p) => p.id === productId);
             if (existing) {
               const archived = { ...existing, is_active: 0, updated_at: new Date().toISOString() };
-              saveProductToFirestore(archived).catch(() => {});
-              syncProductToBrowserSupabase(archived).catch(() => {});
+              await Promise.allSettled([
+                saveProductToFirestore(archived),
+                syncProductToBrowserSupabase(archived)
+              ]);
             }
           } else {
-            deleteProductFromFirestore(productId).catch(() => {});
-            deleteProductFromBrowserSupabase(productId).catch(() => {});
+            await Promise.allSettled([
+              deleteProductFromFirestore(productId),
+              deleteProductFromBrowserSupabase(productId)
+            ]);
           }
           await refreshData();
           return { success: true, archived: result.archived, deleted: result.deleted };
         }
       }
 
-      await deleteProductFromFirestore(productId);
-      deleteProductFromBrowserSupabase(productId).catch(() => {});
+      addDeletedId('atlas_deleted_product_ids', productId);
+      await Promise.allSettled([
+        deleteProductFromFirestore(productId),
+        deleteProductFromBrowserSupabase(productId)
+      ]);
       setProducts((prev) => prev.filter((p) => p.id !== productId));
       return { success: true, deleted: true };
     } catch (e: any) {
@@ -986,9 +1075,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       return { success: false, error: 'Admin sign-in is required to save settings.' };
     }
     try {
-      const cleanPayload: Record<string, string> = {};
+      const nowIso = new Date().toISOString();
+      const cleanPayload: Record<string, string> = { updated_at: nowIso };
       for (const [k, v] of Object.entries(newSettings)) {
-        if (v !== undefined && v !== null) {
+        if (k !== 'updated_at' && v !== undefined && v !== null) {
           cleanPayload[k] = String(v);
         }
       }
@@ -1008,7 +1098,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           }
           const merged = { ...settings, ...cleanPayload };
           setSettings(merged);
-          saveSettingsToFirestore(merged).catch(() => {});
+          try {
+            localStorage.setItem('atlas_cached_settings', JSON.stringify(merged));
+          } catch {
+            // Ignore storage error
+          }
+          await saveSettingsToFirestore(merged);
           await refreshData();
           return { success: true };
         }
@@ -1016,6 +1111,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
       const merged = { ...settings, ...cleanPayload };
       await saveSettingsToFirestore(merged);
+      try {
+        localStorage.setItem('atlas_cached_settings', JSON.stringify(merged));
+      } catch {
+        // Ignore storage error
+      }
       await saveAuditLogToFirestore({
         id: `aud-${Date.now()}`,
         user_id: currentUser?.id || 'usr-wamamaye',
@@ -1024,7 +1124,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         entity_type: 'settings',
         entity_id: 'storefront',
         details: 'Updated storefront identity, address, logo, and frontend settings',
-        created_at: new Date().toISOString()
+        created_at: nowIso
       }).catch(() => {});
       setSettings(merged);
       return { success: true };

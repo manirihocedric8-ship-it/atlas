@@ -23,7 +23,24 @@ import crypto from 'node:crypto';
 const { Router } = express;
 export const apiRouter = Router();
 
-const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+function getOrCreateSessionSecret(): string {
+  if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
+  const secretFile = path.resolve(process.cwd(), 'data', '.session_secret');
+  try {
+    if (fs.existsSync(secretFile)) {
+      const existing = fs.readFileSync(secretFile, 'utf8').trim();
+      if (existing.length >= 32) return existing;
+    }
+    fs.mkdirSync(path.dirname(secretFile), { recursive: true });
+    const generated = crypto.randomBytes(32).toString('hex');
+    fs.writeFileSync(secretFile, generated, { mode: 0o600 });
+    return generated;
+  } catch {
+    return crypto.randomBytes(32).toString('hex');
+  }
+}
+
+const SESSION_SECRET = getOrCreateSessionSecret();
 
 interface SessionUser {
   userId: string;
@@ -1897,10 +1914,13 @@ apiRouter.get('/settings', (_req: Request, res: Response) => {
 });
 
 apiRouter.put('/settings', requireAuth, requireRole('admin'), (req: Request, res: Response) => {
-  const entries = Object.entries(req.body);
+  const entries = Object.entries(req.body || {});
   const stmt = db.prepare('INSERT OR REPLACE INTO business_settings (key, value) VALUES (?, ?)');
   for (const [k, v] of entries) {
     stmt.run(k, String(v));
+  }
+  if (!entries.some(([k]) => k === 'updated_at')) {
+    stmt.run('updated_at', new Date().toISOString());
   }
   const user = (req as any).user;
   logAudit(user.userId, user.fullName, 'UPDATE_SETTINGS', 'business_settings', 'all', 'Updated business settings');

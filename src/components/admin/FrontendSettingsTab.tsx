@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Save,
   Upload,
@@ -20,8 +20,9 @@ interface FrontendSettingsTabProps {
 
 export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settings, onSaved }) => {
   const { saveSettings, uploadImage } = useApp();
+  const isDirtyRef = useRef(false);
 
-  const [formData, setFormData] = useState<BusinessSettings>({
+  const [formData, setFormDataState] = useState<BusinessSettings>({
     business_name: settings.business_name || 'Atlas Store Ltd',
     owner_name: settings.owner_name || 'Mwizerwa Lambert (Chez Lambert Wamamaye ku Kiranguzo)',
     logo_text: settings.logo_text || 'ATLAS STORE LTD',
@@ -75,8 +76,15 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
     admin_emails: settings.admin_emails || 'atlasstoreltd@gmail.com, lambertmwizerwa95@gmail.com, xedrixhuzo@gmail.com'
   });
 
+  const setFormData: React.Dispatch<React.SetStateAction<BusinessSettings>> = (updater) => {
+    isDirtyRef.current = true;
+    setFormDataState(updater);
+  };
+
   useEffect(() => {
-    setFormData((prev) => ({ ...prev, ...settings }));
+    if (!isDirtyRef.current) {
+      setFormDataState((prev) => ({ ...prev, ...settings }));
+    }
   }, [settings]);
 
   const [saving, setSaving] = useState(false);
@@ -107,6 +115,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
       else setUploadingBanner(false);
 
       if (res.success && res.url) {
+        isDirtyRef.current = true;
         setFormData((prev) => ({ ...prev, [targetKey]: res.url }));
       } else {
         setError(res.error || 'Upload failed');
@@ -125,6 +134,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
       setError(res.error || 'Failed to save changes');
       return;
     }
+    isDirtyRef.current = false;
     onSaved();
   };
 
