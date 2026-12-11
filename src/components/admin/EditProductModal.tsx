@@ -95,8 +95,8 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
-      <div className="relative w-full max-w-2xl bg-[#0D1524] border border-[#233554] rounded-2xl shadow-2xl p-6 text-white space-y-4 my-8">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+      <div className="relative w-full max-w-2xl bg-[#0D1524] border border-[#233554] rounded-2xl shadow-2xl p-4 sm:p-6 text-white space-y-4 my-4 sm:my-8">
         <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
           <div>
             <h3 className="font-bold text-base">Edit Product Details</h3>

@@ -1,6 +1,6 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 import supabaseConfig from '../../supabase-config.json';
-import { Order } from '../types/index.ts';
+import { Order, Product, Category } from '../types/index.ts';
 
 let browserSupabase: SupabaseClient | null = null;
 
@@ -25,6 +25,114 @@ export function getBrowserSupabase(): SupabaseClient | null {
     });
   }
   return browserSupabase;
+}
+
+export async function fetchProductsFromBrowserSupabase(activeOnly = false): Promise<Product[]> {
+  const supabase = getBrowserSupabase();
+  if (!supabase) return [];
+  try {
+    let query = supabase
+      .from('products')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(300);
+    if (activeOnly) {
+      query = query.neq('is_active', 0);
+    }
+    const { data, error } = await query;
+    if (error || !data) return [];
+    return data as Product[];
+  } catch {
+    return [];
+  }
+}
+
+export async function syncProductToBrowserSupabase(product: Product): Promise<void> {
+  const supabase = getBrowserSupabase();
+  if (!supabase) return;
+  try {
+    await supabase.from('products').upsert(
+      {
+        id: product.id,
+        sku: product.sku,
+        barcode: product.barcode || null,
+        name: product.name,
+        description: product.description || '',
+        category_id: product.category_id,
+        category_name: product.category_name || null,
+        brand: product.brand || 'Atlas',
+        purchase_cost: Number(product.purchase_cost) || 0,
+        selling_price: Number(product.selling_price) || 0,
+        stock_quantity: Number(product.stock_quantity) || 0,
+        min_stock_level: Number(product.min_stock_level) || 5,
+        image_url: product.image_url || '/assets/images/prod_electric_cooker_1792663327882.jpg',
+        is_featured: product.is_featured ? 1 : 0,
+        is_active: product.is_active === 0 ? 0 : 1,
+        store_id: product.store_id || null,
+        store_name: product.store_name || null,
+        created_at: product.created_at || new Date().toISOString(),
+        updated_at: product.updated_at || new Date().toISOString()
+      },
+      { onConflict: 'id' }
+    );
+  } catch {
+    // Gracefully skip if Supabase products table has not been provisioned yet
+  }
+}
+
+export async function deleteProductFromBrowserSupabase(productId: string): Promise<void> {
+  const supabase = getBrowserSupabase();
+  if (!supabase) return;
+  try {
+    await supabase.from('products').delete().eq('id', productId);
+  } catch {
+    // Ignore missing table
+  }
+}
+
+export async function fetchCategoriesFromBrowserSupabase(): Promise<Category[]> {
+  const supabase = getBrowserSupabase();
+  if (!supabase) return [];
+  try {
+    const { data, error } = await supabase
+      .from('categories')
+      .select('*')
+      .order('name', { ascending: true });
+    if (error || !data) return [];
+    return data as Category[];
+  } catch {
+    return [];
+  }
+}
+
+export async function syncCategoryToBrowserSupabase(category: Category): Promise<void> {
+  const supabase = getBrowserSupabase();
+  if (!supabase) return;
+  try {
+    await supabase.from('categories').upsert(
+      {
+        id: category.id,
+        name: category.name,
+        slug: category.slug,
+        description: category.description || '',
+        created_at: category.created_at || new Date().toISOString(),
+        updated_at: new Date().toISOString()
+      },
+      { onConflict: 'id' }
+    );
+  } catch {
+    // Gracefully skip if Supabase categories table is missing
+  }
+}
+
+export async function deleteCategoryFromBrowserSupabase(categoryId: string): Promise<void> {
+  const supabase = getBrowserSupabase();
+  if (!supabase) return;
+  try {
+    await supabase.from('categories').delete().eq('id', categoryId);
+  } catch {
+    // Ignore missing table
+  }
 }
 
 export async function syncCheckoutToBrowserSupabase(order: Order): Promise<{ ok: boolean; error?: string }> {

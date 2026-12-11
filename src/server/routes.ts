@@ -5,7 +5,11 @@ import {
   syncCheckoutToSupabase,
   updateOrderStatusInSupabase,
   fetchOrdersFromSupabase,
-  fetchOrderWithItemsFromSupabase
+  fetchOrderWithItemsFromSupabase,
+  syncCategoryToServerSupabase,
+  deleteCategoryInServerSupabase,
+  syncProductToServerSupabase,
+  deleteProductInServerSupabase
 } from './supabase.ts';
 import type {
   SupabaseOrderRecord,
@@ -433,6 +437,7 @@ apiRouter.post('/categories', requireAuth, requireRole('admin', 'manager', 'whol
     };
 
     logAudit(user?.userId || null, user?.fullName || 'Store Admin', 'CREATE_CATEGORY', 'categories', id, `Created category ${trimmedName}`);
+    syncCategoryToServerSupabase(created).catch(() => {});
     res.status(201).json({ ...created, category: created });
   } catch (err: any) {
     res.status(400).json({ error: err.message || 'Failed to create category' });
@@ -483,6 +488,9 @@ apiRouter.put('/categories/:id', requireAuth, requireRole('admin', 'manager'), (
     `).get(id);
 
     logAudit(user?.userId || null, user?.fullName || 'Admin', 'UPDATE_CATEGORY', 'categories', id, `Updated category to "${trimmedName}"`);
+    if (updated) {
+      syncCategoryToServerSupabase(updated as any).catch(() => {});
+    }
     res.json({ success: true, category: updated });
   } catch (err: any) {
     res.status(400).json({ error: err.message || 'Failed to update category' });
@@ -505,6 +513,7 @@ apiRouter.delete('/categories/:id', requireAuth, requireRole('admin', 'manager')
     }
 
     logAudit(user?.userId || null, user?.fullName || 'Store Admin', 'DELETE_CATEGORY', 'categories', id, `Deleted empty category ${id}`);
+    deleteCategoryInServerSupabase(id).catch(() => {});
     res.json({ success: true, id });
   } catch (err: any) {
     res.status(400).json({ error: err.message || 'Failed to delete category' });
@@ -600,7 +609,7 @@ apiRouter.get('/products/:id', (req: Request, res: Response) => {
 
 apiRouter.post('/products', requireAuth, requireRole('admin', 'manager', 'wholesaler'), (req: Request, res: Response) => {
   const {
-    name, sku, barcode, category_id, brand, description,
+    id: providedId, name, sku, barcode, category_id, category_name, brand, description,
     purchase_cost, selling_price, initial_stock, min_stock_level,
     is_featured, image_url, store_id
   } = req.body;
@@ -609,7 +618,7 @@ apiRouter.post('/products', requireAuth, requireRole('admin', 'manager', 'wholes
     return res.status(400).json({ error: 'Name, SKU, category, and selling price are required' });
   }
 
-  const id = `prod-${Date.now()}`;
+  const id = (typeof providedId === 'string' && providedId.trim()) || `prod-${Date.now()}`;
   const now = new Date().toISOString();
   const user = (req as any).user;
   const stock = Number(initial_stock) || 0;
@@ -619,6 +628,19 @@ apiRouter.post('/products', requireAuth, requireRole('admin', 'manager', 'wholes
 
   db.exec('BEGIN TRANSACTION');
   try {
+    const existingCat = db.prepare('SELECT id FROM categories WHERE id = ?').get(category_id) as any;
+    if (!existingCat) {
+      const catLabel = (typeof category_name === 'string' && category_name.trim()) || category_id.replace(/^cat-/, '').replace(/-/g, ' ') || 'General Appliances';
+      const catSlug = catLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || category_id;
+      db.prepare('INSERT OR IGNORE INTO categories (id, name, slug, description, created_at) VALUES (?, ?, ?, ?, ?)').run(
+        category_id,
+        catLabel,
+        catSlug,
+        '',
+        now
+      );
+    }
+
     db.prepare(`
       INSERT INTO products (
         id, name, sku, barcode, category_id, brand, description,
@@ -651,8 +673,11 @@ apiRouter.post('/products', requireAuth, requireRole('admin', 'manager', 'wholes
       LEFT JOIN categories c ON p.category_id = c.id
       LEFT JOIN wholesale_stores s ON p.store_id = s.id
       WHERE p.id = ?
-    `).get(id);
+    `).get(id) as any;
     logAudit(user.userId, user.fullName, 'CREATE_PRODUCT', 'products', id, `Created product ${name} (SKU: ${sku}) with ${stock} initial units`);
+    if (createdProduct) {
+      syncProductToServerSupabase(createdProduct).catch(() => {});
+    }
     res.status(201).json({ id, name, sku, stock_quantity: stock, store_id: assignedStoreId, product: createdProduct });
   } catch (err: any) {
     db.exec('ROLLBACK');
@@ -742,6 +767,9 @@ apiRouter.put('/products/:id', requireAuth, requireRole('admin', 'manager', 'who
     `).get(id);
 
     logAudit(user.userId, user.fullName, 'UPDATE_PRODUCT', 'products', id, `Updated product "${name || existing.name}" (SKU: ${sku || existing.sku})`);
+    if (updatedProduct) {
+      syncProductToServerSupabase(updatedProduct as any).catch(() => {});
+    }
     res.json({ success: true, id, product: updatedProduct });
   } catch (err: any) {
     db.exec('ROLLBACK');
@@ -764,12 +792,15 @@ apiRouter.delete('/products/:id', requireAuth, requireRole('admin', 'manager'), 
 
     if ((orderRefs?.count || 0) > 0 || (poRefs?.count || 0) > 0) {
       db.prepare('UPDATE products SET is_active = 0, updated_at = ? WHERE id = ?').run(new Date().toISOString(), id);
+      const archivedProd = db.prepare('SELECT * FROM products WHERE id = ?').get(id) as any;
+      if (archivedProd) syncProductToServerSupabase(archivedProd).catch(() => {});
       logAudit(user.userId, user.fullName, 'ARCHIVE_PRODUCT', 'products', id, `Archived product "${existing.name}" (linked to past orders)`);
       return res.json({ success: true, id, archived: true });
     }
 
     db.prepare('DELETE FROM inventory_movements WHERE product_id = ?').run(id);
     db.prepare('DELETE FROM products WHERE id = ?').run(id);
+    deleteProductInServerSupabase(id).catch(() => {});
     logAudit(user.userId, user.fullName, 'DELETE_PRODUCT', 'products', id, `Deleted product "${existing.name}" (SKU: ${existing.sku})`);
     res.json({ success: true, id, deleted: true });
   } catch (err: any) {

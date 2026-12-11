@@ -4,7 +4,6 @@ import {
   ShoppingCart,
   Search,
   ShieldCheck,
-  MessageCircle,
   User,
   Globe
 } from 'lucide-react';
@@ -46,9 +45,6 @@ export const Header: React.FC<HeaderProps> = ({
   } = useApp();
 
   const theme = getThemeTokens(settings.theme_preset);
-  const whatsappNum = (settings.whatsapp || settings.phone || '250784712373').startsWith('250')
-    ? (settings.whatsapp || settings.phone || '250784712373').replace(/[^0-9]/g, '')
-    : `250${(settings.whatsapp || settings.phone || '0784712373').replace(/^0/, '').replace(/[^0-9]/g, '')}`;
 
   const goHomeAndScrollToCatalog = () => {
     setCurrentView('store');
@@ -67,8 +63,8 @@ export const Header: React.FC<HeaderProps> = ({
       )}
 
       {/* Main E-Commerce Shopping Bar */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
-        <div className="flex items-center justify-between gap-3 md:gap-6">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-2.5 sm:py-3">
+        <div className="flex items-center justify-between gap-2 sm:gap-3 md:gap-6 min-w-0">
           {/* Brand Logo */}
           <button
             onClick={() => {
@@ -78,24 +74,24 @@ export const Header: React.FC<HeaderProps> = ({
               setSearchQuery('');
               window.scrollTo({ top: 0, behavior: 'smooth' });
             }}
-            className="flex items-center gap-2.5 text-left shrink-0 group cursor-pointer"
+            className="flex items-center gap-2 sm:gap-2.5 text-left min-w-0 flex-1 md:flex-initial md:shrink-0 group cursor-pointer"
           >
             {settings.logo_url ? (
               <img
                 src={settings.logo_url}
                 alt={settings.logo_text || 'Atlas Store Ltd'}
-                className="w-10 h-10 rounded-xl object-contain bg-white border border-slate-200 p-0.5 shadow-sm group-hover:scale-105 transition-transform"
+                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-contain bg-white border border-slate-200 p-0.5 shadow-sm group-hover:scale-105 transition-transform shrink-0"
               />
             ) : (
-              <div className={`w-10 h-10 rounded-xl ${theme.brandGradient} text-white flex items-center justify-center font-extrabold shadow-sm group-hover:scale-105 transition-transform`}>
-                <ShoppingBag className="w-5 h-5 text-white" />
+              <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl ${theme.brandGradient} text-white flex items-center justify-center font-extrabold shadow-sm group-hover:scale-105 transition-transform shrink-0`}>
+                <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
               </div>
             )}
-            <div>
-              <div className={`text-lg sm:text-xl font-extrabold tracking-tight text-slate-900 ${theme.brandHoverText} transition-colors leading-tight`}>
+            <div className="min-w-0 flex-1">
+              <div className={`text-sm sm:text-lg lg:text-xl font-extrabold tracking-tight text-slate-900 ${theme.brandHoverText} transition-colors leading-tight truncate`}>
                 {settings.logo_text || 'ATLAS STORE LTD'}
               </div>
-              <div className={`text-[10px] uppercase font-bold tracking-widest ${theme.brandSubtext}`}>
+              <div className={`text-[9px] sm:text-[10px] uppercase font-bold tracking-normal sm:tracking-widest ${theme.brandSubtext} truncate`}>
                 {settings.logo_subtext || 'CHEZ LAMBERT WAMAMAYE KU KIRANGUZO'}
               </div>
             </div>
@@ -148,10 +144,10 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
 
           {/* Right Action Icons: Language Switcher, Account, Notification Bell, WhatsApp & Cart */}
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             {/* Bilingual Switcher: English / Kinyarwanda */}
             <div
-              className="flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-extrabold"
+              className="flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-[10px] sm:text-[11px] font-extrabold"
               role="group"
               aria-label="Language Selector"
             >
@@ -159,7 +155,7 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => setLanguage('en')}
-                className={`px-2 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                className={`px-1.5 sm:px-2 py-1 sm:py-1.5 rounded-lg transition-colors cursor-pointer ${
                   language === 'en'
                     ? 'bg-white text-slate-900 shadow-2xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -171,7 +167,7 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => setLanguage('rw')}
-                className={`px-2 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                className={`px-1.5 sm:px-2 py-1 sm:py-1.5 rounded-lg transition-colors cursor-pointer ${
                   language === 'rw'
                     ? 'bg-[#FF5000] text-white shadow-2xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -238,22 +234,10 @@ export const Header: React.FC<HeaderProps> = ({
               }}
             />
 
-            {/* Direct WhatsApp Ordering Button */}
-            <a
-              href={`https://wa.me/${whatsappNum}?text=Hello%20Atlas%20Store%2C%20I%20am%20looking%20to%20order%20appliances%20for%20delivery%20in%20Kigali.`}
-              target="_blank"
-              rel="noreferrer"
-              className="hidden xl:flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold transition-colors"
-              title={t.orderWhatsApp}
-            >
-              <MessageCircle className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span className="font-bold">{t.whatsappLabel}</span>
-            </a>
-
             {/* Shopping Cart Button with Live Counter & RWF Amount */}
             <button
               onClick={() => setIsCartOpen(true)}
-              className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs transition-all shadow-sm cursor-pointer group"
+              className="flex items-center gap-2 sm:gap-2.5 px-2.5 sm:px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs transition-all shadow-sm cursor-pointer group shrink-0"
               title={t.cart}
             >
               <div className="relative">

@@ -118,7 +118,7 @@ const MainAppContent: React.FC = () => {
   }, [products]);
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] text-slate-800 flex flex-col font-sans selection:bg-orange-500 selection:text-white">
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#F8FAFC] text-slate-800 flex flex-col font-sans selection:bg-orange-500 selection:text-white">
       {/* 1. Streamlined Header with Search, Auth, Notifications & Cart */}
       <Header
         currentView={currentView}
@@ -139,30 +139,26 @@ const MainAppContent: React.FC = () => {
       ) : (
         <main className="flex-1">
           {/* 2. PROMINENT PRODUCT CATALOG DIRECTLY ON HOMEPAGE */}
-          <section id="catalog" className="py-6 sm:py-8 bg-white border-b border-slate-200">
-            <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-6">
+          <section id="catalog" className="py-5 sm:py-8 bg-white border-b border-slate-200">
+            <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 space-y-5 sm:space-y-6">
               {/* Section Title & Sort Controls */}
-              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-                <div>
+              <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 sm:gap-4">
+                <div className="min-w-0">
                   <div className={`hidden items-center gap-1.5 px-3 py-1 rounded-full ${theme.badgeSoft} text-xs font-extrabold uppercase tracking-wider mb-2`}>
                     <Sparkles className={`w-3.5 h-3.5 ${theme.heroIcon}`} />
                     <span>{language === 'en' && settings.catalog_badge ? settings.catalog_badge : t.catalogBadge}</span>
                   </div>
-                  <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                  <h2 className="text-xl sm:text-3xl font-extrabold text-slate-900 tracking-tight break-words">
                     {selectedCategory === 'all'
                       ? (language === 'en' && settings.catalog_title ? settings.catalog_title : t.allAppliancesTitle)
                       : categories.find((c) => c.id === selectedCategory)?.name || t.filteredProductsTitle}
                   </h2>
-                  <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                    {t.showingLabel} {filteredProducts.length} {filteredProducts.length === 1 ? t.verifiedItem : t.verifiedItems}{' '}
-                    {language === 'en' && settings.catalog_subtitle ? `· ${settings.catalog_subtitle}` : `· ${t.catalogSubtitleDefault}`}
-                  </p>
                 </div>
 
                 {/* Sort dropdown */}
                 <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
                   <div className="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 shadow-2xs">
-                    <ArrowUpDown className="w-4 h-4 text-slate-500" />
+                    <ArrowUpDown className="w-4 h-4 text-slate-500 shrink-0" />
                     <span className="text-xs text-slate-500 font-medium">{t.sortLabel}</span>
                     <select
                       value={sortBy}
@@ -179,13 +175,13 @@ const MainAppContent: React.FC = () => {
               </div>
 
               {/* Category Segmented Quick Filter Tabs */}
-              <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
+              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 pb-1">
                 <button
                   onClick={() => {
                     setSelectedCategory('all');
                     setSearchQuery('');
                   }}
-                  className={`px-4 py-2 text-xs font-black rounded-full whitespace-nowrap transition-all cursor-pointer ${
+                  className={`px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs font-black rounded-full transition-all cursor-pointer ${
                     selectedCategory === 'all'
                       ? theme.pillActive
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
@@ -202,7 +198,7 @@ const MainAppContent: React.FC = () => {
                         setSelectedCategory(c.id);
                         setSearchQuery('');
                       }}
-                      className={`px-4 py-2 text-xs font-black rounded-full whitespace-nowrap transition-all cursor-pointer ${
+                      className={`px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs font-black rounded-full transition-all cursor-pointer ${
                         selectedCategory === c.id
                           ? theme.pillActive
                           : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
@@ -253,7 +249,7 @@ const MainAppContent: React.FC = () => {
                   )}
                 </div>
               ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4.5">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-4.5">
                   {filteredProducts.map((product) => (
                     <ProductCard
                       key={product.id}
@@ -268,8 +264,8 @@ const MainAppContent: React.FC = () => {
 
           {/* 3. Deals of the Week / Flash Deals Banner */}
           {settings.show_deals_section !== 'false' && dealProducts.length > 0 && (
-            <section id="deals" className={`py-10 lg:py-14 ${theme.dealsBg}`}>
-              <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <section id="deals" className={`py-8 lg:py-14 ${theme.dealsBg}`}>
+              <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
                 <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-6 gap-4">
                   <div>
                     <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full ${theme.badgeSolid} text-xs font-black uppercase tracking-wider`}>
@@ -287,7 +283,7 @@ const MainAppContent: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4.5">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-4.5">
                   {dealProducts.map((product) => (
                     <ProductCard
                       key={product.id}

@@ -41,7 +41,9 @@ import {
 import {
   fetchOrdersFromBrowserSupabase,
   syncCheckoutToBrowserSupabase,
-  updateOrderStatusInBrowserSupabase
+  updateOrderStatusInBrowserSupabase,
+  fetchProductsFromBrowserSupabase,
+  syncProductToBrowserSupabase
 } from '../../services/supabaseClient.ts';
 
 interface AdminDashboardProps {
@@ -148,10 +150,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
         }
       };
 
-      const [statsRes, prodsRes, ordRes, suppRes, purRes, custRes, inqRes, movRes, audRes] = await Promise.all([
+      const [statsRes, prodsRes, fsProducts, sbProducts, ordRes, fsOrders, sbOrders, suppRes, purRes, custRes, inqRes, movRes, audRes] = await Promise.all([
         safeApiFetch('/api/reports/overview'),
         safeApiFetch('/api/products?activeOnly=false'),
+        getFirestoreProducts().catch(() => [] as Product[]),
+        fetchProductsFromBrowserSupabase(false).catch(() => [] as Product[]),
         safeApiFetch('/api/orders'),
+        getFirestoreOrders().catch(() => [] as Order[]),
+        fetchOrdersFromBrowserSupabase().catch(() => [] as Order[]),
         safeApiFetch('/api/suppliers'),
         safeApiFetch('/api/purchases'),
         safeApiFetch('/api/customers'),
@@ -160,37 +166,40 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
         safeApiFetch('/api/reports/audit-logs')
       ]);
 
-      let resolvedProducts: Product[] = [];
-      if (prodsRes && prodsRes.ok) {
-        resolvedProducts = await prodsRes.json();
-      } else {
-        const fsProducts = await getFirestoreProducts();
-        resolvedProducts = fsProducts.length > 0 ? fsProducts : contextProducts;
-      }
-      setProductsList(resolvedProducts);
-
-      let resolvedOrders: Order[] = [];
-      if (ordRes && ordRes.ok) {
-        resolvedOrders = await ordRes.json();
-      } else {
-        const [fsOrders, sbOrders] = await Promise.all([
-          getFirestoreOrders(),
-          fetchOrdersFromBrowserSupabase()
-        ]);
-        const mergedMap = new Map<string, Order>();
-        for (const o of sbOrders) {
-          if (o?.id) mergedMap.set(o.id, o);
-        }
-        for (const o of fsOrders) {
-          if (o?.id) {
-            const existing = mergedMap.get(o.id);
-            mergedMap.set(o.id, existing ? { ...existing, ...o } : o);
+      const apiProducts: Product[] = prodsRes && prodsRes.ok ? await prodsRes.json().catch(() => []) : [];
+      const prodMap = new Map<string, Product>();
+      for (const sourceList of [sbProducts, fsProducts, apiProducts]) {
+        if (!Array.isArray(sourceList)) continue;
+        for (const p of sourceList) {
+          if (!p?.id) continue;
+          const prev = prodMap.get(p.id);
+          if (!prev) {
+            prodMap.set(p.id, p);
+          } else {
+            const prevTime = new Date(prev.updated_at || prev.created_at || 0).getTime();
+            const nextTime = new Date(p.updated_at || p.created_at || 0).getTime();
+            prodMap.set(p.id, nextTime >= prevTime ? { ...prev, ...p } : { ...p, ...prev });
           }
         }
-        resolvedOrders = Array.from(mergedMap.values()).sort(
-          (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
-        );
       }
+      const resolvedProducts: Product[] = Array.from(prodMap.values()).sort(
+        (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
+      );
+      setProductsList(resolvedProducts.length > 0 ? resolvedProducts : contextProducts);
+
+      const apiOrders: Order[] = ordRes && ordRes.ok ? await ordRes.json().catch(() => []) : [];
+      const mergedOrdMap = new Map<string, Order>();
+      for (const sourceList of [sbOrders, fsOrders, apiOrders]) {
+        if (!Array.isArray(sourceList)) continue;
+        for (const o of sourceList) {
+          if (!o?.id) continue;
+          const existing = mergedOrdMap.get(o.id);
+          mergedOrdMap.set(o.id, existing ? { ...existing, ...o } : o);
+        }
+      }
+      const resolvedOrders: Order[] = Array.from(mergedOrdMap.values()).sort(
+        (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
+      );
       setOrdersList(resolvedOrders);
 
       if (suppRes && suppRes.ok) setSuppliersList(await suppRes.json());
@@ -515,30 +524,30 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
   });
 
   return (
-    <div className="min-h-screen bg-[#070D18] text-slate-100 flex flex-col">
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#070D18] text-slate-100 flex flex-col">
       {/* Top Bar for Admin */}
-      <div className="bg-[#0B1320] border-b border-[#1E2E48] px-4 sm:px-6 py-3 flex items-center justify-between">
-        <div className="flex items-center gap-3">
+      <div className="bg-[#0B1320] border-b border-[#1E2E48] px-3 sm:px-6 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button
             onClick={onBackToStore}
-            className="p-1.5 rounded-lg bg-[#142033] hover:bg-[#1E2E48] text-slate-300 hover:text-white transition-colors flex items-center gap-1.5 text-xs font-semibold"
+            className="p-1.5 sm:px-2.5 rounded-lg bg-[#142033] hover:bg-[#1E2E48] text-slate-300 hover:text-white transition-colors flex items-center gap-1.5 text-xs font-semibold shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Storefront</span>
           </button>
-          <span className="text-slate-500 font-light">/</span>
-          <span className="font-bold text-white text-sm tracking-tight flex items-center gap-2">
-            <span>Atlas Store Management</span>
-            <span className="text-[11px] font-mono px-2 py-0.5 rounded bg-[#E5890A]/10 text-[#E5890A] border border-[#E5890A]/30 font-bold uppercase">
+          <span className="text-slate-500 font-light hidden sm:inline">/</span>
+          <span className="font-bold text-white text-xs sm:text-sm tracking-tight flex items-center gap-1.5 sm:gap-2 min-w-0 truncate">
+            <span className="truncate">Atlas Management</span>
+            <span className="text-[10px] sm:text-[11px] font-mono px-1.5 sm:px-2 py-0.5 rounded bg-[#E5890A]/10 text-[#E5890A] border border-[#E5890A]/30 font-bold uppercase shrink-0">
               {currentUser?.role || 'admin'}
             </span>
           </span>
         </div>
 
-        <div className="flex items-center gap-3 text-xs">
-          <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-950/60 border border-emerald-800/60 text-emerald-300 text-[11px] font-mono">
+        <div className="flex items-center gap-2 sm:gap-3 text-xs shrink-0">
+          <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-950/60 border border-emerald-800/60 text-emerald-300 text-[11px] font-mono">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span>Firebase: atlasstore-6fcc0</span>
+            <span>Firestore + Supabase Sync</span>
           </div>
 
           <button
@@ -568,9 +577,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
       </div>
 
       {/* Main Body with Sidebar Navigation */}
-      <div className="flex-1 flex flex-col md:flex-row">
+      <div className="flex-1 flex flex-col md:flex-row min-w-0 w-full">
         {/* Sidebar Nav */}
-        <div className="w-full md:w-64 bg-[#091120] border-r border-[#1E2E48] p-3 space-y-1 shrink-0">
+        <div className="w-full md:w-64 bg-[#091120] border-b md:border-b-0 md:border-r border-[#1E2E48] p-2.5 sm:p-3 grid grid-cols-2 sm:grid-cols-3 md:flex md:flex-col gap-1.5 md:gap-1 shrink-0">
           <button
             onClick={() => setActiveTab('overview')}
             className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
@@ -757,7 +766,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
         </div>
 
         {/* Content Pane */}
-        <div className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto space-y-6">
+        <div className="flex-1 min-w-0 p-3 sm:p-6 lg:p-8 overflow-y-auto overflow-x-hidden space-y-6">
           {/* Notifications */}
           {errorMsg && (
             <div className="p-3.5 rounded-xl bg-rose-950/80 border border-rose-800 text-rose-200 text-xs flex items-center justify-between">
@@ -1445,9 +1454,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
           {activeTab === 'products' && (
             <div className="space-y-6">
               {/* Action Bar */}
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
-                <div className="flex items-center gap-3 flex-1 max-w-lg">
-                  <div className="relative flex-1">
+              <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1 max-w-xl">
+                  <div className="relative flex-1 min-w-0">
                     <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
                     <input
                       type="text"
@@ -1470,7 +1479,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                   </select>
                 </div>
 
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     onClick={handleExportCSV}
                     className="px-3 py-2 rounded-xl bg-[#142033] hover:bg-[#1E2E48] text-slate-200 text-xs font-medium flex items-center gap-1.5 transition-colors border border-[#233554]"
@@ -2585,7 +2594,7 @@ const AddProductModal: React.FC<{
   const [name, setName] = useState('');
   const [sku, setSku] = useState(`ATL-${Math.floor(100 + Math.random() * 900)}`);
   const [barcode, setBarcode] = useState(`6009800${Math.floor(10000 + Math.random() * 90000)}`);
-  const [categoryId, setCategoryId] = useState(categories[0]?.id || '');
+  const [categoryId, setCategoryId] = useState(categories[0]?.id || 'cat-kitchen');
   const [showNewCat, setShowNewCat] = useState(false);
   const [newCatName, setNewCatName] = useState('');
   const [addingCat, setAddingCat] = useState(false);
@@ -2600,6 +2609,12 @@ const AddProductModal: React.FC<{
   const [isFeatured, setIsFeatured] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if ((!categoryId || !categories.some((c) => c.id === categoryId)) && categories[0]?.id) {
+      setCategoryId(categories[0].id);
+    }
+  }, [categories, categoryId]);
 
   const handleUploadPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -2663,26 +2678,35 @@ const AddProductModal: React.FC<{
     setError('');
     setSubmitting(true);
 
-    const saveCloudProduct = async () => {
-      const newProd: Product = {
-        id: `prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        sku: sku.trim(),
-        barcode: barcode.trim(),
-        name: name.trim(),
-        description: description.trim(),
-        category_id: categoryId || 'cat-kitchen',
-        brand: brand.trim() || 'Atlas',
-        purchase_cost: Number(purchaseCost),
-        selling_price: Number(sellingPrice),
-        stock_quantity: Number(initialStock),
-        min_stock_level: Number(minStock),
-        image_url: imageUrl,
-        is_featured: isFeatured ? 1 : 0,
-        is_active: 1,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString()
-      };
+    const resolvedCatId = categoryId || categories[0]?.id || 'cat-kitchen';
+    const resolvedCatName = categories.find((c) => c.id === resolvedCatId)?.name || 'Kitchen Appliances';
+    const nowIso = new Date().toISOString();
+    const generatedId = `prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+
+    const buildLocalProduct = (idOverride?: string): Product => ({
+      id: idOverride || generatedId,
+      sku: sku.trim(),
+      barcode: barcode.trim(),
+      name: name.trim(),
+      description: description.trim(),
+      category_id: resolvedCatId,
+      category_name: resolvedCatName,
+      brand: brand.trim() || 'Atlas',
+      purchase_cost: Number(purchaseCost) || 0,
+      selling_price: Number(sellingPrice) || 0,
+      stock_quantity: Number(initialStock) || 0,
+      min_stock_level: Number(minStock) || 5,
+      image_url: imageUrl,
+      is_featured: isFeatured ? 1 : 0,
+      is_active: 1,
+      created_at: nowIso,
+      updated_at: nowIso
+    });
+
+    const saveCloudProduct = async (productOverride?: Product) => {
+      const newProd = productOverride || buildLocalProduct();
       await saveProductToFirestore(newProd);
+      syncProductToBrowserSupabase(newProd).catch(() => {});
       await saveAuditLogToFirestore({
         id: `log-${Date.now()}`,
         user_name: 'Admin',
@@ -2691,7 +2715,7 @@ const AddProductModal: React.FC<{
         entity_id: newProd.id,
         details: `Created product ${newProd.name} (SKU: ${newProd.sku})`,
         created_at: new Date().toISOString()
-      });
+      }).catch(() => {});
     };
 
     try {
@@ -2709,16 +2733,18 @@ const AddProductModal: React.FC<{
           Authorization: `Bearer ${authToken}`
         },
         body: JSON.stringify({
+          id: generatedId,
           name: name.trim(),
           sku: sku.trim(),
           barcode: barcode.trim(),
-          category_id: categoryId,
+          category_id: resolvedCatId,
+          category_name: resolvedCatName,
           brand: brand.trim(),
           description: description.trim(),
-          purchase_cost: Number(purchaseCost),
-          selling_price: Number(sellingPrice),
-          initial_stock: Number(initialStock),
-          min_stock_level: Number(minStock),
+          purchase_cost: Number(purchaseCost) || 0,
+          selling_price: Number(sellingPrice) || 0,
+          initial_stock: Number(initialStock) || 0,
+          min_stock_level: Number(minStock) || 5,
           is_featured: isFeatured,
           image_url: imageUrl
         })
@@ -2732,9 +2758,7 @@ const AddProductModal: React.FC<{
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
-      if (data.product) {
-        await saveProductToFirestore(data.product);
-      }
+      await saveCloudProduct(data.product || buildLocalProduct(data.id));
       onAdded();
     } catch (err: any) {
       if (err?.message?.includes('Failed to fetch') || err?.message?.includes('Unexpected token')) {
@@ -2749,8 +2773,8 @@ const AddProductModal: React.FC<{
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
-      <div className="relative w-full max-w-2xl bg-[#0D1524] border border-[#233554] rounded-2xl shadow-2xl p-6 text-white space-y-4 my-8">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+      <div className="relative w-full max-w-2xl bg-[#0D1524] border border-[#233554] rounded-2xl shadow-2xl p-4 sm:p-6 text-white space-y-4 my-4 sm:my-8">
         <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
           <h3 className="font-bold text-base">Register New Product</h3>
           <button onClick={onClose}><X className="w-5 h-5 text-slate-400 hover:text-white" /></button>
@@ -3022,10 +3046,13 @@ const AdjustStockModal: React.FC<{
 
     const adjustCloudStock = async () => {
       const updatedStock = Math.max(0, product.stock_quantity + actualDelta);
-      await saveProductToFirestore({
+      const updatedProd = {
         ...product,
-        stock_quantity: updatedStock
-      });
+        stock_quantity: updatedStock,
+        updated_at: new Date().toISOString()
+      };
+      await saveProductToFirestore(updatedProd);
+      syncProductToBrowserSupabase(updatedProd).catch(() => {});
       await saveAuditLogToFirestore({
         id: `log-${Date.now()}`,
         user_name: 'Admin',
@@ -3068,6 +3095,7 @@ const AdjustStockModal: React.FC<{
 
       const data = await res.json();
       if (!res.ok) throw new Error(data.error);
+      await adjustCloudStock();
       onAdjusted();
     } catch (err: any) {
       if (err?.message?.includes('Failed to fetch') || err?.message?.includes('Unexpected token')) {

@@ -48,19 +48,19 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-xs overflow-y-auto">
-      <div className="relative w-full max-w-4xl bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden my-8">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-6 bg-black/60 backdrop-blur-xs overflow-y-auto">
+      <div className="relative w-full max-w-4xl bg-white border border-slate-200 rounded-2xl shadow-2xl overflow-hidden my-4 sm:my-8">
         {/* Close Button */}
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 z-10 p-2 text-slate-500 hover:text-slate-900 rounded-full bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
+          className="absolute top-3 right-3 sm:top-4 sm:right-4 z-10 p-2 text-slate-500 hover:text-slate-900 rounded-full bg-slate-100 hover:bg-slate-200 transition-colors cursor-pointer"
         >
           <X className="w-5 h-5" />
         </button>
 
         <div className="grid grid-cols-1 md:grid-cols-2">
           {/* Left Column: Product Image & Badges */}
-          <div className="bg-slate-50 p-6 sm:p-8 flex flex-col justify-between items-center relative border-b md:border-b-0 md:border-r border-slate-200">
+          <div className="bg-slate-50 p-4 sm:p-8 flex flex-col justify-between items-center relative border-b md:border-b-0 md:border-r border-slate-200">
             <div className="relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-white border border-slate-200 p-4 flex items-center justify-center shadow-xs">
               {!imageError && product.image_url ? (
                 <img
@@ -99,7 +99,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
           </div>
 
           {/* Right Column: E-Commerce Purchase Module */}
-          <div className="p-6 sm:p-8 flex flex-col justify-between space-y-5">
+          <div className="p-4 sm:p-8 flex flex-col justify-between space-y-4 sm:space-y-5 min-w-0">
             <div>
               {/* Brand and SKU */}
               <div className="flex items-center justify-between text-xs text-slate-400 mb-1.5">
@@ -191,7 +191,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
               )}
 
               {/* Add to Cart & Instant Checkout */}
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 sm:gap-3">
                 <button
                   disabled={isOutOfStock}
                   onClick={handleAddToCart}

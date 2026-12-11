@@ -39,13 +39,40 @@ import {
   saveAuditLogToFirestore
 } from '../services/firestoreSync.ts';
 import { verifyStaticAdminCredentials } from '../services/authService.ts';
-import { updateOrderStatusInBrowserSupabase } from '../services/supabaseClient.ts';
+import {
+  updateOrderStatusInBrowserSupabase,
+  fetchProductsFromBrowserSupabase,
+  syncProductToBrowserSupabase,
+  deleteProductFromBrowserSupabase,
+  fetchCategoriesFromBrowserSupabase,
+  syncCategoryToBrowserSupabase,
+  deleteCategoryFromBrowserSupabase
+} from '../services/supabaseClient.ts';
 import {
   trackPageView,
   playCartAlertChime,
   playOrderAlertChime,
   triggerWebBrowserNotification
 } from '../services/visitorTracking.ts';
+
+function mergeEntitiesById<T extends { id: string; updated_at?: string; created_at?: string }>(...lists: T[][]): T[] {
+  const map = new Map<string, T>();
+  for (const list of lists) {
+    if (!Array.isArray(list)) continue;
+    for (const item of list) {
+      if (!item || !item.id) continue;
+      const prev = map.get(item.id);
+      if (!prev) {
+        map.set(item.id, item);
+      } else {
+        const prevTime = new Date(prev.updated_at || prev.created_at || 0).getTime();
+        const nextTime = new Date(item.updated_at || item.created_at || 0).getTime();
+        map.set(item.id, nextTime >= prevTime ? { ...prev, ...item } : { ...item, ...prev });
+      }
+    }
+  }
+  return Array.from(map.values());
+}
 
 async function compressDataUrlForCloud(dataUrl: string, maxDim = 760, quality = 0.78): Promise<string> {
   if (typeof document === 'undefined' || !dataUrl.startsWith('data:image/')) return dataUrl;
@@ -320,58 +347,54 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     []
   );
 
-  // Fetch initial data (Express API first, with seamless Firestore fallback for static hosting like Netlify)
+  // Fetch & merge storefront data across Express SQLite, Firebase Firestore, and Supabase
   const refreshData = useCallback(async () => {
     try {
       setIsLoading(true);
       const safeFetch = (url: string) => fetch(url).catch(() => null);
-      const [prodRes, catRes, promoRes, setRes, storeRes, fsSettings] = await Promise.all([
-        safeFetch('/api/products?activeOnly=true'),
+      const [
+        prodRes,
+        fsProducts,
+        sbProducts,
+        catRes,
+        fsCategories,
+        sbCategories,
+        promoRes,
+        setRes,
+        storeRes,
+        fsSettings
+      ] = await Promise.all([
+        safeFetch('/api/products?activeOnly=false'),
+        getFirestoreProducts().catch(() => [] as Product[]),
+        fetchProductsFromBrowserSupabase(false).catch(() => [] as Product[]),
         safeFetch('/api/categories'),
+        getFirestoreCategories().catch(() => [] as Category[]),
+        fetchCategoriesFromBrowserSupabase().catch(() => [] as Category[]),
         safeFetch('/api/marketing/promotions'),
         safeFetch('/api/settings'),
         safeFetch('/api/wholesale/stores'),
         getFirestoreSettings().catch(() => null)
       ]);
 
-      if (prodRes && prodRes.ok) {
-        const loadedProducts = await prodRes.json();
-        if (Array.isArray(loadedProducts) && loadedProducts.length > 0) {
-          setProducts(loadedProducts);
-        } else {
-          const fsProds = await getFirestoreProducts();
-          setProducts(fsProds.filter((p) => p.is_active !== 0));
-        }
-      } else {
-        const fsProds = await getFirestoreProducts();
-        setProducts(fsProds.filter((p) => p.is_active !== 0));
-      }
+      const apiProducts: Product[] = prodRes && prodRes.ok ? await prodRes.json().catch(() => []) : [];
+      const mergedProducts = mergeEntitiesById<Product>(sbProducts, fsProducts, apiProducts)
+        .filter((p) => p.is_active !== 0)
+        .sort((a, b) => {
+          const featDiff = (b.is_featured || 0) - (a.is_featured || 0);
+          if (featDiff !== 0) return featDiff;
+          return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+        });
+      setProducts(mergedProducts);
 
-      if (catRes && catRes.ok) {
-        const loadedCategories: Category[] = await catRes.json();
-        setCategories(loadedCategories);
-        seedCategoriesToFirestoreIfEmpty(loadedCategories.length > 0 ? loadedCategories : initialCategories);
+      const apiCategories: Category[] = catRes && catRes.ok ? await catRes.json().catch(() => []) : [];
+      let mergedCategories = mergeEntitiesById<Category>(sbCategories, fsCategories, apiCategories)
+        .sort((a, b) => a.name.localeCompare(b.name));
 
-        getFirestoreCategories()
-          .then((fsCats) => {
-            if (fsCats.length === 0) return;
-            const localIds = new Set(loadedCategories.map((c) => c.id));
-            const missing = fsCats.filter((c) => !localIds.has(c.id));
-            if (missing.length > 0) {
-              const merged = [...loadedCategories, ...missing].sort((a, b) => a.name.localeCompare(b.name));
-              setCategories(merged);
-            }
-          })
-          .catch(() => {});
-      } else {
-        const fsCats = await getFirestoreCategories();
-        if (fsCats.length > 0) {
-          setCategories(fsCats.sort((a, b) => a.name.localeCompare(b.name)));
-        } else {
-          setCategories(initialCategories);
-          seedCategoriesToFirestoreIfEmpty(initialCategories);
-        }
+      if (mergedCategories.length === 0) {
+        mergedCategories = initialCategories;
+        seedCategoriesToFirestoreIfEmpty(initialCategories).catch(() => {});
       }
+      setCategories(mergedCategories);
 
       if (promoRes && promoRes.ok) {
         setPromotions(await promoRes.json());
@@ -642,27 +665,21 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       return { success: false, error: 'Please sign in as Admin to upload images.' };
     }
     try {
+      const compressed = await compressDataUrlForCloud(dataUrl, 760, 0.78);
       if (!authToken.startsWith('cloud-session-')) {
-        const res = await fetch('/api/upload', {
+        // Also archive upload on backend if Express is available, while keeping portable URL for cloud sync
+        fetch('/api/upload', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${authToken}`
           },
-          body: JSON.stringify({ dataUrl, folder })
-        });
-        if (res.status !== 404) {
-          const result = await res.json();
-          if (!res.ok) {
-            return { success: false, error: result.error || 'Image upload failed' };
-          }
-          return { success: true, url: result.url };
-        }
+          body: JSON.stringify({ dataUrl: compressed, folder })
+        }).catch(() => {});
       }
-      const compressed = await compressDataUrlForCloud(dataUrl);
       return { success: true, url: compressed };
     } catch {
-      const compressed = await compressDataUrlForCloud(dataUrl);
+      const compressed = await compressDataUrlForCloud(dataUrl, 760, 0.78);
       return { success: true, url: compressed };
     }
   };
@@ -710,12 +727,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             created_at: result.created_at || new Date().toISOString()
           };
           saveCategoryToFirestore(createdCategory).catch(() => {});
+          syncCategoryToBrowserSupabase(createdCategory).catch(() => {});
           await refreshData();
           return { success: true, category: createdCategory };
         }
       }
 
       await saveCategoryToFirestore(fallbackCategory);
+      syncCategoryToBrowserSupabase(fallbackCategory).catch(() => {});
       await saveAuditLogToFirestore({
         id: `aud-${Date.now()}`,
         user_id: currentUser?.id || 'usr-wamamaye',
@@ -759,6 +778,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           }
           if (result.category) {
             saveCategoryToFirestore(result.category).catch(() => {});
+            syncCategoryToBrowserSupabase(result.category).catch(() => {});
           }
           await refreshData();
           return { success: true, category: result.category };
@@ -775,6 +795,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         created_at: existing?.created_at || new Date().toISOString()
       };
       await saveCategoryToFirestore(updated);
+      syncCategoryToBrowserSupabase(updated).catch(() => {});
       setCategories((prev) => prev.map((c) => (c.id === categoryId ? updated : c)));
       return { success: true, category: updated };
     } catch (e: any) {
@@ -801,12 +822,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             return { success: false, error: result.error || 'Failed to delete category' };
           }
           deleteCategoryFromFirestore(categoryId).catch(() => {});
+          deleteCategoryFromBrowserSupabase(categoryId).catch(() => {});
           await refreshData();
           return { success: true };
         }
       }
 
       await deleteCategoryFromFirestore(categoryId);
+      deleteCategoryFromBrowserSupabase(categoryId).catch(() => {});
       setCategories((prev) => prev.filter((c) => c.id !== categoryId));
       return { success: true };
     } catch (e: any) {
@@ -838,6 +861,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           }
           if (result.product) {
             saveProductToFirestore(result.product).catch(() => {});
+            syncProductToBrowserSupabase(result.product).catch(() => {});
           }
           await refreshData();
           return { success: true, product: result.product };
@@ -848,6 +872,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       if (!existing) return { success: false, error: 'Product not found' };
       const updatedProd: Product = { ...existing, ...data, updated_at: new Date().toISOString() };
       await saveProductToFirestore(updatedProd);
+      syncProductToBrowserSupabase(updatedProd).catch(() => {});
       await saveAuditLogToFirestore({
         id: `aud-${Date.now()}`,
         user_id: currentUser?.id || 'usr-wamamaye',
@@ -888,10 +913,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           if (result.archived) {
             const existing = products.find((p) => p.id === productId);
             if (existing) {
-              saveProductToFirestore({ ...existing, is_active: 0 }).catch(() => {});
+              const archived = { ...existing, is_active: 0, updated_at: new Date().toISOString() };
+              saveProductToFirestore(archived).catch(() => {});
+              syncProductToBrowserSupabase(archived).catch(() => {});
             }
           } else {
             deleteProductFromFirestore(productId).catch(() => {});
+            deleteProductFromBrowserSupabase(productId).catch(() => {});
           }
           await refreshData();
           return { success: true, archived: result.archived, deleted: result.deleted };
@@ -899,6 +927,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       }
 
       await deleteProductFromFirestore(productId);
+      deleteProductFromBrowserSupabase(productId).catch(() => {});
       setProducts((prev) => prev.filter((p) => p.id !== productId));
       return { success: true, deleted: true };
     } catch (e: any) {

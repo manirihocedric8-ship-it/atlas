@@ -23,10 +23,10 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onViewDetails
   return (
     <div
       onClick={() => onViewDetails(product)}
-      className="group relative bg-white rounded-xl border border-slate-200 hover:border-[#FF5000] hover:shadow-xl transition-all duration-200 cursor-pointer flex flex-col justify-between overflow-hidden"
+      className="min-w-0 w-full group relative bg-white rounded-xl border border-slate-200 hover:border-[#FF5000] hover:shadow-xl transition-all duration-200 cursor-pointer flex flex-col justify-between overflow-hidden"
     >
       {/* 1. Image Stage with Atlas Store Badges */}
-      <div className="relative aspect-square w-full bg-[#F9FAFB] overflow-hidden flex items-center justify-center p-3 border-b border-slate-100">
+      <div className="relative aspect-square w-full bg-[#F9FAFB] overflow-hidden flex items-center justify-center p-2 sm:p-3 border-b border-slate-100">
         {!imageError && product.image_url ? (
           <img
             src={product.image_url}
@@ -83,12 +83,12 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onViewDetails
       </div>
 
       {/* 2. Product Information Area (Clean Atlas Store style: Title & Price only on Home Page) */}
-      <div className="p-3.5 flex-1 flex flex-col justify-between">
-        <div>
+      <div className="p-2.5 sm:p-3.5 flex-1 flex flex-col justify-between min-w-0">
+        <div className="min-w-0">
           {/* Brand Header */}
-          <div className="flex items-center justify-between text-[11px] text-slate-400 uppercase font-semibold mb-1">
-            <span className="text-[#FF5000] truncate max-w-[120px]">{product.brand}</span>
-            <span className="font-mono text-[10px] text-slate-400">{product.sku}</span>
+          <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[11px] text-slate-400 uppercase font-semibold mb-1 min-w-0">
+            <span className="text-[#FF5000] truncate">{product.brand}</span>
+            <span className="font-mono text-[9px] sm:text-[10px] text-slate-400 truncate shrink-0 max-w-[45%]">{product.sku}</span>
           </div>
 
           {/* Wholesale Store Badge if uploaded by wholesale partner */}
@@ -115,16 +115,16 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onViewDetails
         </div>
 
         {/* 3. Price Only on Home Page (Cart & WhatsApp actions appear inside the small Product Detail modal view) */}
-        <div className="pt-2 border-t border-slate-100 flex items-baseline justify-between gap-2">
-          <div>
-            <div className="text-base sm:text-lg font-black text-[#FF5000] font-mono tabular-nums leading-tight">
+        <div className="pt-2 border-t border-slate-100 flex items-baseline justify-between gap-1.5 min-w-0">
+          <div className="min-w-0">
+            <div className="text-sm sm:text-lg font-black text-[#FF5000] font-mono tabular-nums leading-tight truncate">
               {formatRWF(product.selling_price)}
             </div>
-            <div className="text-[11px] text-slate-400 line-through font-mono">
+            <div className="text-[10px] sm:text-[11px] text-slate-400 line-through font-mono truncate">
               {formatRWF(originalPrice)}
             </div>
           </div>
-          <span className="text-[10px] font-semibold text-slate-400 group-hover:text-[#FF5000] transition-colors">
+          <span className="text-[10px] font-semibold text-slate-400 group-hover:text-[#FF5000] transition-colors shrink-0">
             {t.viewLabel}
           </span>
         </div>

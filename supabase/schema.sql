@@ -1,5 +1,36 @@
--- Atlas Store Ltd — Supabase PostgreSQL Checkout Schema
+-- Atlas Store Ltd — Supabase PostgreSQL Merged Storefront & Checkout Schema
 -- Run this script once in Supabase Dashboard -> SQL Editor for project: atlasstore (xoigslxtypoxpvgxvocr)
+
+CREATE TABLE IF NOT EXISTS public.categories (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  slug TEXT NOT NULL,
+  description TEXT DEFAULT '',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.products (
+  id TEXT PRIMARY KEY,
+  sku TEXT NOT NULL,
+  barcode TEXT,
+  name TEXT NOT NULL,
+  description TEXT DEFAULT '',
+  category_id TEXT NOT NULL DEFAULT 'cat-kitchen',
+  category_name TEXT,
+  brand TEXT DEFAULT 'Atlas',
+  purchase_cost BIGINT NOT NULL DEFAULT 0,
+  selling_price BIGINT NOT NULL DEFAULT 0,
+  stock_quantity INTEGER NOT NULL DEFAULT 0,
+  min_stock_level INTEGER NOT NULL DEFAULT 5,
+  image_url TEXT NOT NULL DEFAULT '/assets/images/prod_electric_cooker_1792663327882.jpg',
+  is_featured INTEGER NOT NULL DEFAULT 0,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  store_id TEXT,
+  store_name TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
 CREATE TABLE IF NOT EXISTS public.customers (
   id TEXT PRIMARY KEY,
@@ -62,15 +93,40 @@ CREATE TABLE IF NOT EXISTS public.order_items (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE INDEX IF NOT EXISTS idx_products_category_id ON public.products (category_id);
+CREATE INDEX IF NOT EXISTS idx_products_updated_at ON public.products (updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_orders_created_at ON public.orders (created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_orders_order_number ON public.orders (order_number);
 CREATE INDEX IF NOT EXISTS idx_orders_customer_phone ON public.orders (customer_phone);
 CREATE INDEX IF NOT EXISTS idx_order_items_order_id ON public.order_items (order_id);
 
--- Enable Row Level Security and allow storefront checkout inserts & reads
+-- Grant schema and table permissions to anon and authenticated roles
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+GRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated;
+
+-- Enable Row Level Security and allow storefront & admin sync
+ALTER TABLE public.categories ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.customers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.orders ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.order_items ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow storefront category access" ON public.categories;
+CREATE POLICY "Allow storefront category access"
+  ON public.categories
+  FOR ALL
+  TO anon, authenticated
+  USING (true)
+  WITH CHECK (true);
+
+DROP POLICY IF EXISTS "Allow storefront product access" ON public.products;
+CREATE POLICY "Allow storefront product access"
+  ON public.products
+  FOR ALL
+  TO anon, authenticated
+  USING (true)
+  WITH CHECK (true);
 
 DROP POLICY IF EXISTS "Allow checkout customer upsert" ON public.customers;
 CREATE POLICY "Allow checkout customer upsert"
