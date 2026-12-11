@@ -243,7 +243,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     try {
       const cached = localStorage.getItem('atlas_cached_settings');
       if (cached) {
-        return { ...initialSettings, ...JSON.parse(cached) };
+        const parsed = { ...initialSettings, ...JSON.parse(cached) };
+        const cleared = localStorage.getItem('atlas_custom_logo_cleared') === '1';
+        if (!parsed.logo_url && !cleared) {
+          parsed.logo_url = '/assets/aistudio/image_6d7a2e61.jpg';
+        }
+        return parsed;
       }
     } catch {
       // Ignore storage error
@@ -485,6 +490,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           fsSettings && fsTime >= apiTime
             ? { ...initialSettings, ...(apiSettings || {}), ...fsSettings }
             : { ...initialSettings, ...(fsSettings || {}), ...(apiSettings || {}) };
+        const logoExplicitlyCleared =
+          typeof localStorage !== 'undefined' && localStorage.getItem('atlas_custom_logo_cleared') === '1';
+        if (!resolvedSettings.logo_url && !logoExplicitlyCleared) {
+          resolvedSettings.logo_url = '/assets/aistudio/image_6d7a2e61.jpg';
+        }
         setSettings(resolvedSettings);
         try {
           localStorage.setItem('atlas_cached_settings', JSON.stringify(resolvedSettings));

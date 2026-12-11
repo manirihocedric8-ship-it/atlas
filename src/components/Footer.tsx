@@ -91,8 +91,15 @@ export const Footer: React.FC<FooterProps> = () => {
 
         {/* Bottom Copyright & Language Bar */}
         <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="text-[11px] text-slate-400 text-center sm:text-left">
-            © {new Date().getFullYear()} {settings.business_name || 'Atlas Store Ltd'} — {settings.owner_name || 'Mwizerwa Lambert'}. {t.allRightsReserved}
+          <div className="flex items-center gap-2.5 text-[11px] text-slate-400 text-center sm:text-left">
+            <img
+              src={settings.logo_url || '/assets/aistudio/image_6d7a2e61.jpg'}
+              alt={settings.business_name || 'Atlas Store Ltd'}
+              className="w-7 h-7 rounded-lg object-contain bg-white p-0.5 shrink-0"
+            />
+            <span>
+              © {new Date().getFullYear()} {settings.business_name || 'Atlas Store Ltd'} — {settings.owner_name || 'Mwizerwa Lambert'}. {t.allRightsReserved}
+            </span>
           </div>
 
           <div className="flex items-center gap-1.5 bg-slate-800 px-2.5 py-1 rounded-lg border border-slate-700 shrink-0">

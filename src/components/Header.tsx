@@ -1,6 +1,5 @@
 import React from 'react';
 import {
-  ShoppingBag,
   ShoppingCart,
   Search,
   ShieldCheck,
@@ -76,17 +75,11 @@ export const Header: React.FC<HeaderProps> = ({
             }}
             className="flex items-center gap-2 sm:gap-2.5 text-left min-w-0 flex-1 md:flex-initial md:shrink-0 group cursor-pointer"
           >
-            {settings.logo_url ? (
-              <img
-                src={settings.logo_url}
-                alt={settings.logo_text || 'Atlas Store Ltd'}
-                className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl object-contain bg-white border border-slate-200 p-0.5 shadow-sm group-hover:scale-105 transition-transform shrink-0"
-              />
-            ) : (
-              <div className={`w-9 h-9 sm:w-10 sm:h-10 rounded-xl ${theme.brandGradient} text-white flex items-center justify-center font-extrabold shadow-sm group-hover:scale-105 transition-transform shrink-0`}>
-                <ShoppingBag className="w-4 h-4 sm:w-5 sm:h-5 text-white" />
-              </div>
-            )}
+            <img
+              src={settings.logo_url || '/assets/aistudio/image_6d7a2e61.jpg'}
+              alt={settings.logo_text || 'Atlas Store Ltd'}
+              className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl object-contain bg-white border border-slate-200 shadow-sm group-hover:scale-105 transition-transform shrink-0"
+            />
             <div className="min-w-0 flex-1">
               <div className={`text-sm sm:text-lg lg:text-xl font-extrabold tracking-tight text-slate-900 ${theme.brandHoverText} transition-colors leading-tight truncate`}>
                 {settings.logo_text || 'ATLAS STORE LTD'}

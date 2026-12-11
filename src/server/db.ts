@@ -340,6 +340,20 @@ export function initDatabase() {
   ensureAdminAccount();
   seedVisitorData();
   syncApplianceCatalog();
+  ensureWebsiteLogoApplied();
+}
+
+function ensureWebsiteLogoApplied() {
+  const getStmt = db.prepare('SELECT value FROM business_settings WHERE key = ?');
+  const setStmt = db.prepare('INSERT OR REPLACE INTO business_settings (key, value) VALUES (?, ?)');
+  const done = getStmt.get('atlas_logo_applied_v1') as { value?: string } | undefined;
+  if (done?.value === '1') return;
+
+  const existingLogo = getStmt.get('logo_url') as { value?: string } | undefined;
+  if (!existingLogo?.value || !existingLogo.value.trim()) {
+    setStmt.run('logo_url', '/assets/aistudio/image_6d7a2e61.jpg');
+  }
+  setStmt.run('atlas_logo_applied_v1', '1');
 }
 
 function ensureAdminAccount() {
@@ -520,6 +534,7 @@ function seedInitialData() {
     delivery_fee_upcountry: '6000',
     logo_text: 'ATLAS STORE LTD',
     logo_subtext: 'CHEZ LAMBERT WAMAMAYE KU KIRANGUZO',
+    logo_url: '/assets/aistudio/image_6d7a2e61.jpg',
     momo_merchant_code: '*182*8*1*0784712373#',
     momo_number: '0784712373',
     momo_name: 'Mwizerwa Lambert / Atlas Store Ltd',

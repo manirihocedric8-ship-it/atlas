@@ -546,6 +546,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
           </button>
           <span className="text-slate-500 font-light hidden sm:inline">/</span>
           <span className="font-bold text-white text-xs sm:text-sm tracking-tight flex items-center gap-1.5 sm:gap-2 min-w-0 truncate">
+            <img
+              src={settings.logo_url || '/assets/aistudio/image_6d7a2e61.jpg'}
+              alt={settings.logo_text || 'Atlas Store Ltd'}
+              className="w-6 h-6 rounded-md object-contain bg-white p-0.5 shrink-0"
+            />
             <span className="truncate">Atlas Management</span>
             <span className="text-[10px] sm:text-[11px] font-mono px-1.5 sm:px-2 py-0.5 rounded bg-[#E5890A]/10 text-[#E5890A] border border-[#E5890A]/30 font-bold uppercase shrink-0">
               {currentUser?.role || 'admin'}

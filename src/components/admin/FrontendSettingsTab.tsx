@@ -27,7 +27,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
     owner_name: settings.owner_name || 'Mwizerwa Lambert (Chez Lambert Wamamaye ku Kiranguzo)',
     logo_text: settings.logo_text || 'ATLAS STORE LTD',
     logo_subtext: settings.logo_subtext || 'CHEZ LAMBERT WAMAMAYE KU KIRANGUZO',
-    logo_url: settings.logo_url || '',
+    logo_url: settings.logo_url || '/assets/aistudio/image_6d7a2e61.jpg',
     tagline: settings.tagline || 'Home Living, Kitchen & Commercial Equipment in Kigali',
     tin_number: settings.tin_number || '108922340',
     phone: settings.phone || '0784712373',
@@ -116,6 +116,13 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
 
       if (res.success && res.url) {
         isDirtyRef.current = true;
+        if (targetKey === 'logo_url') {
+          try {
+            localStorage.removeItem('atlas_custom_logo_cleared');
+          } catch {
+            // Ignore storage failure
+          }
+        }
         setFormData((prev) => ({ ...prev, [targetKey]: res.url }));
       } else {
         setError(res.error || 'Upload failed');
@@ -192,7 +199,14 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
               {formData.logo_url && (
                 <button
                   type="button"
-                  onClick={() => setFormData({ ...formData, logo_url: '' })}
+                  onClick={() => {
+                    try {
+                      localStorage.setItem('atlas_custom_logo_cleared', '1');
+                    } catch {
+                      // Ignore storage failure
+                    }
+                    setFormData({ ...formData, logo_url: '' });
+                  }}
                   className="p-1.5 rounded-lg bg-rose-950 text-rose-300 hover:bg-rose-900 cursor-pointer"
                   title="Remove custom logo"
                 >

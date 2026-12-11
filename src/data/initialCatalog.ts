@@ -39,6 +39,7 @@ export const initialSettings: BusinessSettings = {
   owner_name: 'Mwizerwa Lambert (Chez Lambert Wamamaye ku Kiranguzo)',
   logo_text: 'ATLAS STORE LTD',
   logo_subtext: 'CHEZ LAMBERT WAMAMAYE KU KIRANGUZO',
+  logo_url: '/assets/aistudio/image_6d7a2e61.jpg',
   tagline: 'Your Trusted Hardware, Kitchenware & Home Appliances Store',
   phone: '0784712373',
   secondary_phone: '0787392648',

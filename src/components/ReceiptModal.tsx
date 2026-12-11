@@ -69,15 +69,13 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ order, onClose }) =>
         <div className="p-8 space-y-6 text-slate-100 print:text-black print:p-0">
           {/* Business Header */}
           <div className="text-center space-y-1 pb-4 border-b border-[#233554] print:border-slate-300">
-            {settings.logo_url && (
-              <div className="flex justify-center mb-2">
-                <img
-                  src={settings.logo_url}
-                  alt={settings.business_name || 'Atlas Store'}
-                  className="h-12 w-auto max-w-[160px] object-contain rounded-lg bg-white p-1"
-                />
-              </div>
-            )}
+            <div className="flex justify-center mb-2">
+              <img
+                src={settings.logo_url || '/assets/aistudio/image_6d7a2e61.jpg'}
+                alt={settings.business_name || 'Atlas Store'}
+                className="h-12 w-auto max-w-[160px] object-contain rounded-lg bg-white p-1"
+              />
+            </div>
             <h2 className="text-xl font-bold tracking-tight text-white print:text-black">
               {settings.business_name || 'ATLAS STORE LTD'}
             </h2>
