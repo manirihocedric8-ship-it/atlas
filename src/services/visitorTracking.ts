@@ -437,9 +437,11 @@ export function generateWhatsAppCustomerTrackingUrl(details: {
 }): string {
   const clientPhone = normalizeRwandaWhatsApp(details.customerPhone);
   const stageLabels: Record<string, string> = {
-    order_placed: 'Order Received & Queued',
-    confirmed: 'Confirmed & Being Packed at Atlas Store Ltd',
-    out_for_delivery: 'Out for Delivery to your Location',
+    pending: 'Pending Confirmation at Atlas Store Ltd',
+    order_placed: 'Pending Confirmation at Atlas Store Ltd',
+    confirmed: 'Confirmed by Atlas Store Ltd',
+    preparing: 'Preparing & Packing Your Order',
+    out_for_delivery: 'Out for Delivery to Your Location',
     delivered: 'Delivered & Completed',
     cancelled: 'Cancelled'
   };

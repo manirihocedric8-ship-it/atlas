@@ -9,7 +9,8 @@ import {
   onSnapshot, 
   query, 
   orderBy, 
-  limit 
+  limit,
+  where
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../firebase.ts';
 import { Product, Category, WholesaleStore, CartNotification, Order, OrderNotification, BusinessSettings, AuditLog } from '../types/index.ts';
@@ -403,6 +404,25 @@ export async function getFirestoreOrderById(orderId: string): Promise<Order | nu
     return null;
   } catch (error) {
     handleFirestoreError(error, OperationType.READ, `${ORDERS_COLLECTION}/${orderId}`);
+    return null;
+  }
+}
+
+export async function getFirestoreOrderByNumber(orderNumber: string): Promise<Order | null> {
+  try {
+    const q = query(
+      collection(db, ORDERS_COLLECTION),
+      where('order_number', '==', orderNumber.trim().toUpperCase()),
+      limit(1)
+    );
+    const snap = await getDocs(q);
+    if (!snap.empty) {
+      const d = snap.docs[0];
+      return { id: d.id, ...d.data() } as Order;
+    }
+    return null;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.READ, ORDERS_COLLECTION);
     return null;
   }
 }

@@ -323,11 +323,17 @@ export function initDatabase() {
     // Column already exists
   }
 
-  // Ensure tracking columns in orders
+  // Ensure tracking & Rwanda delivery location columns in orders
   for (const colDef of [
     "tracking_stage TEXT DEFAULT 'order_placed'",
     'tracking_notes TEXT',
-    'tracking_updated_at TEXT'
+    'tracking_updated_at TEXT',
+    'sector TEXT',
+    'cell TEXT',
+    'village TEXT',
+    'delivery_lat REAL',
+    'delivery_lng REAL',
+    'distance_km REAL'
   ]) {
     try {
       db.exec(`ALTER TABLE orders ADD COLUMN ${colDef};`);

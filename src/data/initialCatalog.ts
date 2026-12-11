@@ -62,6 +62,11 @@ export const initialSettings: BusinessSettings = {
   feature_2_sub: '(MTN MoMo: 0784712373 / 0787392648)',
   feature_4_title: 'Mateus Showroom Kigali',
   feature_4_sub: '(Cartier Mateus · Legacy Mateus Bldg F1 Room 04)',
+  delivery_fee_kigali: '2500',
+  delivery_fee_upcountry: '6000',
+  delivery_free_radius_km: '3',
+  delivery_per_km_rate: '300',
+  delivery_zone_fees_json: '{}',
   admin_emails: 'atlasstoreltd@gmail.com, lambertmwizerwa95@gmail.com, xedrixhuzo@gmail.com'
 };
 

@@ -86,6 +86,12 @@
         "customer_email": { "type": "string" },
         "delivery_address": { "type": "string" },
         "district": { "type": "string" },
+        "sector": { "type": "string" },
+        "cell": { "type": "string" },
+        "village": { "type": "string" },
+        "delivery_lat": { "type": "number" },
+        "delivery_lng": { "type": "number" },
+        "distance_km": { "type": "number" },
         "order_type": { "type": "string" },
         "payment_method": { "type": "string" },
         "payment_status": { "type": "string" },
@@ -176,7 +182,7 @@
     },
     "StoreSettings": {
       "title": "StoreSettings",
-      "description": "Editable storefront branding, logo, address, owner, social links, and frontend sections configuration",
+      "description": "Editable storefront branding, logo, address, owner, delivery zone rates, and frontend sections configuration",
       "type": "object",
       "properties": {
         "business_name": { "type": "string" },
@@ -194,6 +200,11 @@
         "x_handle": { "type": "string" },
         "address": { "type": "string" },
         "opening_hours": { "type": "string" },
+        "delivery_fee_kigali": { "type": "string" },
+        "delivery_fee_upcountry": { "type": "string" },
+        "delivery_per_km_rate": { "type": "string" },
+        "delivery_free_radius_km": { "type": "string" },
+        "delivery_zone_fees_json": { "type": "string" },
         "theme_preset": { "type": "string" },
         "admin_emails": { "type": "string" },
         "updated_at": { "type": "string" }

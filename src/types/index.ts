@@ -122,6 +122,12 @@ export interface Order {
   customer_email?: string;
   delivery_address: string;
   district: string;
+  sector?: string;
+  cell?: string;
+  village?: string;
+  delivery_lat?: number;
+  delivery_lng?: number;
+  distance_km?: number;
   order_type: 'in_store' | 'online_delivery';
   payment_method: 'cash' | 'momo' | 'airtel' | 'bank_transfer' | 'card';
   payment_status: 'pending' | 'partial' | 'paid' | 'refunded';
@@ -133,7 +139,7 @@ export interface Order {
   total_amount: number;
   amount_paid: number;
   notes?: string;
-  tracking_stage?: 'order_placed' | 'confirmed' | 'out_for_delivery' | 'delivered' | 'cancelled';
+  tracking_stage?: 'order_placed' | 'pending' | 'confirmed' | 'preparing' | 'out_for_delivery' | 'delivered' | 'cancelled';
   tracking_notes?: string;
   tracking_updated_at?: string;
   created_by?: string;
@@ -258,6 +264,9 @@ export interface BusinessSettings {
   tax_rate_percent?: string;
   delivery_fee_kigali?: string;
   delivery_fee_upcountry?: string;
+  delivery_per_km_rate?: string;
+  delivery_free_radius_km?: string;
+  delivery_zone_fees_json?: string;
   logo_text?: string;
   logo_subtext?: string;
   logo_url?: string;

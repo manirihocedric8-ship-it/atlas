@@ -1010,7 +1010,9 @@ apiRouter.get('/orders/:id', async (req: Request, res: Response) => {
 apiRouter.post('/orders', async (req: Request, res: Response) => {
   const {
     customer_id, customer_name, customer_phone, customer_email,
-    delivery_address, district, order_type, payment_method,
+    delivery_address, district, sector, cell, village,
+    delivery_lat, delivery_lng, distance_km,
+    order_type, payment_method,
     items, notes, discount_amount, delivery_fee, checkout_date
   } = req.body;
 
@@ -1076,23 +1078,31 @@ apiRouter.post('/orders', async (req: Request, res: Response) => {
     const amountPaid = paymentStatus === 'paid' ? totalAmount : 0;
     const resolvedAddress = delivery_address || (isPos ? 'In-Store Walk-in' : 'Kigali, Rwanda');
     const resolvedDistrict = district || 'Nyarugenge';
+    const resolvedSector = typeof sector === 'string' && sector.trim() ? sector.trim() : null;
+    const resolvedCell = typeof cell === 'string' && cell.trim() ? cell.trim() : null;
+    const resolvedVillage = typeof village === 'string' && village.trim() ? village.trim() : null;
+    const resolvedLat = delivery_lat !== undefined && delivery_lat !== null && Number.isFinite(Number(delivery_lat)) ? Number(delivery_lat) : null;
+    const resolvedLng = delivery_lng !== undefined && delivery_lng !== null && Number.isFinite(Number(delivery_lng)) ? Number(delivery_lng) : null;
+    const resolvedDistanceKm = distance_km !== undefined && distance_km !== null && Number.isFinite(Number(distance_km)) ? Number(distance_km) : null;
     const resolvedOrderType = order_type || 'online_delivery';
     const resolvedPaymentMethod = payment_method || 'cash';
     const resolvedNotes = notes || '';
 
-    const initialTrackingStage = isPos ? 'delivered' : 'order_placed';
+    const initialTrackingStage = isPos ? 'delivered' : 'pending';
 
     // Step 2: Insert order
     db.prepare(`
       INSERT INTO orders (
         id, order_number, customer_id, customer_name, customer_phone, customer_email,
-        delivery_address, district, order_type, payment_method, payment_status, order_status,
+        delivery_address, district, sector, cell, village, delivery_lat, delivery_lng, distance_km,
+        order_type, payment_method, payment_status, order_status,
         subtotal, discount_amount, delivery_fee, tax_amount, total_amount, amount_paid,
         notes, tracking_stage, tracking_updated_at, created_by, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?)
     `).run(
       orderId, orderNumber, customer_id || null, customer_name, customer_phone, customer_email || null,
-      resolvedAddress, resolvedDistrict,
+      resolvedAddress, resolvedDistrict, resolvedSector, resolvedCell, resolvedVillage,
+      resolvedLat, resolvedLng, resolvedDistanceKm,
       resolvedOrderType, resolvedPaymentMethod, paymentStatus, orderStatus,
       subtotal, discount, delivery, totalAmount, amountPaid, resolvedNotes, initialTrackingStage, now, createdBy, now
     );
@@ -1295,10 +1305,16 @@ apiRouter.post('/orders', async (req: Request, res: Response) => {
       order: {
         id: orderId,
         order_number: orderNumber,
+        sector: resolvedSector,
+        cell: resolvedCell,
+        village: resolvedVillage,
+        delivery_lat: resolvedLat,
+        delivery_lng: resolvedLng,
+        distance_km: resolvedDistanceKm,
         total_amount: supabaseOrderPayload?.total_amount || 0,
         payment_status: supabaseOrderPayload?.payment_status || 'pending',
         order_status: supabaseOrderPayload?.order_status || 'processing',
-        tracking_stage: supabaseOrderPayload?.tracking_stage || 'order_placed',
+        tracking_stage: supabaseOrderPayload?.tracking_stage || 'pending',
         checkout_date: now,
         items_count: supabaseOrderItems.length
       }
