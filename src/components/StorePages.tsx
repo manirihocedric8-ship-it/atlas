@@ -16,15 +16,15 @@ import { AboutSection } from './AboutSection.tsx';
 import { ContactSection } from './ContactSection.tsx';
 
 export const StorePages: React.FC = () => {
-  const { activePage, navigateToPage, settings } = useApp();
+  const { activePage, navigateToPage, settings, t } = useApp();
 
   if (activePage === 'home') return null;
 
   const pageTabs: { id: StorePage; label: string }[] = [
-    { id: 'guarantee', label: 'Atlas Store Guarantee' },
-    { id: 'feedback', label: 'Customer Feedback' },
-    { id: 'about', label: 'Retailer & Showroom' },
-    { id: 'contact', label: 'Customer Care & Direct Message' }
+    { id: 'guarantee', label: t.guaranteeLink },
+    { id: 'feedback', label: t.feedbackLink },
+    { id: 'about', label: t.aboutLink },
+    { id: 'contact', label: t.contactLink }
   ];
 
   const testimonials = [
@@ -64,7 +64,7 @@ export const StorePages: React.FC = () => {
             className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-[#FF5000] text-white text-xs font-bold transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Back to Home Products</span>
+            <span>{t.homePageLink}</span>
           </button>
 
           <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
@@ -91,13 +91,13 @@ export const StorePages: React.FC = () => {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl mx-auto text-center mb-12 space-y-2">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-100 text-orange-800 text-xs font-extrabold uppercase tracking-wider">
-                <span>The Atlas Store Guarantee</span>
+                <span>{t.guaranteeLink}</span>
               </div>
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight">
-                Why Customers in Rwanda Choose Us
+                {t.whyChooseTitle}
               </h1>
               <p className="text-sm text-slate-600">
-                Reliable retail service, authentic brand warranties, and flexible payment options across Kigali.
+                {t.whyChooseSubtitle}
               </p>
             </div>
 
@@ -168,13 +168,13 @@ export const StorePages: React.FC = () => {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl mx-auto text-center mb-12 space-y-2">
               <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-100 text-orange-800 text-xs font-extrabold uppercase tracking-wider">
-                <span>Customer Feedback</span>
+                <span>{t.feedbackLink}</span>
               </div>
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight">
-                Trusted by Homes, Cafes & Commercial Businesses
+                {t.reviewsTitle}
               </h1>
               <p className="text-sm text-slate-600">
-                Read genuine reviews from customers across Kigali who rely on Atlas Store equipment every day.
+                {t.whyChooseSubtitle}
               </p>
             </div>
 

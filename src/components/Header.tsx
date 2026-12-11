@@ -4,7 +4,8 @@ import {
   Search,
   ShieldCheck,
   MessageCircle,
-  User
+  User,
+  Globe
 } from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
 import { formatRWF } from '../utils/formatters.ts';
@@ -37,7 +38,10 @@ export const Header: React.FC<HeaderProps> = ({
     categories,
     settings,
     navigateToPage,
-    setRequestedAdminTab
+    setRequestedAdminTab,
+    language,
+    setLanguage,
+    t
   } = useApp();
 
   const theme = getThemeTokens(settings.theme_preset);
@@ -108,7 +112,7 @@ export const Header: React.FC<HeaderProps> = ({
                 }}
                 className="px-3 py-2 bg-slate-50 border-r border-slate-200 text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer max-w-[145px] truncate"
               >
-                <option value="all">All Categories</option>
+                <option value="all">{t.allCategories}</option>
                 {categories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
@@ -125,7 +129,7 @@ export const Header: React.FC<HeaderProps> = ({
                   if (currentView !== 'store') setCurrentView('store');
                   navigateToPage('home');
                 }}
-                placeholder="Search gas cylinders, cookers, blenders, fridges, balances..."
+                placeholder={t.searchPlaceholder}
                 className="flex-1 px-4 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none font-medium"
               />
 
@@ -134,22 +138,55 @@ export const Header: React.FC<HeaderProps> = ({
                 type="button"
                 onClick={goHomeAndScrollToCatalog}
                 className={`px-5 py-2 ${theme.searchBtn} text-white font-bold text-xs transition-colors flex items-center gap-1.5 cursor-pointer`}
-                title="Search Store"
+                title={t.searchBtn}
               >
                 <Search className="w-4 h-4" />
-                <span>Search</span>
+                <span>{t.searchBtn}</span>
               </button>
             </div>
           </div>
 
-          {/* Right Action Icons: Account, Notification Bell, WhatsApp & Cart */}
+          {/* Right Action Icons: Language Switcher, Account, Notification Bell, WhatsApp & Cart */}
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+            {/* Bilingual Switcher: English / Kinyarwanda */}
+            <div
+              className="flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-[11px] font-extrabold"
+              role="group"
+              aria-label="Language Selector"
+            >
+              <Globe className="w-3.5 h-3.5 text-slate-500 ml-1.5 mr-1 hidden sm:block shrink-0" />
+              <button
+                type="button"
+                onClick={() => setLanguage('en')}
+                className={`px-2 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                  language === 'en'
+                    ? 'bg-white text-slate-900 shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+                title="Switch to English"
+              >
+                EN
+              </button>
+              <button
+                type="button"
+                onClick={() => setLanguage('rw')}
+                className={`px-2 py-1.5 rounded-lg transition-colors cursor-pointer ${
+                  language === 'rw'
+                    ? 'bg-[#FF5000] text-white shadow-2xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+                title="Hindura mu Kinyarwanda"
+              >
+                RW
+              </button>
+            </div>
+
             {/* Account / Sign In / Admin Page Button */}
             {currentUser ? (
               <div className="flex items-center gap-1.5">
                 <button
                   onClick={() => setIsStaffModalOpen(true)}
-                  className="text-xs font-semibold text-emerald-700 hover:text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-2 rounded-xl flex items-center gap-1.5 cursor-pointer"
+                  className={`text-xs font-semibold text-emerald-700 hover:text-emerald-800 bg-emerald-50 border border-emerald-200 px-2.5 py-2 rounded-xl ${currentView === 'store' ? 'hidden' : 'flex'} items-center gap-1.5 cursor-pointer`}
                   title="View Account Profile"
                 >
                   <User className="w-3.5 h-3.5" />
@@ -159,12 +196,12 @@ export const Header: React.FC<HeaderProps> = ({
                 </button>
                 <button
                   onClick={() => setCurrentView(currentView === 'admin' ? 'store' : 'admin')}
-                  className="text-xs font-bold text-orange-700 hover:text-orange-800 flex items-center gap-1 bg-orange-50 border border-orange-200 px-2.5 py-2 rounded-xl cursor-pointer"
+                  className={`text-xs font-bold text-orange-700 hover:text-orange-800 ${currentView === 'store' ? 'hidden' : 'flex'} items-center gap-1 bg-orange-50 border border-orange-200 px-2.5 py-2 rounded-xl cursor-pointer`}
                   title="Open Admin Panel"
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">
-                    {currentView === 'admin' ? 'Storefront' : 'Admin'}
+                    {currentView === 'admin' ? t.storefront : t.adminPanel}
                   </span>
                 </button>
               </div>
@@ -172,20 +209,20 @@ export const Header: React.FC<HeaderProps> = ({
               <div className="flex items-center gap-1.5">
                 <button
                   onClick={() => setIsStaffModalOpen(true)}
-                  className="text-xs text-slate-700 hover:text-slate-900 transition-colors flex items-center gap-1.5 font-bold bg-slate-100 hover:bg-slate-200 border border-slate-200 px-3 py-2 rounded-xl cursor-pointer"
-                  title="Sign in with Google, Gmail or Email"
+                  className={`text-xs text-slate-700 hover:text-slate-900 transition-colors ${currentView === 'store' ? 'hidden' : 'flex'} items-center gap-1.5 font-bold bg-slate-100 hover:bg-slate-200 border border-slate-200 px-3 py-2 rounded-xl cursor-pointer`}
+                  title="Sign in"
                 >
                   <User className="w-3.5 h-3.5 text-[#FF5000]" />
-                  <span className="hidden sm:inline">Sign In</span>
+                  <span className="hidden sm:inline">{t.signIn}</span>
                 </button>
                 <button
                   onClick={() => setCurrentView(currentView === 'admin' ? 'store' : 'admin')}
-                  className="text-xs font-bold text-orange-700 hover:text-orange-800 flex items-center gap-1 bg-orange-50 hover:bg-orange-100 border border-orange-200 px-2.5 py-2 rounded-xl cursor-pointer transition-colors"
+                  className={`text-xs font-bold text-orange-700 hover:text-orange-800 ${currentView === 'store' ? 'hidden' : 'flex'} items-center gap-1 bg-orange-50 hover:bg-orange-100 border border-orange-200 px-2.5 py-2 rounded-xl cursor-pointer transition-colors`}
                   title="Open Admin Panel"
                 >
                   <ShieldCheck className="w-3.5 h-3.5" />
                   <span className="hidden sm:inline">
-                    {currentView === 'admin' ? 'Storefront' : 'Admin'}
+                    {currentView === 'admin' ? t.storefront : t.adminPanel}
                   </span>
                 </button>
               </div>
@@ -193,6 +230,7 @@ export const Header: React.FC<HeaderProps> = ({
 
             {/* Admin Live Order & Cart Activity Bell */}
             <NotificationBell
+              isHidden={currentView === 'store'}
               onOpenDashboard={(tab) => {
                 if (tab) setRequestedAdminTab(tab);
                 setCurrentView('admin');
@@ -205,17 +243,17 @@ export const Header: React.FC<HeaderProps> = ({
               target="_blank"
               rel="noreferrer"
               className="hidden xl:flex items-center gap-2 px-3 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold transition-colors"
-              title="Order directly via WhatsApp"
+              title={t.orderWhatsApp}
             >
               <MessageCircle className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span className="font-bold">WhatsApp</span>
+              <span className="font-bold">{t.whatsappLabel}</span>
             </a>
 
             {/* Shopping Cart Button with Live Counter & RWF Amount */}
             <button
               onClick={() => setIsCartOpen(true)}
-              className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs transition-all shadow-sm cursor-pointer group"
-              title="View Shopping Cart"
+              className={`${currentView === 'store' ? 'hidden' : 'flex'} items-center gap-2.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs transition-all shadow-sm cursor-pointer group`}
+              title={t.cart}
             >
               <div className="relative">
                 <ShoppingBag className="w-4 h-4 text-orange-400 group-hover:scale-110 transition-transform" />
@@ -227,7 +265,7 @@ export const Header: React.FC<HeaderProps> = ({
               </div>
               <div className="text-left hidden sm:block">
                 <div className="text-[10px] text-slate-400 uppercase font-medium leading-none">
-                  {cartCount === 1 ? '1 Item' : `${cartCount} Items`}
+                  {cartCount === 1 ? t.itemSingular : `${cartCount} ${t.itemsPlural}`}
                 </div>
                 <div className="text-xs font-bold text-orange-400 font-mono tabular-nums leading-tight">
                   {cartTotal > 0 ? formatRWF(cartTotal) : '0 RWF'}
@@ -248,7 +286,7 @@ export const Header: React.FC<HeaderProps> = ({
                 if (currentView !== 'store') setCurrentView('store');
                 navigateToPage('home');
               }}
-              placeholder="Search cookers, gas, blenders, scales..."
+              placeholder={t.searchPlaceholder}
               className="flex-1 px-3.5 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none"
             />
             <button

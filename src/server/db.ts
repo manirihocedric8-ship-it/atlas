@@ -555,21 +555,6 @@ function seedInitialData() {
     now
   );
 
-  insertStore.run(
-    'store-gikondo-wholesale',
-    'Gikondo Commercial Appliance Wholesalers',
-    'Fabrice Mugisha',
-    '0788654321',
-    'orders@gikondowholesale.rw',
-    '108765432',
-    'Kicukiro',
-    'Gikondo Industrial Park, Warehouse 4B, Kigali',
-    'importer',
-    'Direct container imports of heavy-duty kitchen equipment, blenders & commercial scales.',
-    1,
-    now
-  );
-
   for (const [k, v] of Object.entries(defaultSettings)) {
     insertSetting.run(k, v);
   }
@@ -655,20 +640,11 @@ function syncApplianceCatalog() {
     'Main flagship store and wholesale distribution hub (Chez Lambert Wamamaye ku Kiranguzo) in Kigali Nyarugenge.'
   );
 
-  insertStore.run(
-    'store-gikondo-wholesale',
-    'Gikondo Commercial Appliance Wholesalers',
-    'Fabrice Mugisha',
-    '0788654321',
-    'orders@gikondowholesale.rw',
-    '108765432',
-    'Kicukiro',
-    'Gikondo Industrial Park, Warehouse 4B, Kigali',
-    'importer',
-    'Direct container imports of heavy-duty kitchen equipment, blenders & commercial scales.',
-    1,
-    now
-  );
+  try {
+    db.prepare(`DELETE FROM wholesale_stores WHERE id = 'store-gikondo-wholesale' AND id NOT IN (SELECT COALESCE(store_id, '') FROM products)`).run();
+  } catch {
+    // ignore cleanup error
+  }
 
   // Purge electronics like computers, phones, smartwatches, and headsets
   const deprecatedProductIds = [

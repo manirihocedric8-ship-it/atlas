@@ -23,7 +23,8 @@ export const CartDrawer: React.FC = () => {
     setCompletedOrder,
     refreshData,
     currentUser,
-    triggerNewOrderAlert
+    triggerNewOrderAlert,
+    t
   } = useApp();
 
   const [step, setStep] = useState<'cart' | 'checkout'>('cart');
@@ -250,9 +251,9 @@ export const CartDrawer: React.FC = () => {
               </div>
               <div>
                 <h2 className="text-sm font-extrabold text-slate-900">
-                  {step === 'cart' ? `Shopping Cart (${cart.length})` : 'Delivery & Payment'}
+                  {step === 'cart' ? `${t.cart} (${cart.length})` : t.deliveryPaymentTitle}
                 </h2>
-                <div className="text-[11px] text-slate-500">Same-Day Dispatch in Kigali</div>
+                <div className="text-[11px] text-slate-500">{t.sameDayDispatch}</div>
               </div>
             </div>
             <button
@@ -277,15 +278,15 @@ export const CartDrawer: React.FC = () => {
                 <div className="w-16 h-16 rounded-full bg-slate-100 flex items-center justify-center mx-auto text-slate-400">
                   <ShoppingBag className="w-8 h-8" />
                 </div>
-                <h3 className="font-bold text-slate-800 text-base">Your shopping cart is empty</h3>
+                <h3 className="font-bold text-slate-800 text-base">{t.emptyCartTitle}</h3>
                 <p className="text-slate-500 text-xs max-w-xs mx-auto">
-                  Browse cooking gas, induction stoves, espresso machines, blenders, and home appliances.
+                  {t.emptyCartDesc}
                 </p>
                 <button
                   onClick={() => setIsCartOpen(false)}
                   className="px-5 py-2.5 text-xs font-bold rounded-xl bg-orange-600 text-white hover:bg-orange-700 transition-colors cursor-pointer shadow-xs"
                 >
-                  Start Shopping
+                  {t.startShopping}
                 </button>
               </div>
             ) : step === 'cart' ? (
@@ -347,7 +348,7 @@ export const CartDrawer: React.FC = () => {
                       type="text"
                       value={promoCodeInput}
                       onChange={(e) => setPromoCodeInput(e.target.value)}
-                      placeholder="Promo code (e.g. KIGALI2026)"
+                      placeholder={t.promoPlaceholder}
                       className="flex-1 px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500"
                     />
                     <button
@@ -355,13 +356,13 @@ export const CartDrawer: React.FC = () => {
                       onClick={handleApplyPromo}
                       className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-xs font-bold rounded-xl text-white transition-colors cursor-pointer"
                     >
-                      Apply
+                      {t.applyBtn}
                     </button>
                   </div>
                   {appliedPromo && (
                     <div className="text-xs text-emerald-700 mt-1.5 flex items-center justify-between bg-emerald-50 p-2 rounded-lg border border-emerald-200">
-                      <span className="font-medium">Applied: <strong>{appliedPromo.code}</strong> ({appliedPromo.percent}% discount)</span>
-                      <button onClick={() => setAppliedPromo(null)} className="text-slate-500 hover:text-slate-800 text-[11px] underline">Remove</button>
+                      <span className="font-medium">{t.discountLabel}: <strong>{appliedPromo.code}</strong> ({appliedPromo.percent}%)</span>
+                      <button onClick={() => setAppliedPromo(null)} className="text-slate-500 hover:text-slate-800 text-[11px] underline">{t.removeBtn}</button>
                     </div>
                   )}
                   {promoError && <p className="text-xs text-rose-600 mt-1">{promoError}</p>}
@@ -371,7 +372,7 @@ export const CartDrawer: React.FC = () => {
               /* Step 2: Customer & Delivery Details */
               <form id="checkout-form" onSubmit={handleCheckoutSubmit} className="space-y-4 text-xs">
                 <div>
-                  <label className="block text-slate-700 font-bold mb-1">Full Name *</label>
+                  <label className="block text-slate-700 font-bold mb-1">{t.fullName}</label>
                   <input
                     type="text"
                     required
@@ -383,7 +384,7 @@ export const CartDrawer: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 font-bold mb-1">Phone Number (MTN / Airtel) *</label>
+                  <label className="block text-slate-700 font-bold mb-1">{t.phoneNumber}</label>
                   <input
                     type="tel"
                     required
@@ -395,7 +396,7 @@ export const CartDrawer: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 font-bold mb-1">Email Address (Optional)</label>
+                  <label className="block text-slate-700 font-bold mb-1">{t.emailOptional}</label>
                   <input
                     type="email"
                     value={customerEmail}
@@ -406,23 +407,23 @@ export const CartDrawer: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-slate-700 font-bold mb-1">Destination / District *</label>
+                  <label className="block text-slate-700 font-bold mb-1">{t.destinationDistrict}</label>
                   <select
                     value={district}
                     onChange={(e) => setDistrict(e.target.value)}
                     className="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:border-orange-500 shadow-2xs font-medium cursor-pointer"
                   >
-                    <option value="Gasabo">Gasabo District (Kigali Express — 2,500 RWF)</option>
-                    <option value="Kicukiro">Kicukiro District (Kigali Express — 2,500 RWF)</option>
-                    <option value="Nyarugenge">Nyarugenge District (Kigali Express — 2,500 RWF)</option>
-                    <option value="Upcountry">Upcountry Provinces (Musanze, Huye, Rubavu — 6,000 RWF)</option>
-                    <option value="pickup">Self-Pickup at Cartier Mateus Showroom Nyarugenge (0 RWF)</option>
+                    <option value="Gasabo">{t.districtGasabo}</option>
+                    <option value="Kicukiro">{t.districtKicukiro}</option>
+                    <option value="Nyarugenge">{t.districtNyarugenge}</option>
+                    <option value="Upcountry">{t.districtUpcountry}</option>
+                    <option value="pickup">{t.districtPickup}</option>
                   </select>
                 </div>
 
                 {district !== 'pickup' && (
                   <div>
-                    <label className="block text-slate-700 font-bold mb-1">Delivery Street & Landmark *</label>
+                    <label className="block text-slate-700 font-bold mb-1">{t.deliveryAddress}</label>
                     <input
                       type="text"
                       required
@@ -436,7 +437,7 @@ export const CartDrawer: React.FC = () => {
 
                 {/* Payment Method Selection */}
                 <div>
-                  <label className="block text-slate-700 font-bold mb-2">Payment Option in Rwanda</label>
+                  <label className="block text-slate-700 font-bold mb-2">{t.paymentOptionRwanda}</label>
                   <div className="space-y-2">
                     <label className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
                       paymentMethod === 'momo' ? 'border-orange-500 bg-orange-50/50' : 'border-slate-200 bg-white'
@@ -451,17 +452,17 @@ export const CartDrawer: React.FC = () => {
                       />
                       <div className="flex-1">
                         <div className="font-bold text-slate-900 flex items-center justify-between">
-                          <span>MTN Mobile Money (MoMo)</span>
-                          <span className="text-[10px] bg-yellow-100 text-yellow-800 px-1.5 py-0.5 rounded font-bold">RECOMMENDED</span>
+                          <span>{t.momoPayment}</span>
+                          <span className="text-[10px] bg-yellow-100 text-yellow-800 px-1.5 py-0.5 rounded font-bold">{t.recommended}</span>
                         </div>
                         <div className="text-xs font-mono font-bold text-slate-900 mt-0.5">
-                          Pay to: <span className="text-orange-600">{settings.momo_number || '0784712373'}</span>
+                          {t.payTo} <span className="text-orange-600">{settings.momo_number || '0784712373'}</span>
                         </div>
                         <div className="text-[11px] text-slate-600">
-                          Account: <strong>{settings.momo_name || 'Mwizerwa Lambert / Atlas Store Ltd'}</strong>
+                          {t.accountLabel} <strong>{settings.momo_name || 'Mwizerwa Lambert / Atlas Store Ltd'}</strong>
                         </div>
                         <div className="text-[10px] text-slate-500 mt-0.5 font-mono">
-                          Dial code: {settings.momo_merchant_code || '*182*8*1*0784712373#'}
+                          {t.dialCode} {settings.momo_merchant_code || '*182*8*1*0784712373#'}
                         </div>
                       </div>
                     </label>
@@ -478,12 +479,12 @@ export const CartDrawer: React.FC = () => {
                         className="text-orange-600 mt-1"
                       />
                       <div className="flex-1">
-                        <div className="font-bold text-slate-900">Airtel Money</div>
+                        <div className="font-bold text-slate-900">{t.airtelPayment}</div>
                         <div className="text-xs font-mono font-bold text-slate-900 mt-0.5">
-                          Pay to: <span className="text-orange-600">{settings.airtel_number || '0784712373'}</span>
+                          {t.payTo} <span className="text-orange-600">{settings.airtel_number || '0784712373'}</span>
                         </div>
                         <div className="text-[11px] text-slate-600">
-                          Account: <strong>{settings.airtel_name || 'Mwizerwa Lambert'}</strong>
+                          {t.accountLabel} <strong>{settings.airtel_name || 'Mwizerwa Lambert'}</strong>
                         </div>
                       </div>
                     </label>
@@ -500,8 +501,8 @@ export const CartDrawer: React.FC = () => {
                         className="text-orange-600 mt-1"
                       />
                       <div className="flex-1">
-                        <div className="font-bold text-slate-900">Cash on Delivery / Pickup</div>
-                        <div className="text-[11px] text-slate-500">Pay after inspecting your appliances in Kigali</div>
+                        <div className="font-bold text-slate-900">{t.cashPayment}</div>
+                        <div className="text-[11px] text-slate-500">{t.cashDeliveryDesc}</div>
                       </div>
                     </label>
 
@@ -517,7 +518,7 @@ export const CartDrawer: React.FC = () => {
                         className="text-orange-600 mt-1"
                       />
                       <div className="flex-1">
-                        <div className="font-bold text-slate-900">Bank of Kigali (BK Transfer)</div>
+                        <div className="font-bold text-slate-900">{t.bankPayment}</div>
                         <div className="text-[11px] text-slate-500">{settings.bank_account_info || 'BK A/C: 00045-09887766-12'}</div>
                       </div>
                     </label>
@@ -526,11 +527,11 @@ export const CartDrawer: React.FC = () => {
                   {/* Call Help Box */}
                   <div className="mt-3 p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1 text-xs">
                     <div className="font-bold text-slate-800 flex items-center justify-between">
-                      <span>Need Assistance with Order or Payment?</span>
-                      <span className="text-[10px] text-emerald-600 font-bold uppercase">Online Now</span>
+                      <span>{t.needAssistance}</span>
+                      <span className="text-[10px] text-emerald-600 font-bold uppercase">{t.onlineNow}</span>
                     </div>
                     <div className="flex items-center gap-1.5 text-slate-600 flex-wrap">
-                      <span>Call / WhatsApp Help:</span>
+                      <span>{t.callWhatsAppHelp}</span>
                       <a
                         href={`tel:+250${(settings.phone || '0784712373').replace(/^0/, '').replace(/[^0-9]/g, '')}`}
                         className="font-mono font-bold text-orange-600 hover:underline"
@@ -546,7 +547,7 @@ export const CartDrawer: React.FC = () => {
                       </a>
                     </div>
                     <div className="flex items-center gap-1.5 text-slate-600 flex-wrap">
-                      <span>Support Email:</span>
+                      <span>{t.supportEmail}</span>
                       <a
                         href={`mailto:${settings.email || 'atlasstoreltd@gmail.com'}`}
                         className="font-mono text-slate-700 hover:underline"
@@ -565,23 +566,23 @@ export const CartDrawer: React.FC = () => {
             <div className="p-6 border-t border-slate-200 bg-slate-50 space-y-3.5">
               <div className="space-y-1.5 text-xs">
                 <div className="flex justify-between text-slate-600">
-                  <span>Subtotal</span>
+                  <span>{t.subtotal}</span>
                   <span className="font-mono font-semibold tabular-nums">{formatRWF(cartTotal)}</span>
                 </div>
                 {appliedPromo && (
                   <div className="flex justify-between text-emerald-700">
-                    <span>Discount ({appliedPromo.percent}%)</span>
+                    <span>{t.discountLabel} ({appliedPromo.percent}%)</span>
                     <span className="font-mono font-bold tabular-nums">-{formatRWF(discountAmount)}</span>
                   </div>
                 )}
                 {step === 'checkout' && (
                   <div className="flex justify-between text-slate-600">
-                    <span>Delivery ({district})</span>
-                    <span className="font-mono font-semibold tabular-nums">{deliveryFee === 0 ? '0 RWF (In-Store Pickup)' : formatRWF(deliveryFee)}</span>
+                    <span>{t.deliveryFee} ({district})</span>
+                    <span className="font-mono font-semibold tabular-nums">{deliveryFee === 0 ? t.inStorePickupZero : formatRWF(deliveryFee)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-base font-extrabold text-slate-900 pt-2 border-t border-slate-200">
-                  <span>Total Due</span>
+                  <span>{t.total}</span>
                   <span className="font-mono tabular-nums text-orange-600 font-black">{formatRWF(grandTotal)}</span>
                 </div>
               </div>
@@ -592,7 +593,7 @@ export const CartDrawer: React.FC = () => {
                   onClick={() => setStep('checkout')}
                   className="w-full py-3.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 shadow-md cursor-pointer"
                 >
-                  <span>Proceed to Delivery & Payment</span>
+                  <span>{t.proceedCheckout}</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
               ) : (
@@ -604,11 +605,11 @@ export const CartDrawer: React.FC = () => {
                     className="w-full py-3.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 shadow-md cursor-pointer"
                   >
                     {isSubmitting ? (
-                      <span>Verifying & Recording Order...</span>
+                      <span>{t.recordingOrder}</span>
                     ) : (
                       <>
                         <CheckCircle2 className="w-4 h-4" />
-                        <span>Place Order ({formatRWF(grandTotal)})</span>
+                        <span>{t.placeOrder} ({formatRWF(grandTotal)})</span>
                       </>
                     )}
                   </button>
@@ -617,7 +618,7 @@ export const CartDrawer: React.FC = () => {
                     onClick={() => setStep('cart')}
                     className="w-full py-2 text-xs text-slate-500 hover:text-slate-800 transition-colors font-medium cursor-pointer"
                   >
-                    ← Back to Cart Items
+                    {t.backToCart}
                   </button>
                 </div>
               )}

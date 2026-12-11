@@ -19,9 +19,10 @@ import {
 
 interface NotificationBellProps {
   onOpenDashboard?: (tab?: string) => void;
+  isHidden?: boolean;
 }
 
-export const NotificationBell: React.FC<NotificationBellProps> = ({ onOpenDashboard }) => {
+export const NotificationBell: React.FC<NotificationBellProps> = ({ onOpenDashboard, isHidden = false }) => {
   const {
     cartNotifications,
     unreadCartNotifCount,
@@ -65,7 +66,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onOpenDashbo
     <div className="relative">
       <button
         onClick={handleToggle}
-        className="relative p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors flex items-center justify-center cursor-pointer"
+        className={`relative p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors ${isHidden ? 'hidden' : 'flex'} items-center justify-center cursor-pointer`}
         title="Admin Real-time Order & Cart Notifications"
       >
         <Bell className="w-4 h-4 text-orange-400" />

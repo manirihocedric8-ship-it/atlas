@@ -14,9 +14,8 @@ import {
   OrderNotification
 } from '../types/index.ts';
 import { Language, translations } from '../utils/formatters.ts';
-import { initialProducts, initialCategories, initialSettings } from '../data/initialCatalog.ts';
+import { initialCategories, initialSettings } from '../data/initialCatalog.ts';
 import {
-  seedProductsToFirestoreIfEmpty,
   getFirestoreProducts,
   saveProductToFirestore,
   deleteProductFromFirestore,
@@ -149,7 +148,28 @@ interface AppContextType {
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [language, setLanguage] = useState<Language>('en');
+  const [language, setLanguageState] = useState<Language>(() => {
+    try {
+      const saved = localStorage.getItem('atlas_language');
+      if (saved === 'rw' || saved === 'en' || saved === 'fr') return saved;
+    } catch {
+      // Ignore storage error
+    }
+    return 'en';
+  });
+
+  const setLanguage = useCallback((lang: Language) => {
+    setLanguageState(lang);
+    try {
+      localStorage.setItem('atlas_language', lang);
+      if (typeof document !== 'undefined') {
+        document.documentElement.lang = lang;
+      }
+    } catch {
+      // Ignore storage error
+    }
+  }, []);
+
   const [activePage, setActivePage] = useState<StorePage>('home');
   const navigateToPage = (page: StorePage) => {
     setActivePage(page);

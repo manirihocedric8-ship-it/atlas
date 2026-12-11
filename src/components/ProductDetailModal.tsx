@@ -10,7 +10,7 @@ interface ProductDetailModalProps {
 }
 
 export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product, onClose }) => {
-  const { addToCart, setIsCartOpen, settings } = useApp();
+  const { addToCart, setIsCartOpen, settings, t } = useApp();
   const [quantity, setQuantity] = useState(1);
   const [imageError, setImageError] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
@@ -89,11 +89,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
             <div className="w-full grid grid-cols-2 gap-3 mt-4 text-xs text-slate-600">
               <div className="flex items-center gap-2 p-2.5 rounded-xl bg-white border border-slate-200 shadow-2xs">
                 <ShieldCheck className="w-4 h-4 text-orange-600 shrink-0" />
-                <span className="font-medium">12-Month Official Warranty</span>
+                <span className="font-medium">{t.warrantyNotice}</span>
               </div>
               <div className="flex items-center gap-2 p-2.5 rounded-xl bg-white border border-slate-200 shadow-2xs">
                 <Truck className="w-4 h-4 text-emerald-600 shrink-0" />
-                <span className="font-medium">Same-Day Kigali Delivery</span>
+                <span className="font-medium">{t.freeDeliveryThreshold}</span>
               </div>
             </div>
           </div>
@@ -120,7 +120,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
                   ))}
                 </div>
                 <span className="text-xs font-bold text-slate-700">4.9 / 5.0</span>
-                <span className="text-xs text-slate-400">· 38 Customer Reviews</span>
+                <span className="text-xs text-slate-400">· {t.customerReviews}</span>
               </div>
 
               {/* Price Banner */}
@@ -130,11 +130,11 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
                     {formatRWF(product.selling_price)}
                   </div>
                   <div className="text-xs text-slate-400 line-through font-mono mt-1">
-                    Regular: {formatRWF(originalPrice)} (Save 15%)
+                    {t.regularPrice} {formatRWF(originalPrice)} ({t.save15})
                   </div>
                 </div>
                 <span className="text-[11px] font-semibold text-orange-800 bg-orange-100 px-2 py-0.5 rounded">
-                  VAT Included
+                  {t.vatIncluded}
                 </span>
               </div>
 
@@ -143,17 +143,17 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-slate-700 flex items-center gap-1.5 font-medium">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    Verified Warehouse Stock
+                    {t.verifiedStock}
                   </span>
                   <span className={`font-bold font-mono ${isOutOfStock ? 'text-rose-600' : 'text-emerald-700'}`}>
-                    {isOutOfStock ? 'Out of stock' : `${product.stock_quantity} units ready in Kigali`}
+                    {isOutOfStock ? t.outOfStock : `${product.stock_quantity} ${t.unitsReadyKigali}`}
                   </span>
                 </div>
               </div>
 
               {/* Description */}
               <div className="space-y-1.5">
-                <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">Specifications & Overview</h4>
+                <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">{t.specsOverview}</h4>
                 <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
                   {product.description}
                 </p>
@@ -165,7 +165,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
               {/* Quantity Stepper */}
               {!isOutOfStock && (
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-700">Select Quantity</span>
+                  <span className="text-xs font-bold text-slate-700">{t.selectQuantity}</span>
                   <div className="flex items-center border border-slate-300 rounded-xl bg-white shadow-2xs">
                     <button
                       type="button"
@@ -200,12 +200,12 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
                   {justAdded ? (
                     <>
                       <Check className="w-4 h-4 text-emerald-400" />
-                      <span>Added to Bag!</span>
+                      <span>{t.addedToBag}</span>
                     </>
                   ) : (
                     <>
                       <ShoppingBag className="w-4 h-4 text-orange-400" />
-                      <span>Add to Cart</span>
+                      <span>{t.addToCart}</span>
                     </>
                   )}
                 </button>
@@ -215,7 +215,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
                   onClick={handleInstantBuy}
                   className="w-full py-3 px-4 rounded-xl font-bold text-xs text-white bg-orange-600 hover:bg-orange-700 transition-colors flex items-center justify-center gap-2 disabled:opacity-40 shadow-md cursor-pointer"
                 >
-                  <span>Buy Now ({formatRWF(product.selling_price * quantity)})</span>
+                  <span>{t.buyNow} ({formatRWF(product.selling_price * quantity)})</span>
                 </button>
               </div>
 
@@ -225,7 +225,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
                 className="w-full py-2.5 px-4 rounded-xl font-bold text-xs text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-2xs"
               >
                 <MessageCircle className="w-4 h-4 text-emerald-600" />
-                <span>Order via WhatsApp ({settings.whatsapp || settings.phone || '0784712373'})</span>
+                <span>{t.orderWhatsApp} ({settings.whatsapp || settings.phone || '0784712373'})</span>
               </button>
             </div>
           </div>

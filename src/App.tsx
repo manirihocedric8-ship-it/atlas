@@ -1,7 +1,6 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { AppProvider, useApp } from './context/AppContext.tsx';
 import { Header } from './components/Header.tsx';
-import { Hero } from './components/Hero.tsx';
 import { ProductCard } from './components/ProductCard.tsx';
 import { ProductDetailModal } from './components/ProductDetailModal.tsx';
 import { CartDrawer } from './components/CartDrawer.tsx';
@@ -10,8 +9,6 @@ import { StorePages } from './components/StorePages.tsx';
 import { Footer } from './components/Footer.tsx';
 import { StaffLoginModal } from './components/StaffLoginModal.tsx';
 import { AdminDashboard } from './components/admin/AdminDashboard.tsx';
-import { WholesaleStoreModal } from './components/WholesaleStoreModal.tsx';
-import { AddProductModal } from './components/AddProductModal.tsx';
 import { AddCategoryModal } from './components/AddCategoryModal.tsx';
 import { LiveCartNotificationToast } from './components/LiveCartNotificationToast.tsx';
 import { LiveOrderNotificationToast } from './components/LiveOrderNotificationToast.tsx';
@@ -19,10 +16,7 @@ import {
   ArrowUpDown,
   Flame,
   Sparkles,
-  Clock,
-  Store,
-  Plus,
-  FolderPlus
+  Clock
 } from 'lucide-react';
 import { getThemeTokens } from './utils/theme.ts';
 
@@ -45,16 +39,14 @@ const MainAppContent: React.FC = () => {
     setViewingProduct,
     completedOrder,
     setCompletedOrder,
-    isWholesaleModalOpen,
-    setIsWholesaleModalOpen,
-    isAddProductModalOpen,
-    setIsAddProductModalOpen,
     isAddCategoryModalOpen,
     setIsAddCategoryModalOpen,
     setIsStaffModalOpen,
     activePage,
     navigateToPage,
-    setRequestedAdminTab
+    setRequestedAdminTab,
+    language,
+    t
   } = useApp();
 
   const theme = getThemeTokens(settings.theme_preset);
@@ -152,63 +144,35 @@ const MainAppContent: React.FC = () => {
               {/* Section Title & Sort Controls */}
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
                 <div>
-                  <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full ${theme.badgeSoft} text-xs font-extrabold uppercase tracking-wider mb-2`}>
+                  <div className={`hidden items-center gap-1.5 px-3 py-1 rounded-full ${theme.badgeSoft} text-xs font-extrabold uppercase tracking-wider mb-2`}>
                     <Sparkles className={`w-3.5 h-3.5 ${theme.heroIcon}`} />
-                    <span>{settings.catalog_badge || 'Store Catalog & Products'}</span>
+                    <span>{language === 'en' && settings.catalog_badge ? settings.catalog_badge : t.catalogBadge}</span>
                   </div>
                   <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
                     {selectedCategory === 'all'
-                      ? (settings.catalog_title || 'All Appliances & Equipment')
-                      : categories.find((c) => c.id === selectedCategory)?.name || 'Filtered Products'}
+                      ? (language === 'en' && settings.catalog_title ? settings.catalog_title : t.allAppliancesTitle)
+                      : categories.find((c) => c.id === selectedCategory)?.name || t.filteredProductsTitle}
                   </h2>
                   <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                    Showing {filteredProducts.length} verified item{filteredProducts.length === 1 ? '' : 's'}
-                    {settings.catalog_subtitle ? ` · ${settings.catalog_subtitle}` : ' with 12-month warranty & same-day Kigali delivery'}
+                    {t.showingLabel} {filteredProducts.length} {filteredProducts.length === 1 ? t.verifiedItem : t.verifiedItems}{' '}
+                    {language === 'en' && settings.catalog_subtitle ? `· ${settings.catalog_subtitle}` : `· ${t.catalogSubtitleDefault}`}
                   </p>
                 </div>
 
-                {/* Actions: Sort dropdown + Add Category, Add Product & Wholesale buttons */}
+                {/* Sort dropdown */}
                 <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
-                  <button
-                    onClick={() => setIsAddCategoryModalOpen(true)}
-                    className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold text-xs flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer"
-                    title="Add a new product category"
-                  >
-                    <FolderPlus className={`w-3.5 h-3.5 ${theme.heroIcon}`} />
-                    <span>Add Category</span>
-                  </button>
-
-                  <button
-                    onClick={() => setIsAddProductModalOpen(true)}
-                    className={`px-3.5 py-2 rounded-xl ${theme.primaryBtn} font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer`}
-                    title="Add new product to store catalog"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>Add Product</span>
-                  </button>
-
-                  <button
-                    onClick={() => setIsWholesaleModalOpen(true)}
-                    className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
-                    title="Wholesalers and distributors can add their store"
-                  >
-                    <Store className="w-3.5 h-3.5 text-amber-400" />
-                    <span>Wholesale Store</span>
-                  </button>
-
-                  {/* Sort dropdown */}
                   <div className="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 shadow-2xs">
                     <ArrowUpDown className="w-4 h-4 text-slate-500" />
-                    <span className="text-xs text-slate-500 font-medium">Sort:</span>
+                    <span className="text-xs text-slate-500 font-medium">{t.sortLabel}</span>
                     <select
                       value={sortBy}
                       onChange={(e) => setSortBy(e.target.value)}
                       className="text-xs font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer"
                     >
-                      <option value="featured">Featured First</option>
-                      <option value="price_asc">Price: Low to High</option>
-                      <option value="price_desc">Price: High to Low</option>
-                      <option value="newest">Newest Arrivals</option>
+                      <option value="featured">{t.sortFeatured}</option>
+                      <option value="price_asc">{t.sortPriceAsc}</option>
+                      <option value="price_desc">{t.sortPriceDesc}</option>
+                      <option value="newest">{t.sortNewest}</option>
                     </select>
                   </div>
                 </div>
@@ -227,7 +191,7 @@ const MainAppContent: React.FC = () => {
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
                   }`}
                 >
-                  All Products ({products.length})
+                  {t.allProducts} ({products.length})
                 </button>
                 {categories.map((c) => {
                   const count = products.filter((p) => p.category_id === c.id).length;
@@ -248,25 +212,17 @@ const MainAppContent: React.FC = () => {
                     </button>
                   );
                 })}
-                <button
-                  onClick={() => setIsAddCategoryModalOpen(true)}
-                  className="px-3.5 py-2 text-xs font-bold rounded-full whitespace-nowrap transition-all cursor-pointer bg-orange-50 text-[#FF5000] hover:bg-orange-100 border border-dashed border-orange-300 flex items-center gap-1"
-                  title="Create a new category"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>New Category</span>
-                </button>
               </div>
 
               {/* Active Search Filter Badge */}
               {searchQuery && (
                 <div className="flex items-center gap-2 bg-orange-50 border border-orange-200 text-orange-900 px-3.5 py-1.5 rounded-lg text-xs w-fit">
-                  <span>Searching for: <strong>"{searchQuery}"</strong></span>
+                  <span>{t.searchingFor} <strong>"{searchQuery}"</strong></span>
                   <button
                     onClick={() => setSearchQuery('')}
                     className="ml-2 font-bold text-orange-700 hover:text-orange-900 underline cursor-pointer"
                   >
-                    Clear Search
+                    {t.clearSearch}
                   </button>
                 </div>
               )}
@@ -276,31 +232,14 @@ const MainAppContent: React.FC = () => {
                 <div className="py-16 px-4 text-center space-y-3 bg-slate-50 rounded-2xl border border-slate-200 shadow-2xs">
                   {products.length === 0 ? (
                     <>
-                      <p className="text-slate-900 text-base font-extrabold">Store Inventory Is Empty &amp; Ready for Real Products</p>
+                      <p className="text-slate-900 text-base font-extrabold">{t.emptyInventoryTitle}</p>
                       <p className="text-slate-500 text-xs sm:text-sm max-w-md mx-auto">
-                        Default demo stock has been cleared. Sign in to the Admin Panel or click below to upload your real products and stock quantities.
+                        {t.emptyInventoryDesc}
                       </p>
-                      <div className="flex flex-wrap items-center justify-center gap-2 pt-2">
-                        <button
-                          onClick={() => setIsAddProductModalOpen(true)}
-                          className={`px-4 py-2 text-xs font-bold rounded-lg ${theme.primaryBtn} transition-colors cursor-pointer`}
-                        >
-                          Upload Real Product
-                        </button>
-                        <button
-                          onClick={() => {
-                            setRequestedAdminTab('products');
-                            setCurrentView('admin');
-                          }}
-                          className="px-4 py-2 text-xs font-bold rounded-lg bg-slate-900 text-white hover:bg-slate-800 transition-colors cursor-pointer"
-                        >
-                          Open Admin Panel
-                        </button>
-                      </div>
                     </>
                   ) : (
                     <>
-                      <p className="text-slate-600 text-sm font-medium">No products match your current search or category filter.</p>
+                      <p className="text-slate-600 text-sm font-medium">{t.noFilterMatch}</p>
                       <button
                         onClick={() => {
                           setSearchQuery('');
@@ -308,7 +247,7 @@ const MainAppContent: React.FC = () => {
                         }}
                         className="px-4 py-2 text-xs font-bold rounded-lg bg-orange-600 text-white hover:bg-orange-700 transition-colors cursor-pointer"
                       >
-                        Reset Store Catalog
+                        {t.resetCatalog}
                       </button>
                     </>
                   )}
@@ -335,16 +274,16 @@ const MainAppContent: React.FC = () => {
                   <div>
                     <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full ${theme.badgeSolid} text-xs font-black uppercase tracking-wider`}>
                       <Flame className="w-3.5 h-3.5 text-amber-300 animate-bounce" />
-                      <span>{settings.deals_badge || 'Atlas Store Super Deals of the Week'}</span>
+                      <span>{language === 'en' && settings.deals_badge ? settings.deals_badge : t.dealsBadge}</span>
                     </div>
                     <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-1.5">
-                      {settings.deals_title || 'Top Rated Appliances on Special Flash Promotion'}
+                      {language === 'en' && settings.deals_title ? settings.deals_title : t.dealsTitle}
                     </h2>
                   </div>
 
                   <div className={`flex items-center gap-2 bg-white px-3.5 py-1.5 rounded-xl border ${theme.dealsBorder} text-xs font-semibold text-slate-700 shadow-2xs`}>
                     <Clock className={`w-4 h-4 ${theme.heroIcon}`} />
-                    <span>{settings.deals_right_badge || 'Same-day dispatch in Kigali'}</span>
+                    <span>{language === 'en' && settings.deals_right_badge ? settings.deals_right_badge : t.dealsRightBadge}</span>
                   </div>
                 </div>
 
@@ -360,9 +299,6 @@ const MainAppContent: React.FC = () => {
               </div>
             </section>
           )}
-
-          {/* 4. Store Features Strip placed at the Bottom of Home Page */}
-          <Hero />
         </main>
       )}
 
@@ -386,23 +322,13 @@ const MainAppContent: React.FC = () => {
         onOpenDashboard={() => setCurrentView('admin')}
       />
 
-      {/* Wholesaler Add Store Modal */}
-      <WholesaleStoreModal
-        isOpen={isWholesaleModalOpen}
-        onClose={() => setIsWholesaleModalOpen(false)}
-      />
-
-      {/* Admin / Wholesaler Add Product Modal */}
-      <AddProductModal
-        isOpen={isAddProductModalOpen}
-        onClose={() => setIsAddProductModalOpen(false)}
-      />
-
-      {/* Add & Manage Store Categories Modal */}
-      <AddCategoryModal
-        isOpen={isAddCategoryModalOpen}
-        onClose={() => setIsAddCategoryModalOpen(false)}
-      />
+      {/* Add & Manage Store Categories Modal (Admin Panel Only) */}
+      {currentView === 'admin' && (
+        <AddCategoryModal
+          isOpen={isAddCategoryModalOpen}
+          onClose={() => setIsAddCategoryModalOpen(false)}
+        />
+      )}
 
       {/* Real-time Order & Cart Notifications for Admin & Shoppers */}
       <LiveOrderNotificationToast

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Star, Zap } from 'lucide-react';
 import { Product } from '../types/index.ts';
 import { formatRWF } from '../utils/formatters.ts';
+import { useApp } from '../context/AppContext.tsx';
 
 interface ProductCardProps {
   product: Product;
@@ -9,6 +10,7 @@ interface ProductCardProps {
 }
 
 export const ProductCard: React.FC<ProductCardProps> = ({ product, onViewDetails }) => {
+  const { t } = useApp();
   const [imageError, setImageError] = useState(false);
 
   const isOutOfStock = product.stock_quantity <= 0;
@@ -56,7 +58,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onViewDetails
           </span>
           {product.is_featured === 1 && (
             <span className="text-[9px] font-extrabold uppercase bg-[#111827] text-amber-300 px-1.5 py-0.5 rounded shadow-2xs">
-              HOT SALE
+              {t.hotSale}
             </span>
           )}
         </div>
@@ -65,16 +67,16 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onViewDetails
         <div className="absolute top-2 right-2 z-10">
           {isOutOfStock ? (
             <span className="text-[10px] font-bold text-rose-700 bg-rose-50 border border-rose-200 px-1.5 py-0.5 rounded">
-              Out of stock
+              {t.outOfStock}
             </span>
           ) : isLowStock ? (
             <span className="text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded">
-              Only {product.stock_quantity} left
+              {t.onlyLeftPrefix} {product.stock_quantity} {t.onlyLeftSuffix}
             </span>
           ) : (
             <span className="text-[9px] font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded flex items-center gap-1">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span>In Stock</span>
+              <span>{t.inStock}</span>
             </span>
           )}
         </div>
@@ -123,7 +125,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onViewDetails
             </div>
           </div>
           <span className="text-[10px] font-semibold text-slate-400 group-hover:text-[#FF5000] transition-colors">
-            View →
+            {t.viewLabel}
           </span>
         </div>
       </div>
