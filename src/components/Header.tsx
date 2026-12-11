@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   ShoppingBag,
+  ShoppingCart,
   Search,
   ShieldCheck,
   MessageCircle,
@@ -252,11 +253,11 @@ export const Header: React.FC<HeaderProps> = ({
             {/* Shopping Cart Button with Live Counter & RWF Amount */}
             <button
               onClick={() => setIsCartOpen(true)}
-              className={`${currentView === 'store' ? 'hidden' : 'flex'} items-center gap-2.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs transition-all shadow-sm cursor-pointer group`}
+              className="flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs transition-all shadow-sm cursor-pointer group"
               title={t.cart}
             >
               <div className="relative">
-                <ShoppingBag className="w-4 h-4 text-orange-400 group-hover:scale-110 transition-transform" />
+                <ShoppingCart className="w-4 h-4 text-orange-400 group-hover:scale-110 transition-transform" />
                 {cartCount > 0 && (
                   <span className="absolute -top-2 -right-2 w-4 h-4 bg-orange-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center shadow-xs">
                     {cartCount}
