@@ -65,7 +65,12 @@ export async function syncProductToBrowserSupabase(product: Product): Promise<vo
         selling_price: Number(product.selling_price) || 0,
         stock_quantity: Number(product.stock_quantity) || 0,
         min_stock_level: Number(product.min_stock_level) || 5,
-        image_url: product.image_url || '/assets/images/prod_electric_cooker_1792663327882.jpg',
+        image_url: product.image_url || '',
+        gallery_images: Array.isArray(product.gallery_images)
+          ? product.gallery_images
+          : product.image_url
+          ? [product.image_url]
+          : [],
         is_featured: product.is_featured ? 1 : 0,
         is_active: product.is_active === 0 ? 0 : 1,
         store_id: product.store_id || null,

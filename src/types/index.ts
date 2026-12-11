@@ -73,6 +73,7 @@ export interface Product {
   is_featured: number;
   is_active: number;
   image_url: string;
+  gallery_images?: string[];
   created_at: string;
   updated_at: string;
 }

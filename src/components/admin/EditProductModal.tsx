@@ -28,38 +28,72 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
   const [stockQuantity, setStockQuantity] = useState(String(product.stock_quantity));
   const [minStockLevel, setMinStockLevel] = useState(String(product.min_stock_level));
   const [description, setDescription] = useState(product.description || '');
-  const [imageUrl, setImageUrl] = useState(product.image_url);
+  const [galleryImages, setGalleryImages] = useState<string[]>(() => {
+    const combined = [product.image_url, ...(product.gallery_images || [])].filter(Boolean);
+    return Array.from(new Set(combined));
+  });
   const [isFeatured, setIsFeatured] = useState(product.is_featured === 1);
   const [isActive, setIsActive] = useState(product.is_active === 1);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
-  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      setError('Image must be 5MB or smaller.');
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0) return;
+
+    const oversized = files.find((f) => f.size > 5 * 1024 * 1024);
+    if (oversized) {
+      setError('Each image must be 5MB or smaller.');
       return;
     }
+
+    const remainingSlots = Math.max(0, 8 - galleryImages.length);
+    if (remainingSlots === 0) {
+      setError('Maximum 8 photos allowed per product.');
+      return;
+    }
+
+    const selectedFiles = files.slice(0, remainingSlots);
     setError('');
     setUploading(true);
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
-      if (!dataUrl) {
-        setUploading(false);
-        return;
+
+    try {
+      const uploadedUrls: string[] = [];
+      for (const file of selectedFiles) {
+        const dataUrl = await new Promise<string>((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+          reader.onerror = () => resolve('');
+          reader.readAsDataURL(file);
+        });
+        if (!dataUrl) continue;
+        const res = await uploadImage(dataUrl, 'products');
+        if (res.success && res.url) {
+          uploadedUrls.push(res.url);
+        } else {
+          setError(res.error || 'Image upload failed');
+        }
       }
-      const res = await uploadImage(dataUrl, 'products');
+      if (uploadedUrls.length > 0) {
+        setGalleryImages((prev) => [...prev, ...uploadedUrls].slice(0, 8));
+      }
+    } finally {
       setUploading(false);
-      if (res.success && res.url) {
-        setImageUrl(res.url);
-      } else {
-        setError(res.error || 'Image upload failed');
-      }
-    };
-    reader.readAsDataURL(file);
+    }
+  };
+
+  const handleRemovePhoto = (indexToRemove: number) => {
+    setGalleryImages((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+  };
+
+  const handleMakeMainPhoto = (indexToPromote: number) => {
+    setGalleryImages((prev) => {
+      if (indexToPromote <= 0 || indexToPromote >= prev.length) return prev;
+      const chosen = prev[indexToPromote];
+      return [chosen, ...prev.filter((_, idx) => idx !== indexToPromote)];
+    });
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -67,6 +101,10 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
     setError('');
     if (!name.trim() || !sku.trim()) {
       setError('Product name and SKU are required.');
+      return;
+    }
+    if (galleryImages.length === 0) {
+      setError('Please upload at least one product picture.');
       return;
     }
     setSaving(true);
@@ -81,7 +119,8 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
       stock_quantity: Number(stockQuantity) || 0,
       min_stock_level: Number(minStockLevel) || 3,
       description: description.trim(),
-      image_url: imageUrl.trim(),
+      image_url: galleryImages[0],
+      gallery_images: galleryImages,
       is_featured: isFeatured ? 1 : 0,
       is_active: isActive ? 1 : 0
     });
@@ -223,37 +262,77 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
             />
           </div>
 
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <label className="text-slate-300 font-medium flex items-center gap-1.5">
                 <ImageIcon className="w-3.5 h-3.5 text-[#E5890A]" />
-                <span>Product Image</span>
+                <span>Product Pictures * ({galleryImages.length}/8)</span>
               </label>
               <label className="px-3 py-1.5 rounded-lg bg-[#16233B] hover:bg-[#1E2E48] border border-[#2B436B] text-white font-semibold text-[11px] flex items-center gap-1.5 cursor-pointer">
                 <Upload className="w-3.5 h-3.5 text-[#E5890A]" />
-                <span>{uploading ? 'Uploading...' : 'Upload New Photo'}</span>
+                <span>{uploading ? 'Uploading...' : galleryImages.length > 0 ? '+ Add More Pictures' : 'Upload Pictures'}</span>
                 <input
                   type="file"
+                  multiple
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  onChange={handleImageUpload}
+                  disabled={uploading || galleryImages.length >= 8}
+                  className="hidden"
+                />
+              </label>
+            </div>
+            {galleryImages.length === 0 ? (
+              <label className="flex flex-col items-center justify-center p-5 rounded-xl border-2 border-dashed border-[#2B436B] bg-[#080E1A] hover:border-[#E5890A] transition-colors cursor-pointer text-center">
+                <Upload className="w-5 h-5 text-[#E5890A] mb-1.5" />
+                <span className="text-slate-200 font-semibold">Click to upload one or multiple photos</span>
+                <input
+                  type="file"
+                  multiple
                   accept="image/png,image/jpeg,image/webp,image/gif"
                   onChange={handleImageUpload}
                   disabled={uploading}
                   className="hidden"
                 />
               </label>
-            </div>
-            <div className="flex items-center gap-3">
-              <img
-                src={imageUrl}
-                alt=""
-                className="w-12 h-12 rounded-lg object-cover bg-[#050A14] border border-[#233554] shrink-0"
-              />
-              <input
-                type="text"
-                value={imageUrl}
-                onChange={(e) => setImageUrl(e.target.value)}
-                className="flex-1 px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono text-[11px]"
-              />
-            </div>
+            ) : (
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
+                {galleryImages.map((img, idx) => (
+                  <div
+                    key={`${idx}-${img.slice(0, 24)}`}
+                    className={`relative rounded-xl overflow-hidden border bg-[#080E1A] p-1.5 ${
+                      idx === 0 ? 'border-[#E5890A]' : 'border-[#233554]'
+                    }`}
+                  >
+                    <img
+                      src={img}
+                      alt={`Product ${idx + 1}`}
+                      className="w-full aspect-square object-cover rounded-lg bg-[#050A14]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => handleRemovePhoto(idx)}
+                      title="Remove picture"
+                      className="absolute top-2 right-2 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center shadow cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                    {idx === 0 ? (
+                      <span className="block mt-1 text-center text-[10px] font-bold text-[#E5890A]">
+                        Main Photo
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleMakeMainPhoto(idx)}
+                        className="w-full mt-1 text-center text-[10px] font-medium text-slate-300 hover:text-[#E5890A] cursor-pointer"
+                      >
+                        Set as Main
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-6 pt-1">

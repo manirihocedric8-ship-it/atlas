@@ -24,6 +24,7 @@ CREATE TABLE IF NOT EXISTS public.products (
   stock_quantity INTEGER NOT NULL DEFAULT 0,
   min_stock_level INTEGER NOT NULL DEFAULT 5,
   image_url TEXT NOT NULL DEFAULT '/assets/images/prod_electric_cooker_1792663327882.jpg',
+  gallery_images JSONB NOT NULL DEFAULT '[]'::jsonb,
   is_featured INTEGER NOT NULL DEFAULT 0,
   is_active INTEGER NOT NULL DEFAULT 1,
   store_id TEXT,

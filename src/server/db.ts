@@ -307,11 +307,13 @@ export function initDatabase() {
     CREATE INDEX IF NOT EXISTS idx_page_views_visitor ON page_views(visitor_id);
   `);
 
-  // Ensure store_id column in products
-  try {
-    db.exec('ALTER TABLE products ADD COLUMN store_id TEXT REFERENCES wholesale_stores(id);');
-  } catch (_e) {
-    // Column already exists
+  // Ensure store_id and gallery_images columns in products
+  for (const colDef of ['store_id TEXT REFERENCES wholesale_stores(id)', 'gallery_images TEXT']) {
+    try {
+      db.exec(`ALTER TABLE products ADD COLUMN ${colDef};`);
+    } catch (_e) {
+      // Column already exists
+    }
   }
 
   // Ensure store_id in users

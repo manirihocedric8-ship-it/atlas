@@ -763,6 +763,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
             <Palette className="w-4 h-4" />
             <span>Frontend, Logo & Address</span>
           </button>
+
+          {['admin', 'manager'].includes(currentUser?.role || '') && (
+            <button
+              type="button"
+              onClick={() => setIsAddProductOpen(true)}
+              className="col-span-2 sm:col-span-3 md:col-span-1 md:mt-auto w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 shadow-sm transition-colors cursor-pointer"
+            >
+              <Upload className="w-4 h-4" />
+              <span>Upload Product</span>
+            </button>
+          )}
         </div>
 
         {/* Content Pane */}
@@ -1489,23 +1500,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                   </button>
 
                   {['admin', 'manager'].includes(currentUser?.role || '') && (
-                    <>
-                      <button
-                        onClick={() => setIsAddCategoryModalOpen(true)}
-                        className="px-3.5 py-2 rounded-xl bg-[#142033] hover:bg-[#1E2E48] text-orange-300 text-xs font-semibold flex items-center gap-1.5 transition-colors border border-[#233554] cursor-pointer"
-                      >
-                        <FolderPlus className="w-4 h-4" />
-                        <span>New Category</span>
-                      </button>
-
-                      <button
-                        onClick={() => setIsAddProductOpen(true)}
-                        className="px-4 py-2 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 text-xs font-semibold flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer"
-                      >
-                        <Plus className="w-4 h-4" />
-                        <span>New Product</span>
-                      </button>
-                    </>
+                    <button
+                      onClick={() => setIsAddCategoryModalOpen(true)}
+                      className="px-3.5 py-2 rounded-xl bg-[#142033] hover:bg-[#1E2E48] text-orange-300 text-xs font-semibold flex items-center gap-1.5 transition-colors border border-[#233554] cursor-pointer"
+                    >
+                      <FolderPlus className="w-4 h-4" />
+                      <span>New Category</span>
+                    </button>
                   )}
                 </div>
               </div>
@@ -2163,6 +2164,22 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
               }}
             />
           )}
+
+          {['admin', 'manager'].includes(currentUser?.role || '') && (
+            <div className="pt-4 border-t border-[#1E2E48] flex flex-wrap items-center justify-between gap-3">
+              <span className="text-xs text-slate-400">
+                Upload products directly with multiple pictures to your store catalog.
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsAddProductOpen(true)}
+                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 text-xs font-bold flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer"
+              >
+                <Upload className="w-4 h-4" />
+                <span>Upload Product</span>
+              </button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -2593,7 +2610,6 @@ const AddProductModal: React.FC<{
   const { addCategory, authToken, uploadImage } = useApp();
   const [name, setName] = useState('');
   const [sku, setSku] = useState(`ATL-${Math.floor(100 + Math.random() * 900)}`);
-  const [barcode, setBarcode] = useState(`6009800${Math.floor(10000 + Math.random() * 90000)}`);
   const [categoryId, setCategoryId] = useState(categories[0]?.id || 'cat-kitchen');
   const [showNewCat, setShowNewCat] = useState(false);
   const [newCatName, setNewCatName] = useState('');
@@ -2601,10 +2617,7 @@ const AddProductModal: React.FC<{
   const [brand, setBrand] = useState('Atlas');
   const [description, setDescription] = useState('');
   const [purchaseCost, setPurchaseCost] = useState('');
-  const [sellingPrice, setSellingPrice] = useState('');
-  const [initialStock, setInitialStock] = useState('10');
-  const [minStock, setMinStock] = useState('5');
-  const [imageUrl, setImageUrl] = useState('/assets/images/prod_electric_cooker_1792663327882.jpg');
+  const [galleryImages, setGalleryImages] = useState<string[]>([]);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [isFeatured, setIsFeatured] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -2616,31 +2629,62 @@ const AddProductModal: React.FC<{
     }
   }, [categories, categoryId]);
 
-  const handleUploadPhoto = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      setError('Image must be 5MB or smaller.');
+  const handleUploadPhotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files || []);
+    e.target.value = '';
+    if (files.length === 0) return;
+
+    const oversized = files.find((f) => f.size > 5 * 1024 * 1024);
+    if (oversized) {
+      setError('Each image must be 5MB or smaller.');
       return;
     }
+
+    const remainingSlots = Math.max(0, 8 - galleryImages.length);
+    if (remainingSlots === 0) {
+      setError('Maximum 8 photos allowed per product.');
+      return;
+    }
+
+    const selectedFiles = files.slice(0, remainingSlots);
     setError('');
     setUploadingImage(true);
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const dataUrl = typeof reader.result === 'string' ? reader.result : '';
-      if (!dataUrl) {
-        setUploadingImage(false);
-        return;
+
+    try {
+      const uploadedUrls: string[] = [];
+      for (const file of selectedFiles) {
+        const dataUrl = await new Promise<string>((resolve) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+          reader.onerror = () => resolve('');
+          reader.readAsDataURL(file);
+        });
+        if (!dataUrl) continue;
+        const res = await uploadImage(dataUrl, 'products');
+        if (res.success && res.url) {
+          uploadedUrls.push(res.url);
+        } else {
+          setError(res.error || 'Failed to upload one or more images.');
+        }
       }
-      const res = await uploadImage(dataUrl, 'products');
+      if (uploadedUrls.length > 0) {
+        setGalleryImages((prev) => [...prev, ...uploadedUrls].slice(0, 8));
+      }
+    } finally {
       setUploadingImage(false);
-      if (res.success && res.url) {
-        setImageUrl(res.url);
-      } else {
-        setError(res.error || 'Failed to upload image');
-      }
-    };
-    reader.readAsDataURL(file);
+    }
+  };
+
+  const handleRemovePhoto = (indexToRemove: number) => {
+    setGalleryImages((prev) => prev.filter((_, idx) => idx !== indexToRemove));
+  };
+
+  const handleMakeMainPhoto = (indexToPromote: number) => {
+    setGalleryImages((prev) => {
+      if (indexToPromote <= 0 || indexToPromote >= prev.length) return prev;
+      const chosen = prev[indexToPromote];
+      return [chosen, ...prev.filter((_, idx) => idx !== indexToPromote)];
+    });
   };
 
   const handleCreateInlineCat = async () => {
@@ -2658,21 +2702,14 @@ const AddProductModal: React.FC<{
     }
   };
 
-  const sampleImages = [
-    { label: 'Cooker', url: '/assets/images/prod_electric_cooker_1792663327882.jpg' },
-    { label: 'Gas Cylinder', url: '/assets/images/prod_gas_cylinder_1792663326617.jpg' },
-    { label: 'Espresso', url: '/assets/images/prod_espresso_machine_1792663328711.jpg' },
-    { label: 'Fridge', url: '/assets/images/prod_double_door_fridge_1792663342712.jpg' },
-    { label: 'Balance Scale', url: '/assets/images/prod_digital_balance_1792663343618.jpg' },
-    { label: 'Steam Iron', url: '/assets/images/prod_steam_iron_1792663361824.jpg' },
-    { label: 'Blender', url: '/assets/images/prod_heavy_blender_1792663343470.jpg' },
-    { label: 'Car Wash Gun', url: '/assets/images/prod_carwash_gun_1792663362618.jpg' },
-  ];
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!authToken) {
       setError('Administrator authentication is required.');
+      return;
+    }
+    if (galleryImages.length === 0) {
+      setError('Please upload at least one product picture.');
       return;
     }
     setError('');
@@ -2682,21 +2719,24 @@ const AddProductModal: React.FC<{
     const resolvedCatName = categories.find((c) => c.id === resolvedCatId)?.name || 'Kitchen Appliances';
     const nowIso = new Date().toISOString();
     const generatedId = `prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    const parsedPrice = Number(purchaseCost) || 0;
+    const primaryImage = galleryImages[0];
 
     const buildLocalProduct = (idOverride?: string): Product => ({
       id: idOverride || generatedId,
       sku: sku.trim(),
-      barcode: barcode.trim(),
+      barcode: '',
       name: name.trim(),
       description: description.trim(),
       category_id: resolvedCatId,
       category_name: resolvedCatName,
       brand: brand.trim() || 'Atlas',
-      purchase_cost: Number(purchaseCost) || 0,
-      selling_price: Number(sellingPrice) || 0,
-      stock_quantity: Number(initialStock) || 0,
-      min_stock_level: Number(minStock) || 5,
-      image_url: imageUrl,
+      purchase_cost: parsedPrice,
+      selling_price: parsedPrice,
+      stock_quantity: 10,
+      min_stock_level: 3,
+      image_url: primaryImage,
+      gallery_images: galleryImages,
       is_featured: isFeatured ? 1 : 0,
       is_active: 1,
       created_at: nowIso,
@@ -2736,17 +2776,18 @@ const AddProductModal: React.FC<{
           id: generatedId,
           name: name.trim(),
           sku: sku.trim(),
-          barcode: barcode.trim(),
+          barcode: '',
           category_id: resolvedCatId,
           category_name: resolvedCatName,
           brand: brand.trim(),
           description: description.trim(),
-          purchase_cost: Number(purchaseCost) || 0,
-          selling_price: Number(sellingPrice) || 0,
-          initial_stock: Number(initialStock) || 0,
-          min_stock_level: Number(minStock) || 5,
+          purchase_cost: parsedPrice,
+          selling_price: parsedPrice,
+          initial_stock: 10,
+          min_stock_level: 3,
           is_featured: isFeatured,
-          image_url: imageUrl
+          image_url: primaryImage,
+          gallery_images: galleryImages
         })
       });
 
@@ -2776,7 +2817,7 @@ const AddProductModal: React.FC<{
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
       <div className="relative w-full max-w-2xl bg-[#0D1524] border border-[#233554] rounded-2xl shadow-2xl p-4 sm:p-6 text-white space-y-4 my-4 sm:my-8">
         <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
-          <h3 className="font-bold text-base">Register New Product</h3>
+          <h3 className="font-bold text-base">Upload Product</h3>
           <button onClick={onClose}><X className="w-5 h-5 text-slate-400 hover:text-white" /></button>
         </div>
 
@@ -2791,7 +2832,7 @@ const AddProductModal: React.FC<{
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Apex UltraBook Pro 15"
+                placeholder="e.g. Atlas Electric Cooker"
                 className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
               />
             </div>
@@ -2803,7 +2844,7 @@ const AddProductModal: React.FC<{
                 required
                 value={brand}
                 onChange={(e) => setBrand(e.target.value)}
-                placeholder="e.g. Apex"
+                placeholder="e.g. Atlas"
                 className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
               />
             </div>
@@ -2817,16 +2858,6 @@ const AddProductModal: React.FC<{
                 required
                 value={sku}
                 onChange={(e) => setSku(e.target.value)}
-                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="block text-slate-300 font-medium mb-1">Barcode</label>
-              <input
-                type="text"
-                value={barcode}
-                onChange={(e) => setBarcode(e.target.value)}
                 className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
               />
             </div>
@@ -2872,52 +2903,17 @@ const AddProductModal: React.FC<{
                 </select>
               )}
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
             <div>
               <label className="block text-slate-300 font-medium mb-1">Cost Price (RWF) *</label>
               <input
                 type="number"
                 required
+                min={0}
                 value={purchaseCost}
                 onChange={(e) => setPurchaseCost(e.target.value)}
                 placeholder="250000"
-                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="block text-slate-300 font-medium mb-1">Selling Price (RWF) *</label>
-              <input
-                type="number"
-                required
-                value={sellingPrice}
-                onChange={(e) => setSellingPrice(e.target.value)}
-                placeholder="320000"
                 className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono font-bold text-[#E5890A]"
-              />
-            </div>
-
-            <div>
-              <label className="block text-slate-300 font-medium mb-1">Initial Stock *</label>
-              <input
-                type="number"
-                required
-                value={initialStock}
-                onChange={(e) => setInitialStock(e.target.value)}
-                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
-              />
-            </div>
-
-            <div>
-              <label className="block text-slate-300 font-medium mb-1">Min Threshold *</label>
-              <input
-                type="number"
-                required
-                value={minStock}
-                onChange={(e) => setMinStock(e.target.value)}
-                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
               />
             </div>
           </div>
@@ -2934,49 +2930,74 @@ const AddProductModal: React.FC<{
             />
           </div>
 
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="block text-slate-300 font-medium">Choose or Upload Product Image</label>
-              <label className="px-3 py-1.5 rounded-lg bg-[#16233B] hover:bg-[#1E2E48] border border-[#2B436B] text-white font-semibold text-[11px] flex items-center gap-1.5 cursor-pointer">
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label className="block text-slate-300 font-medium">
+                Product Pictures * <span className="text-[11px] text-slate-400">({galleryImages.length}/8 uploaded)</span>
+              </label>
+              <label className="px-3.5 py-2 rounded-lg bg-[#16233B] hover:bg-[#1E2E48] border border-[#2B436B] text-white font-semibold text-[11px] flex items-center gap-1.5 cursor-pointer">
                 <Upload className="w-3.5 h-3.5 text-[#E5890A]" />
-                <span>{uploadingImage ? 'Uploading...' : 'Upload Photo'}</span>
+                <span>{uploadingImage ? 'Uploading...' : galleryImages.length > 0 ? '+ Add More Pictures' : 'Upload Pictures'}</span>
                 <input
                   type="file"
+                  multiple
                   accept="image/png,image/jpeg,image/webp,image/gif"
-                  onChange={handleUploadPhoto}
-                  disabled={uploadingImage}
+                  onChange={handleUploadPhotos}
+                  disabled={uploadingImage || galleryImages.length >= 8}
                   className="hidden"
                 />
               </label>
             </div>
-            <div className="grid grid-cols-4 gap-2 mb-2">
-              {sampleImages.map((img) => (
-                <button
-                  type="button"
-                  key={img.label}
-                  onClick={() => setImageUrl(img.url)}
-                  className={`p-1.5 rounded-lg border text-left transition-all ${
-                    imageUrl === img.url ? 'border-[#E5890A] bg-[#16233B]' : 'border-[#1E2E48] bg-[#080E1A]'
-                  }`}
-                >
-                  <img src={img.url} alt="" className="w-full aspect-[4/3] object-cover rounded" />
-                  <div className="text-[10px] text-center mt-1 text-slate-300 font-medium">{img.label}</div>
-                </button>
-              ))}
-            </div>
-            <div className="flex items-center gap-2">
-              <img
-                src={imageUrl}
-                alt=""
-                className="w-10 h-10 rounded-lg object-cover border border-[#233554] bg-[#050A14] shrink-0"
-              />
-              <input
-                type="text"
-                value={imageUrl}
-                onChange={(e) => setImageUrl(e.target.value)}
-                className="flex-1 px-3 py-1.5 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono text-[11px]"
-              />
-            </div>
+
+            {galleryImages.length === 0 ? (
+              <label className="flex flex-col items-center justify-center p-6 rounded-xl border-2 border-dashed border-[#2B436B] bg-[#080E1A] hover:border-[#E5890A] transition-colors cursor-pointer text-center">
+                <Upload className="w-6 h-6 text-[#E5890A] mb-2" />
+                <span className="text-slate-200 font-semibold">Click to upload one or multiple photos of this product</span>
+                <span className="text-[11px] text-slate-400 mt-1">PNG, JPG or WEBP up to 5MB each (up to 8 photos)</span>
+                <input
+                  type="file"
+                  multiple
+                  accept="image/png,image/jpeg,image/webp,image/gif"
+                  onChange={handleUploadPhotos}
+                  disabled={uploadingImage}
+                  className="hidden"
+                />
+              </label>
+            ) : (
+              <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5">
+                {galleryImages.map((img, idx) => (
+                  <div
+                    key={`${idx}-${img.slice(0, 24)}`}
+                    className={`relative rounded-xl overflow-hidden border bg-[#080E1A] p-1.5 ${
+                      idx === 0 ? 'border-[#E5890A]' : 'border-[#233554]'
+                    }`}
+                  >
+                    <img src={img} alt={`Product ${idx + 1}`} className="w-full aspect-square object-cover rounded-lg bg-[#050A14]" />
+                    <button
+                      type="button"
+                      onClick={() => handleRemovePhoto(idx)}
+                      title="Remove picture"
+                      className="absolute top-2 right-2 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white flex items-center justify-center text-[10px] font-bold shadow cursor-pointer"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                    {idx === 0 ? (
+                      <span className="block mt-1 text-center text-[10px] font-bold text-[#E5890A]">
+                        Main Photo
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleMakeMainPhoto(idx)}
+                        className="w-full mt-1 text-center text-[10px] font-medium text-slate-300 hover:text-[#E5890A] cursor-pointer"
+                      >
+                        Set as Main
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <div className="flex items-center gap-2 pt-2">
@@ -3002,10 +3023,10 @@ const AddProductModal: React.FC<{
             </button>
             <button
               type="submit"
-              disabled={submitting}
-              className="px-5 py-2 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 font-bold"
+              disabled={submitting || uploadingImage}
+              className="px-5 py-2 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 font-bold disabled:opacity-50"
             >
-              {submitting ? 'Registering...' : 'Save Product'}
+              {submitting ? 'Uploading...' : 'Save Product'}
             </button>
           </div>
         </form>

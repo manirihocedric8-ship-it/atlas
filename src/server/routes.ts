@@ -520,6 +520,25 @@ apiRouter.delete('/categories/:id', requireAuth, requireRole('admin', 'manager')
   }
 });
 
+function hydrateProductGallery(row: any) {
+  if (!row) return row;
+  let gallery: string[] = [];
+  if (Array.isArray(row.gallery_images)) {
+    gallery = row.gallery_images;
+  } else if (typeof row.gallery_images === 'string' && row.gallery_images.trim()) {
+    try {
+      const parsed = JSON.parse(row.gallery_images);
+      if (Array.isArray(parsed)) gallery = parsed.filter((x) => typeof x === 'string' && x.trim().length > 0);
+    } catch {
+      gallery = [];
+    }
+  }
+  if (gallery.length === 0 && row.image_url) {
+    gallery = [row.image_url];
+  }
+  return { ...row, gallery_images: gallery };
+}
+
 apiRouter.get('/products', (req: Request, res: Response) => {
   const { category, search, minPrice, maxPrice, sort, lowStockOnly, activeOnly, storeId } = req.query;
 
@@ -580,7 +599,7 @@ apiRouter.get('/products', (req: Request, res: Response) => {
     query += ` ORDER BY p.is_featured DESC, p.created_at DESC`;
   }
 
-  const products = db.prepare(query).all(...params);
+  const products = db.prepare(query).all(...params).map(hydrateProductGallery);
   res.json(products);
 });
 
@@ -604,27 +623,36 @@ apiRouter.get('/products/:id', (req: Request, res: Response) => {
     LIMIT 20
   `).all(req.params.id);
 
-  res.json({ ...product, movements });
+  res.json({ ...hydrateProductGallery(product), movements });
 });
 
 apiRouter.post('/products', requireAuth, requireRole('admin', 'manager', 'wholesaler'), (req: Request, res: Response) => {
   const {
     id: providedId, name, sku, barcode, category_id, category_name, brand, description,
     purchase_cost, selling_price, initial_stock, min_stock_level,
-    is_featured, image_url, store_id
+    is_featured, image_url, gallery_images, store_id
   } = req.body;
 
-  if (!name || !sku || !category_id || selling_price === undefined) {
-    return res.status(400).json({ error: 'Name, SKU, category, and selling price are required' });
+  if (!name || !sku || !category_id) {
+    return res.status(400).json({ error: 'Name, SKU, and category are required' });
   }
 
   const id = (typeof providedId === 'string' && providedId.trim()) || `prod-${Date.now()}`;
   const now = new Date().toISOString();
   const user = (req as any).user;
-  const stock = Number(initial_stock) || 0;
+  const stock = initial_stock !== undefined ? Number(initial_stock) || 0 : 10;
   const cost = Number(purchase_cost) || 0;
-  const price = Number(selling_price);
+  const price = selling_price !== undefined ? Number(selling_price) || cost : cost;
   const assignedStoreId = store_id || user.store_id || null;
+  const galleryList: string[] = Array.isArray(gallery_images)
+    ? gallery_images.filter((u: unknown): u is string => typeof u === 'string' && u.trim().length > 0)
+    : typeof image_url === 'string' && image_url.trim()
+    ? [image_url.trim()]
+    : [];
+  const primaryImageUrl =
+    (typeof image_url === 'string' && image_url.trim()) ||
+    galleryList[0] ||
+    '/assets/images/prod_electric_cooker_1792663327882.jpg';
 
   db.exec('BEGIN TRANSACTION');
   try {
@@ -645,12 +673,12 @@ apiRouter.post('/products', requireAuth, requireRole('admin', 'manager', 'wholes
       INSERT INTO products (
         id, name, sku, barcode, category_id, brand, description,
         purchase_cost, selling_price, stock_quantity, min_stock_level,
-        is_featured, is_active, image_url, store_id, created_at, updated_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?)
+        is_featured, is_active, image_url, gallery_images, store_id, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)
     `).run(
       id, name, sku, barcode || null, category_id, brand || 'Atlas', description || '',
-      cost, price, stock, Number(min_stock_level) || 5,
-      is_featured ? 1 : 0, image_url || '/assets/images/prod_electric_cooker_1792663327882.jpg',
+      cost, price, stock, Number(min_stock_level) || 3,
+      is_featured ? 1 : 0, primaryImageUrl, JSON.stringify(galleryList),
       assignedStoreId,
       now, now
     );
@@ -667,13 +695,14 @@ apiRouter.post('/products', requireAuth, requireRole('admin', 'manager', 'wholes
     }
 
     db.exec('COMMIT');
-    const createdProduct = db.prepare(`
+    const rawCreatedProduct = db.prepare(`
       SELECT p.*, c.name as category_name, s.store_name as store_name
       FROM products p
       LEFT JOIN categories c ON p.category_id = c.id
       LEFT JOIN wholesale_stores s ON p.store_id = s.id
       WHERE p.id = ?
     `).get(id) as any;
+    const createdProduct = hydrateProductGallery(rawCreatedProduct);
     logAudit(user.userId, user.fullName, 'CREATE_PRODUCT', 'products', id, `Created product ${name} (SKU: ${sku}) with ${stock} initial units`);
     if (createdProduct) {
       syncProductToServerSupabase(createdProduct).catch(() => {});
@@ -689,7 +718,7 @@ apiRouter.put('/products/:id', requireAuth, requireRole('admin', 'manager', 'who
   const { id } = req.params;
   const {
     name, sku, barcode, category_id, brand, description,
-    purchase_cost, selling_price, stock_quantity, min_stock_level, is_featured, is_active, image_url, store_id
+    purchase_cost, selling_price, stock_quantity, min_stock_level, is_featured, is_active, image_url, gallery_images, store_id
   } = req.body;
 
   const now = new Date().toISOString();
@@ -704,6 +733,10 @@ apiRouter.put('/products/:id', requireAuth, requireRole('admin', 'manager', 'who
     }
 
     const nextStock = stock_quantity !== undefined && stock_quantity !== null ? Number(stock_quantity) : existing.stock_quantity;
+
+    const serializedGallery = Array.isArray(gallery_images)
+      ? JSON.stringify(gallery_images.filter((u: unknown): u is string => typeof u === 'string' && u.trim().length > 0))
+      : null;
 
     db.prepare(`
       UPDATE products SET
@@ -720,6 +753,7 @@ apiRouter.put('/products/:id', requireAuth, requireRole('admin', 'manager', 'who
         is_featured = COALESCE(?, is_featured),
         is_active = COALESCE(?, is_active),
         image_url = COALESCE(?, image_url),
+        gallery_images = COALESCE(?, gallery_images),
         store_id = COALESCE(?, store_id),
         updated_at = ?
       WHERE id = ?
@@ -737,6 +771,7 @@ apiRouter.put('/products/:id', requireAuth, requireRole('admin', 'manager', 'who
       is_featured === undefined ? null : (is_featured ? 1 : 0),
       is_active === undefined ? null : (is_active ? 1 : 0),
       image_url ?? null,
+      serializedGallery,
       store_id === '' ? null : (store_id ?? null),
       now,
       id
@@ -758,13 +793,14 @@ apiRouter.put('/products/:id', requireAuth, requireRole('admin', 'manager', 'who
     }
 
     db.exec('COMMIT');
-    const updatedProduct = db.prepare(`
+    const rawUpdatedProduct = db.prepare(`
       SELECT p.*, c.name as category_name, s.store_name as store_name
       FROM products p
       LEFT JOIN categories c ON p.category_id = c.id
       LEFT JOIN wholesale_stores s ON p.store_id = s.id
       WHERE p.id = ?
     `).get(id);
+    const updatedProduct = hydrateProductGallery(rawUpdatedProduct);
 
     logAudit(user.userId, user.fullName, 'UPDATE_PRODUCT', 'products', id, `Updated product "${name || existing.name}" (SKU: ${sku || existing.sku})`);
     if (updatedProduct) {

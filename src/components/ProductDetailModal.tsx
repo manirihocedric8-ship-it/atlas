@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { X, ShoppingBag, MessageCircle, ShieldCheck, Truck, CheckCircle2, Star, Check } from 'lucide-react';
 import { Product } from '../types/index.ts';
 import { formatRWF } from '../utils/formatters.ts';
@@ -12,10 +12,25 @@ interface ProductDetailModalProps {
 export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product, onClose }) => {
   const { addToCart, setIsCartOpen, settings, t } = useApp();
   const [quantity, setQuantity] = useState(1);
+  const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [imageError, setImageError] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
 
+  const images = useMemo(() => {
+    if (!product) return [];
+    const list = [product.image_url, ...(product.gallery_images || [])].filter(Boolean);
+    return Array.from(new Set(list));
+  }, [product]);
+
+  useEffect(() => {
+    setActiveImageIdx(0);
+    setImageError(false);
+    setQuantity(1);
+  }, [product?.id]);
+
   if (!product) return null;
+
+  const activeImageUrl = images[activeImageIdx] || product.image_url || '';
 
   const isOutOfStock = product.stock_quantity <= 0;
   const originalPrice = Math.round(product.selling_price * 1.15);
@@ -60,27 +75,55 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
 
         <div className="grid grid-cols-1 md:grid-cols-2">
           {/* Left Column: Product Image & Badges */}
-          <div className="bg-slate-50 p-4 sm:p-8 flex flex-col justify-between items-center relative border-b md:border-b-0 md:border-r border-slate-200">
-            <div className="relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-white border border-slate-200 p-4 flex items-center justify-center shadow-xs">
-              {!imageError && product.image_url ? (
-                <img
-                  src={product.image_url}
-                  alt={product.name}
-                  onError={(e) => {
-                    if (product.image_url.startsWith('/src/assets/')) {
-                      e.currentTarget.src = product.image_url.replace('/src/assets/', '/assets/');
-                    } else if (product.image_url.startsWith('/assets/')) {
-                      e.currentTarget.src = product.image_url.replace('/assets/', '/src/assets/');
-                    } else {
-                      setImageError(true);
-                    }
-                  }}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-contain"
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center text-slate-400 font-bold text-xl">
-                  {product.brand}
+          <div className="bg-slate-50 p-4 sm:p-8 flex flex-col justify-between items-center relative border-b md:border-b-0 md:border-r border-slate-200 min-w-0">
+            <div className="w-full">
+              <div className="relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-white border border-slate-200 p-4 flex items-center justify-center shadow-xs">
+                {!imageError && activeImageUrl ? (
+                  <img
+                    src={activeImageUrl}
+                    alt={product.name}
+                    onError={(e) => {
+                      if (activeImageUrl.startsWith('/src/assets/')) {
+                        e.currentTarget.src = activeImageUrl.replace('/src/assets/', '/assets/');
+                      } else if (activeImageUrl.startsWith('/assets/')) {
+                        e.currentTarget.src = activeImageUrl.replace('/assets/', '/src/assets/');
+                      } else {
+                        setImageError(true);
+                      }
+                    }}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-contain"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-slate-400 font-bold text-xl">
+                    {product.brand}
+                  </div>
+                )}
+              </div>
+
+              {images.length > 1 && (
+                <div className="grid grid-cols-4 sm:grid-cols-5 gap-2 mt-3 w-full">
+                  {images.map((imgUrl, idx) => (
+                    <button
+                      key={`${idx}-${imgUrl.slice(0, 24)}`}
+                      type="button"
+                      onClick={() => {
+                        setActiveImageIdx(idx);
+                        setImageError(false);
+                      }}
+                      className={`aspect-square rounded-lg overflow-hidden border bg-white p-1 transition-all cursor-pointer ${
+                        activeImageIdx === idx
+                          ? 'border-orange-600 ring-2 ring-orange-200'
+                          : 'border-slate-200 hover:border-slate-300'
+                      }`}
+                    >
+                      <img
+                        src={imgUrl}
+                        alt={`${product.name} ${idx + 1}`}
+                        className="w-full h-full object-cover rounded"
+                      />
+                    </button>
+                  ))}
                 </div>
               )}
             </div>
