@@ -51,6 +51,7 @@ export interface Category {
   name: string;
   slug: string;
   description: string;
+  parent_id?: string;
   product_count?: number;
   created_at?: string;
 }

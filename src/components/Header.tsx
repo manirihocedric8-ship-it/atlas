@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   ShoppingCart,
   Search,
@@ -10,6 +10,7 @@ import { useApp } from '../context/AppContext.tsx';
 import { formatRWF } from '../utils/formatters.ts';
 import { NotificationBell } from './NotificationBell.tsx';
 import { getThemeTokens } from '../utils/theme.ts';
+import { buildCategoryTree } from '../utils/categoryTree.ts';
 
 interface HeaderProps {
   currentView: 'store' | 'admin';
@@ -35,6 +36,7 @@ export const Header: React.FC<HeaderProps> = ({
     currentUser,
     setIsStaffModalOpen,
     categories,
+    products,
     settings,
     navigateToPage,
     setRequestedAdminTab,
@@ -44,6 +46,14 @@ export const Header: React.FC<HeaderProps> = ({
   } = useApp();
 
   const theme = getThemeTokens(settings.theme_preset);
+  const categoryTree = useMemo(
+    () => buildCategoryTree(categories, products),
+    [categories, products]
+  );
+  const headerSelectedCategory =
+    selectedCategory === 'all'
+      ? 'all'
+      : categoryTree.parentIdBySubId.get(selectedCategory) || selectedCategory;
 
   const goHomeAndScrollToCatalog = () => {
     setCurrentView('store');
@@ -93,9 +103,9 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Central Atlas Store E-Commerce Search Bar */}
           <div className="flex-1 max-w-2xl hidden md:block">
             <div className={`flex items-center border-2 ${theme.searchBorder} rounded-xl overflow-hidden shadow-xs bg-white focus-within:ring-2 transition-all`}>
-              {/* Category selector within search */}
+              {/* Category selector within search (main categories only) */}
               <select
-                value={selectedCategory}
+                value={headerSelectedCategory}
                 onChange={(e) => {
                   setSelectedCategory(e.target.value);
                   goHomeAndScrollToCatalog();
@@ -103,7 +113,7 @@ export const Header: React.FC<HeaderProps> = ({
                 className="px-3 py-2 bg-slate-50 border-r border-slate-200 text-xs font-semibold text-slate-700 focus:outline-none cursor-pointer max-w-[145px] truncate"
               >
                 <option value="all">{t.allCategories}</option>
-                {categories.map((c) => (
+                {categoryTree.mainCategories.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.name}
                   </option>

@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { AppProvider, useApp } from './context/AppContext.tsx';
 import { Header } from './components/Header.tsx';
 import { ProductCard } from './components/ProductCard.tsx';
@@ -14,11 +14,12 @@ import { LiveCartNotificationToast } from './components/LiveCartNotificationToas
 import { LiveOrderNotificationToast } from './components/LiveOrderNotificationToast.tsx';
 import {
   ArrowUpDown,
-  Flame,
   Sparkles,
-  Clock
+  ChevronDown,
+  Check
 } from 'lucide-react';
 import { getThemeTokens } from './utils/theme.ts';
+import { buildCategoryTree } from './utils/categoryTree.ts';
 
 function isAdminLocation(): boolean {
   if (typeof window === 'undefined') return false;
@@ -55,8 +56,33 @@ const MainAppContent: React.FC = () => {
     isAdminLocation() ? 'admin' : 'store'
   );
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
+  const [openCategoryMenuId, setOpenCategoryMenuId] = useState<string | null>(null);
+  const categoryBarRef = useRef<HTMLDivElement>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sortBy, setSortBy] = useState<string>('featured');
+
+  const categoryTree = useMemo(
+    () => buildCategoryTree(categories, products),
+    [categories, products]
+  );
+
+  useEffect(() => {
+    if (!openCategoryMenuId) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (categoryBarRef.current && !categoryBarRef.current.contains(e.target as Node)) {
+        setOpenCategoryMenuId(null);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenCategoryMenuId(null);
+    };
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openCategoryMenuId]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -85,8 +111,13 @@ const MainAppContent: React.FC = () => {
     }
   }, [currentView]);
 
-  // Filter and sort products
+  // Filter and sort products (main category includes its nested subcategories)
   const filteredProducts = useMemo(() => {
+    const allowedCategoryIds =
+      selectedCategory === 'all'
+        ? null
+        : new Set(categoryTree.memberIdsById.get(selectedCategory) || [selectedCategory]);
+
     return products
       .filter((p) => {
         const query = searchQuery.toLowerCase().trim();
@@ -98,7 +129,7 @@ const MainAppContent: React.FC = () => {
           p.sku.toLowerCase().includes(query);
 
         const matchesCategory =
-          selectedCategory === 'all' || p.category_id === selectedCategory;
+          !allowedCategoryIds || allowedCategoryIds.has(p.category_id);
 
         return matchesSearch && matchesCategory;
       })
@@ -110,12 +141,17 @@ const MainAppContent: React.FC = () => {
         }
         return (b.is_featured || 0) - (a.is_featured || 0);
       });
-  }, [products, searchQuery, selectedCategory, sortBy]);
+  }, [products, searchQuery, selectedCategory, sortBy, categoryTree]);
 
-  // Featured selection for Deals of the Week
-  const dealProducts = useMemo(() => {
-    return products.filter((p) => p.is_featured === 1).slice(0, 4);
-  }, [products]);
+  const activeParentId =
+    selectedCategory === 'all'
+      ? null
+      : categoryTree.parentIdBySubId.get(selectedCategory) || null;
+  const activeSubcategory = useMemo(() => {
+    if (!activeParentId) return null;
+    const parent = categoryTree.mainCategories.find((m) => m.id === activeParentId);
+    return parent?.subcategories.find((s) => s.id === selectedCategory) || null;
+  }, [activeParentId, categoryTree, selectedCategory]);
 
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-[#F8FAFC] text-slate-800 flex flex-col font-sans selection:bg-orange-500 selection:text-white">
@@ -174,12 +210,17 @@ const MainAppContent: React.FC = () => {
                 </div>
               </div>
 
-              {/* Category Segmented Quick Filter Tabs */}
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 pb-1">
+              {/* Main Category Buttons (up to 6) with nested subcategory dropdowns */}
+              <div
+                ref={categoryBarRef}
+                className="flex flex-wrap items-center gap-1.5 sm:gap-2 pb-1"
+              >
                 <button
+                  type="button"
                   onClick={() => {
                     setSelectedCategory('all');
                     setSearchQuery('');
+                    setOpenCategoryMenuId(null);
                   }}
                   className={`px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs font-black rounded-full transition-all cursor-pointer ${
                     selectedCategory === 'all'
@@ -189,37 +230,138 @@ const MainAppContent: React.FC = () => {
                 >
                   {t.allProducts} ({products.length})
                 </button>
-                {categories.map((c) => {
-                  const count = products.filter((p) => p.category_id === c.id).length;
+                {categoryTree.mainCategories.map((main) => {
+                  const hasSubs = main.subcategories.length > 0;
+                  const isMainSelected = selectedCategory === main.id;
+                  const isSubSelected = activeParentId === main.id;
+                  const isActive = isMainSelected || isSubSelected;
+                  const isOpen = openCategoryMenuId === main.id;
+
                   return (
-                    <button
-                      key={c.id}
-                      onClick={() => {
-                        setSelectedCategory(c.id);
-                        setSearchQuery('');
-                      }}
-                      className={`px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs font-black rounded-full transition-all cursor-pointer ${
-                        selectedCategory === c.id
-                          ? theme.pillActive
-                          : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
-                      }`}
-                    >
-                      {c.name} ({count})
-                    </button>
+                    <div key={main.id} className="relative">
+                      <button
+                        type="button"
+                        aria-haspopup={hasSubs ? 'menu' : undefined}
+                        aria-expanded={hasSubs ? isOpen : undefined}
+                        onClick={() => {
+                          if (hasSubs) {
+                            setOpenCategoryMenuId((prev) => (prev === main.id ? null : main.id));
+                          } else {
+                            setSelectedCategory(main.id);
+                            setSearchQuery('');
+                            setOpenCategoryMenuId(null);
+                          }
+                        }}
+                        className={`inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs font-black rounded-full transition-all cursor-pointer ${
+                          isActive
+                            ? theme.pillActive
+                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
+                        }`}
+                      >
+                        <span>
+                          {main.name} ({main.totalCount})
+                        </span>
+                        {hasSubs && (
+                          <ChevronDown
+                            className={`w-3.5 h-3.5 shrink-0 transition-transform ${
+                              isOpen ? 'rotate-180' : ''
+                            }`}
+                          />
+                        )}
+                      </button>
+
+                      {hasSubs && isOpen && (
+                        <div
+                          role="menu"
+                          className="absolute left-0 top-full mt-2 z-30 min-w-[220px] max-w-[calc(100vw-2rem)] rounded-xl bg-white border border-slate-200 shadow-lg py-1.5"
+                        >
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setSelectedCategory(main.id);
+                              setSearchQuery('');
+                              setOpenCategoryMenuId(null);
+                            }}
+                            className={`w-full px-3.5 py-2 text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                              isMainSelected
+                                ? 'bg-orange-50 text-orange-700 font-extrabold'
+                                : 'text-slate-800 hover:bg-slate-50 font-bold'
+                            }`}
+                          >
+                            <span className="truncate">
+                              {language === 'rw' ? `Byose muri ${main.name}` : `All ${main.name}`}
+                            </span>
+                            <span className="flex items-center gap-1.5 shrink-0 text-[11px] text-slate-500">
+                              <span>({main.totalCount})</span>
+                              {isMainSelected && <Check className="w-3.5 h-3.5 text-orange-600" />}
+                            </span>
+                          </button>
+
+                          <div className="my-1 border-t border-slate-100" />
+
+                          {main.subcategories.map((sub) => {
+                            const isThisSubActive = selectedCategory === sub.id;
+                            return (
+                              <button
+                                key={sub.id}
+                                type="button"
+                                role="menuitem"
+                                onClick={() => {
+                                  setSelectedCategory(sub.id);
+                                  setSearchQuery('');
+                                  setOpenCategoryMenuId(null);
+                                }}
+                                className={`w-full px-3.5 py-2 text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                  isThisSubActive
+                                    ? 'bg-orange-50 text-orange-700 font-extrabold'
+                                    : 'text-slate-700 hover:bg-slate-50 font-medium'
+                                }`}
+                              >
+                                <span className="truncate">{sub.name}</span>
+                                <span className="flex items-center gap-1.5 shrink-0 text-[11px] text-slate-500">
+                                  <span>({sub.count})</span>
+                                  {isThisSubActive && <Check className="w-3.5 h-3.5 text-orange-600" />}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
                   );
                 })}
               </div>
 
-              {/* Active Search Filter Badge */}
-              {searchQuery && (
-                <div className="flex items-center gap-2 bg-orange-50 border border-orange-200 text-orange-900 px-3.5 py-1.5 rounded-lg text-xs w-fit">
-                  <span>{t.searchingFor} <strong>"{searchQuery}"</strong></span>
-                  <button
-                    onClick={() => setSearchQuery('')}
-                    className="ml-2 font-bold text-orange-700 hover:text-orange-900 underline cursor-pointer"
-                  >
-                    {t.clearSearch}
-                  </button>
+              {/* Active Search / Subcategory Filter Badges */}
+              {(searchQuery || activeSubcategory) && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {activeSubcategory && (
+                    <div className="flex items-center gap-2 bg-slate-100 border border-slate-200 text-slate-800 px-3 py-1.5 rounded-lg text-xs w-fit">
+                      <span>
+                        <strong>{activeSubcategory.name}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedCategory(activeSubcategory.parentId)}
+                        className="ml-1 font-bold text-slate-600 hover:text-slate-900 underline cursor-pointer"
+                      >
+                        {t.clearSearch || 'Clear'}
+                      </button>
+                    </div>
+                  )}
+                  {searchQuery && (
+                    <div className="flex items-center gap-2 bg-orange-50 border border-orange-200 text-orange-900 px-3.5 py-1.5 rounded-lg text-xs w-fit">
+                      <span>{t.searchingFor} <strong>"{searchQuery}"</strong></span>
+                      <button
+                        type="button"
+                        onClick={() => setSearchQuery('')}
+                        className="ml-2 font-bold text-orange-700 hover:text-orange-900 underline cursor-pointer"
+                      >
+                        {t.clearSearch}
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -261,40 +403,6 @@ const MainAppContent: React.FC = () => {
               )}
             </div>
           </section>
-
-          {/* 3. Deals of the Week / Flash Deals Banner */}
-          {settings.show_deals_section !== 'false' && dealProducts.length > 0 && (
-            <section id="deals" className={`py-8 lg:py-14 ${theme.dealsBg}`}>
-              <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
-                <div className="flex flex-col sm:flex-row sm:items-end justify-between mb-6 gap-4">
-                  <div>
-                    <div className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full ${theme.badgeSolid} text-xs font-black uppercase tracking-wider`}>
-                      <Flame className="w-3.5 h-3.5 text-amber-300 animate-bounce" />
-                      <span>{language === 'en' && settings.deals_badge ? settings.deals_badge : t.dealsBadge}</span>
-                    </div>
-                    <h2 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight mt-1.5">
-                      {language === 'en' && settings.deals_title ? settings.deals_title : t.dealsTitle}
-                    </h2>
-                  </div>
-
-                  <div className={`flex items-center gap-2 bg-white px-3.5 py-1.5 rounded-xl border ${theme.dealsBorder} text-xs font-semibold text-slate-700 shadow-2xs`}>
-                    <Clock className={`w-4 h-4 ${theme.heroIcon}`} />
-                    <span>{language === 'en' && settings.deals_right_badge ? settings.deals_right_badge : t.dealsRightBadge}</span>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-4.5">
-                  {dealProducts.map((product) => (
-                    <ProductCard
-                      key={product.id}
-                      product={product}
-                      onViewDetails={setViewingProduct}
-                    />
-                  ))}
-                </div>
-              </div>
-            </section>
-          )}
         </main>
       )}
 
