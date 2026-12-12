@@ -92,7 +92,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
       authToken
   );
 
-  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [activeTab, setActiveTab] = useState<AdminTab>('products');
   const [stats, setStats] = useState<OverviewStats | null>(null);
   const [visitorStats, setVisitorStats] = useState<VisitorAnalyticsSummary | null>(null);
   const [visitorLoading, setVisitorLoading] = useState(false);
@@ -594,51 +594,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
       <div className="flex-1 flex flex-col md:flex-row min-w-0 w-full">
         {/* Sidebar Nav */}
         <div className="w-full md:w-64 bg-[#091120] border-b md:border-b-0 md:border-r border-[#1E2E48] p-2.5 sm:p-3 grid grid-cols-2 sm:grid-cols-3 md:flex md:flex-col gap-1.5 md:gap-1 shrink-0">
-          <button
-            onClick={() => setActiveTab('overview')}
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-              activeTab === 'overview' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
-            }`}
-          >
-            <LayoutDashboard className="w-4 h-4" />
-            <span>Overview & Analytics</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('actions')}
-            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-              activeTab === 'actions' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <Activity className="w-4 h-4" />
-              <span>Every Action & Logs</span>
-            </div>
-            <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded font-bold ${
-              activeTab === 'actions' ? 'bg-slate-950 text-white' : 'bg-[#142033] text-slate-300 border border-[#233554]'
-            }`}>
-              {auditLogs.length}
-            </span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('visitors')}
-            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-              activeTab === 'visitors' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <Eye className="w-4 h-4" />
-              <span>Traffic & Visitors</span>
-            </div>
-            {visitorStats && visitorStats.today_visitors > 0 && (
-              <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded font-bold ${
-                activeTab === 'visitors' ? 'bg-slate-950 text-white' : 'bg-emerald-950 text-emerald-300 border border-emerald-800'
-              }`}>
-                {visitorStats.today_visitors} today
-              </span>
-            )}
-          </button>
 
           <button
             onClick={() => setActiveTab('products')}
@@ -692,80 +647,6 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                   : ordersList.filter((o) => o.order_status !== 'completed' && o.order_status !== 'cancelled' && o.order_status !== 'returned').length}
               </span>
             )}
-          </button>
-
-          <button
-            onClick={() => setActiveTab('orders')}
-            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-              activeTab === 'orders' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <FileText className="w-4 h-4" />
-              <span>Sales & Orders</span>
-            </div>
-            {stats && stats.pending_orders > 0 && (
-              <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-emerald-950 text-emerald-300 border border-emerald-800 font-bold">
-                {stats.pending_orders} new
-              </span>
-            )}
-          </button>
-
-          <button
-            onClick={() => setActiveTab('purchases')}
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-              activeTab === 'purchases' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
-            }`}
-          >
-            <Truck className="w-4 h-4" />
-            <span>Purchases & Restock</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('suppliers')}
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-              activeTab === 'suppliers' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
-            }`}
-          >
-            <Users className="w-4 h-4" />
-            <span>Suppliers Directory</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('customers')}
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-              activeTab === 'customers' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
-            }`}
-          >
-            <Users className="w-4 h-4" />
-            <span>Customers CRM</span>
-          </button>
-
-          <button
-            onClick={() => setActiveTab('inquiries')}
-            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-              activeTab === 'inquiries' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
-            }`}
-          >
-            <div className="flex items-center gap-3">
-              <FileText className="w-4 h-4" />
-              <span>Customer Inquiries</span>
-            </div>
-            {inquiriesList.filter((i) => i.status === 'new').length > 0 && (
-              <span className="text-[10px] font-mono px-1.5 py-0.2 rounded bg-amber-950 text-amber-300 font-bold">
-                {inquiriesList.filter((i) => i.status === 'new').length}
-              </span>
-            )}
-          </button>
-
-          <button
-            onClick={() => setActiveTab('reports')}
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-              activeTab === 'reports' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
-            }`}
-          >
-            <DollarSign className="w-4 h-4" />
-            <span>Financials & Audit</span>
           </button>
 
           <button
