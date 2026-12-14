@@ -1,3 +1,4 @@
+/// <reference types="google.maps" />
 import React, { useState, useEffect } from 'react';
 import { Map, AdvancedMarker, Pin, InfoWindow, useMap } from '@vis.gl/react-google-maps';
 import { Navigation, Phone, MapPin } from 'lucide-react';

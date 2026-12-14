@@ -44,7 +44,11 @@ const STAGES: { key: TrackingStage; label: string; short: string }[] = [
 ];
 
 function inferTrackingStage(order: Order): TrackingStage {
-  if (order.tracking_stage) return order.tracking_stage;
+  if (order.tracking_stage) {
+    if (order.tracking_stage === 'pending') return 'order_placed';
+    if (order.tracking_stage === 'preparing') return 'confirmed';
+    return order.tracking_stage;
+  }
   if (order.order_status === 'cancelled' || order.order_status === 'returned') return 'cancelled';
   if (order.order_status === 'completed') return 'delivered';
   if (order.order_status === 'processing') return 'confirmed';
