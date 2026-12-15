@@ -27,6 +27,51 @@ export function getBrowserSupabase(): SupabaseClient | null {
   return browserSupabase;
 }
 
+function normalizeSupabaseProduct(row: any): Product {
+  const now = new Date().toISOString();
+  let gallery: string[] = [];
+  if (Array.isArray(row?.gallery_images)) {
+    gallery = row.gallery_images.filter((u: unknown): u is string => typeof u === 'string' && u.trim().length > 0);
+  } else if (typeof row?.gallery_images === 'string' && row.gallery_images.trim()) {
+    try {
+      const parsed = JSON.parse(row.gallery_images);
+      if (Array.isArray(parsed)) {
+        gallery = parsed.filter((u: unknown): u is string => typeof u === 'string' && u.trim().length > 0);
+      }
+    } catch {
+      gallery = [row.gallery_images.trim()];
+    }
+  }
+  const rawImg = typeof row?.image_url === 'string' ? row.image_url.trim() : '';
+  const imageUrl = rawImg || gallery[0] || '';
+  if (imageUrl && !gallery.includes(imageUrl)) {
+    gallery = [imageUrl, ...gallery];
+  }
+
+  return {
+    id: String(row?.id || `sb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`),
+    name: String(row?.name || 'Untitled Product'),
+    sku: String(row?.sku || `SKU-${String(row?.id || Date.now()).slice(0, 8)}`).toUpperCase(),
+    barcode: row?.barcode ? String(row.barcode) : undefined,
+    category_id: String(row?.category_id || 'cat-kitchen'),
+    category_name: row?.category_name ? String(row.category_name) : undefined,
+    store_id: row?.store_id ? String(row.store_id) : undefined,
+    store_name: row?.store_name ? String(row.store_name) : undefined,
+    brand: String(row?.brand || 'Atlas'),
+    description: String(row?.description || ''),
+    purchase_cost: Number(row?.purchase_cost) || 0,
+    selling_price: Number(row?.selling_price ?? row?.price ?? 0) || 0,
+    stock_quantity: Number(row?.stock_quantity ?? row?.quantity ?? 0) || 0,
+    min_stock_level: Number(row?.min_stock_level) || 5,
+    is_featured: row?.is_featured ? 1 : 0,
+    is_active: row?.is_active === 0 || row?.is_active === false ? 0 : 1,
+    image_url: imageUrl,
+    gallery_images: gallery,
+    created_at: row?.created_at ? String(row.created_at) : now,
+    updated_at: row?.updated_at ? String(row.updated_at) : now
+  };
+}
+
 export async function fetchProductsFromBrowserSupabase(activeOnly = false): Promise<Product[]> {
   const supabase = getBrowserSupabase();
   if (!supabase) return [];
@@ -35,15 +80,78 @@ export async function fetchProductsFromBrowserSupabase(activeOnly = false): Prom
       .from('products')
       .select('*')
       .order('created_at', { ascending: false })
-      .limit(300);
+      .limit(1000);
     if (activeOnly) {
       query = query.neq('is_active', 0);
     }
-    const { data, error } = await query;
+    let { data, error } = await query;
+    if (error) {
+      // Fallback if table has no created_at column
+      const retry = await supabase.from('products').select('*').limit(1000);
+      data = retry.data;
+      error = retry.error;
+    }
     if (error || !data) return [];
-    return data as Product[];
+    const normalized = data.map(normalizeSupabaseProduct);
+    return activeOnly ? normalized.filter((p) => p.is_active !== 0) : normalized;
   } catch {
     return [];
+  }
+}
+
+export async function importProductsAndCategoriesFromSupabase(): Promise<{
+  ok: boolean;
+  products: Product[];
+  categories: Category[];
+  error?: string;
+}> {
+  const supabase = getBrowserSupabase();
+  if (!supabase) {
+    return {
+      ok: false,
+      products: [],
+      categories: [],
+      error: 'Supabase is not configured. Check supabase-config.json.'
+    };
+  }
+  try {
+    const [prodRes, catRes] = await Promise.all([
+      supabase.from('products').select('*').limit(1000),
+      supabase.from('categories').select('*').limit(200)
+    ]);
+
+    if (prodRes.error) {
+      return {
+        ok: false,
+        products: [],
+        categories: [],
+        error: prodRes.error.message || 'Failed to read products table from Supabase.'
+      };
+    }
+
+    const categories: Category[] = Array.isArray(catRes.data)
+      ? catRes.data.map((c: any) => ({
+          id: String(c.id),
+          name: String(c.name || c.id),
+          slug: String(c.slug || c.id),
+          description: String(c.description || ''),
+          parent_id: c.parent_id ? String(c.parent_id) : undefined,
+          created_at: c.created_at ? String(c.created_at) : new Date().toISOString()
+        }))
+      : [];
+
+    const products: Product[] = Array.isArray(prodRes.data)
+      ? prodRes.data.map(normalizeSupabaseProduct)
+      : [];
+
+    return { ok: true, products, categories };
+  } catch (err: any) {
+    return {
+      ok: false,
+      products: [],
+      categories: [],
+      error: err?.message || 'Could not connect to Supabase.'
+    };
   }
 }
 

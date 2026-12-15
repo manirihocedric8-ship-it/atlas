@@ -46,7 +46,8 @@ import {
   updateOrderStatusInBrowserSupabase,
   fetchProductsFromBrowserSupabase,
   syncProductToBrowserSupabase,
-  subscribeToSupabaseRealtime
+  subscribeToSupabaseRealtime,
+  importProductsAndCategoriesFromSupabase
 } from '../../services/supabaseClient.ts';
 
 interface AdminDashboardProps {
@@ -108,6 +109,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
   const [movementsList, setMovementsList] = useState<InventoryMovement[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [loading, setLoading] = useState(false);
+  const [importingSupabase, setImportingSupabase] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
@@ -1462,6 +1464,74 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2">
+                  {['admin', 'manager'].includes(currentUser?.role || '') && (
+                    <button
+                      type="button"
+                      disabled={importingSupabase}
+                      onClick={async () => {
+                        setErrorMsg('');
+                        setSuccessMsg('');
+                        setImportingSupabase(true);
+                        try {
+                          const res = await importProductsAndCategoriesFromSupabase();
+                          if (!res.ok) {
+                            setErrorMsg(res.error || 'Failed to import products from Supabase.');
+                            return;
+                          }
+                          if (res.products.length === 0) {
+                            setSuccessMsg('Connected to Supabase, but no products were found in the products table.');
+                            return;
+                          }
+                          // Clear imported product IDs from local deleted list so they appear immediately
+                          try {
+                            const importedIds = new Set(res.products.map((p) => p.id));
+                            const rawDel = localStorage.getItem('atlas_deleted_product_ids');
+                            const arr: string[] = rawDel ? JSON.parse(rawDel) : [];
+                            if (Array.isArray(arr)) {
+                              localStorage.setItem(
+                                'atlas_deleted_product_ids',
+                                JSON.stringify(arr.filter((id) => !importedIds.has(id)))
+                              );
+                            }
+                          } catch {
+                            // Ignore storage error
+                          }
+                          // Sync imported products to local Express SQLite if available
+                          if (!isCloudSession && authToken) {
+                            await Promise.allSettled(
+                              res.products.map((p) =>
+                                fetch('/api/products', {
+                                  method: 'POST',
+                                  headers: {
+                                    'Content-Type': 'application/json',
+                                    Authorization: `Bearer ${authToken}`
+                                  },
+                                  body: JSON.stringify({
+                                    ...p,
+                                    initial_stock: p.stock_quantity
+                                  })
+                                })
+                              )
+                            );
+                          }
+                          setProductsList(res.products);
+                          await refreshData();
+                          setSuccessMsg(
+                            `Imported ${res.products.length} product${res.products.length === 1 ? '' : 's'}${
+                              res.categories.length > 0 ? ` and ${res.categories.length} categories` : ''
+                            } from Supabase!`
+                          );
+                        } finally {
+                          setImportingSupabase(false);
+                        }
+                      }}
+                      className="px-3 py-2 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 text-emerald-200 text-xs font-semibold flex items-center gap-1.5 transition-colors border border-emerald-700 cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${importingSupabase ? 'animate-spin' : ''}`} />
+                      <span>{importingSupabase ? 'Importing...' : 'Import from Supabase'}</span>
+                    </button>
+                  )}
+
                   <button
                     onClick={handleExportCSV}
                     className="px-3 py-2 rounded-xl bg-[#142033] hover:bg-[#1E2E48] text-slate-200 text-xs font-medium flex items-center gap-1.5 transition-colors border border-[#233554]"

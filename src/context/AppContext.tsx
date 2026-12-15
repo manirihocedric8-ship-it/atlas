@@ -441,7 +441,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       const deletedCategoryIds = readDeletedIds('atlas_deleted_category_ids');
 
       const apiProducts: Product[] = prodRes && prodRes.ok ? await prodRes.json().catch(() => []) : [];
-      const mergedProducts = mergeEntitiesById<Product>(sbProducts, fsProducts, apiProducts)
+      const mergedProducts = mergeEntitiesById<Product>(apiProducts, fsProducts, sbProducts)
         .filter((p) => p.is_active !== 0 && !deletedProductIds.has(p.id))
         .sort((a, b) => {
           const featDiff = (b.is_featured || 0) - (a.is_featured || 0);
@@ -451,7 +451,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       setProducts(mergedProducts);
 
       const apiCategories: Category[] = catRes && catRes.ok ? await catRes.json().catch(() => []) : [];
-      let mergedCategories = mergeEntitiesById<Category>(sbCategories, fsCategories, apiCategories)
+      let mergedCategories = mergeEntitiesById<Category>(apiCategories, fsCategories, sbCategories)
         .filter((c) => !deletedCategoryIds.has(c.id))
         .sort((a, b) => a.name.localeCompare(b.name));
 
