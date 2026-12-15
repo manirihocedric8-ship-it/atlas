@@ -120,6 +120,7 @@ export async function syncCategoryToBrowserSupabase(category: Category): Promise
         name: category.name,
         slug: category.slug,
         description: category.description || '',
+        ...(category.parent_id ? { parent_id: category.parent_id } : {}),
         created_at: category.created_at || new Date().toISOString(),
         updated_at: new Date().toISOString()
       },
@@ -258,3 +259,54 @@ export async function fetchOrdersFromBrowserSupabase(): Promise<Order[]> {
     return [];
   }
 }
+
+/**
+ * Subscribe to Supabase Realtime postgres_changes for products, categories, and orders.
+ */
+export function subscribeToSupabaseRealtime(handlers: {
+  onProductsChange?: () => void;
+  onCategoriesChange?: () => void;
+  onOrdersChange?: () => void;
+}): () => void {
+  const supabase = getBrowserSupabase();
+  if (!supabase) return () => {};
+
+  try {
+    const channel = supabase.channel(`atlas-realtime-${Date.now().toString(36)}`);
+
+    if (handlers.onProductsChange) {
+      channel.on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'products' },
+        () => handlers.onProductsChange?.()
+      );
+    }
+    if (handlers.onCategoriesChange) {
+      channel.on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'categories' },
+        () => handlers.onCategoriesChange?.()
+      );
+    }
+    if (handlers.onOrdersChange) {
+      channel.on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'orders' },
+        () => handlers.onOrdersChange?.()
+      );
+    }
+
+    channel.subscribe();
+
+    return () => {
+      try {
+        supabase.removeChannel(channel);
+      } catch {
+        // Ignore cleanup errors
+      }
+    };
+  } catch {
+    return () => {};
+  }
+}
+

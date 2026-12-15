@@ -7,7 +7,7 @@ interface EditProductModalProps {
   product: Product;
   categories: Category[];
   onClose: () => void;
-  onUpdated: () => void;
+  onUpdated: (updated?: Product) => void;
 }
 
 export const EditProductModal: React.FC<EditProductModalProps> = ({
@@ -108,12 +108,14 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
       return;
     }
     setSaving(true);
+    const selectedCategoryObj = categories.find((c) => c.id === categoryId);
     const res = await updateProduct(product.id, {
       name: name.trim(),
       sku: sku.trim().toUpperCase(),
       barcode: barcode.trim() || undefined,
       brand: brand.trim(),
       category_id: categoryId,
+      category_name: selectedCategoryObj?.name || product.category_name,
       purchase_cost: Number(purchaseCost) || 0,
       selling_price: Number(sellingPrice) || 0,
       stock_quantity: Number(stockQuantity) || 0,
@@ -122,7 +124,8 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
       image_url: galleryImages[0],
       gallery_images: galleryImages,
       is_featured: isFeatured ? 1 : 0,
-      is_active: isActive ? 1 : 0
+      is_active: isActive ? 1 : 0,
+      created_at: product.created_at
     });
     setSaving(false);
 
@@ -130,7 +133,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
       setError(res.error || 'Failed to update product');
       return;
     }
-    onUpdated();
+    onUpdated(res.product);
   };
 
   return (

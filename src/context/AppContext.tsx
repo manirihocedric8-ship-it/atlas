@@ -36,7 +36,10 @@ import {
   updateOrderStatusInFirestore,
   saveSettingsToFirestore,
   getFirestoreSettings,
-  saveAuditLogToFirestore
+  saveAuditLogToFirestore,
+  subscribeToFirestoreProducts,
+  subscribeToFirestoreCategories,
+  subscribeToFirestoreSettings
 } from '../services/firestoreSync.ts';
 import { verifyStaticAdminCredentials } from '../services/authService.ts';
 import {
@@ -46,7 +49,8 @@ import {
   deleteProductFromBrowserSupabase,
   fetchCategoriesFromBrowserSupabase,
   syncCategoryToBrowserSupabase,
-  deleteCategoryFromBrowserSupabase
+  deleteCategoryFromBrowserSupabase,
+  subscribeToSupabaseRealtime
 } from '../services/supabaseClient.ts';
 import {
   trackPageView,
@@ -520,6 +524,76 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     refreshData();
   }, [refreshData]);
 
+  // Real-time Firestore listener for Products (instant storefront & admin sync across all devices)
+  useEffect(() => {
+    const unsubscribe = subscribeToFirestoreProducts((fsProducts) => {
+      let deletedProductIds = new Set<string>();
+      try {
+        const raw = localStorage.getItem('atlas_deleted_product_ids');
+        const arr = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(arr)) deletedProductIds = new Set(arr.filter((x) => typeof x === 'string'));
+      } catch {
+        // Ignore storage read error
+      }
+      const cleanActive = fsProducts.filter(
+        (p) => p?.id && !deletedProductIds.has(p.id) && p.is_active !== 0
+      );
+      if (cleanActive.length > 0 || fsProducts.length > 0) {
+        setProducts(cleanActive);
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // Real-time Firestore listener for Categories & Subcategories
+  useEffect(() => {
+    const unsubscribe = subscribeToFirestoreCategories((fsCategories) => {
+      if (!fsCategories || fsCategories.length === 0) return;
+      let deletedCatIds = new Set<string>();
+      try {
+        const raw = localStorage.getItem('atlas_deleted_category_ids');
+        const arr = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(arr)) deletedCatIds = new Set(arr.filter((x) => typeof x === 'string'));
+      } catch {
+        // Ignore storage read error
+      }
+      const filtered = fsCategories.filter((c) => c?.id && !deletedCatIds.has(c.id));
+      if (filtered.length > 0) {
+        setCategories(filtered);
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // Real-time Firestore listener for Storefront & Business Settings
+  useEffect(() => {
+    const unsubscribe = subscribeToFirestoreSettings((fsSettings) => {
+      if (fsSettings && Object.keys(fsSettings).length > 0) {
+        setSettings((prev) => ({ ...prev, ...fsSettings }));
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // Real-time Supabase Realtime listener (debounced refresh when Supabase tables change directly)
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleRefresh = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        refreshData();
+      }, 450);
+    };
+    const unsubscribe = subscribeToSupabaseRealtime({
+      onProductsChange: scheduleRefresh,
+      onCategoriesChange: scheduleRefresh
+    });
+    return () => {
+      if (timer) clearTimeout(timer);
+      unsubscribe();
+    };
+  }, [refreshData]);
+
   // Real-time Firestore cart notification listener
   useEffect(() => {
     let prevCount = 0;
@@ -935,36 +1009,83 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     if (!authToken) {
       return { success: false, error: 'Admin sign-in is required to edit products.' };
     }
+    const resolvedCategoryName =
+      data.category_name ||
+      (data.category_id ? categories.find((c) => c.id === data.category_id)?.name : undefined);
+    const payload: Partial<Product> = resolvedCategoryName
+      ? { ...data, category_name: resolvedCategoryName }
+      : { ...data };
+
     try {
       if (!authToken.startsWith('cloud-session-')) {
-        const res = await fetch(`/api/products/${productId}`, {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${authToken}`
-          },
-          body: JSON.stringify(data)
-        });
-        if (res.status !== 404) {
-          const result = await res.json();
-          if (!res.ok) {
-            return { success: false, error: result.error || 'Failed to update product' };
+        try {
+          const res = await fetch(`/api/products/${productId}`, {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${authToken}`
+            },
+            body: JSON.stringify(payload)
+          });
+          if (res.status !== 404 && res.ok) {
+            const result = await res.json();
+            if (result.product) {
+              const mergedProduct: Product = {
+                ...result.product,
+                ...(resolvedCategoryName ? { category_name: resolvedCategoryName } : {})
+              };
+              saveProductToFirestore(mergedProduct).catch(() => {});
+              syncProductToBrowserSupabase(mergedProduct).catch(() => {});
+              setProducts((prev) =>
+                prev.some((p) => p.id === productId)
+                  ? prev.map((p) => (p.id === productId ? mergedProduct : p))
+                  : [mergedProduct, ...prev]
+              );
+              await refreshData();
+              return { success: true, product: mergedProduct };
+            }
+          } else if (res.status !== 404 && !res.ok) {
+            const errBody = await res.json().catch(() => ({} as { error?: string }));
+            console.warn('API product update returned error, falling back to cloud sync:', errBody.error);
           }
-          if (result.product) {
-            saveProductToFirestore(result.product).catch(() => {});
-            syncProductToBrowserSupabase(result.product).catch(() => {});
-          }
-          await refreshData();
-          return { success: true, product: result.product };
+        } catch (apiErr) {
+          console.warn('API product update unreachable, falling back to cloud sync:', apiErr);
         }
       }
 
       const existing = products.find((p) => p.id === productId);
-      if (!existing) return { success: false, error: 'Product not found' };
-      const updatedProd: Product = { ...existing, ...data, updated_at: new Date().toISOString() };
+      const now = new Date().toISOString();
+      const updatedProd: Product = existing
+        ? {
+            ...existing,
+            ...payload,
+            id: productId,
+            category_name: resolvedCategoryName || existing.category_name,
+            updated_at: now
+          }
+        : {
+            id: productId,
+            name: payload.name || 'Untitled Product',
+            sku: payload.sku || `SKU-${Date.now()}`,
+            category_id: payload.category_id || categories[0]?.id || 'cat-kitchen',
+            category_name: resolvedCategoryName,
+            brand: payload.brand || 'Atlas',
+            description: payload.description || '',
+            purchase_cost: Number(payload.purchase_cost) || 0,
+            selling_price: Number(payload.selling_price) || 0,
+            stock_quantity: Number(payload.stock_quantity) || 0,
+            min_stock_level: Number(payload.min_stock_level) || 3,
+            is_featured: payload.is_featured ?? 0,
+            is_active: payload.is_active ?? 1,
+            image_url: payload.image_url || '',
+            gallery_images: payload.gallery_images || (payload.image_url ? [payload.image_url] : []),
+            created_at: payload.created_at || now,
+            updated_at: now
+          };
+
       await saveProductToFirestore(updatedProd);
       syncProductToBrowserSupabase(updatedProd).catch(() => {});
-      await saveAuditLogToFirestore({
+      saveAuditLogToFirestore({
         id: `aud-${Date.now()}`,
         user_id: currentUser?.id || 'usr-wamamaye',
         user_name: currentUser?.fullName || 'Admin',
@@ -972,9 +1093,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         entity_type: 'products',
         entity_id: productId,
         details: `Updated product: ${updatedProd.name}`,
-        created_at: new Date().toISOString()
+        created_at: now
       }).catch(() => {});
-      setProducts((prev) => prev.map((p) => (p.id === productId ? updatedProd : p)));
+      setProducts((prev) =>
+        prev.some((p) => p.id === productId)
+          ? prev.map((p) => (p.id === productId ? updatedProd : p))
+          : [updatedProd, ...prev]
+      );
       return { success: true, product: updatedProd };
     } catch (e: any) {
       return { success: false, error: e.message || 'Failed to update product' };

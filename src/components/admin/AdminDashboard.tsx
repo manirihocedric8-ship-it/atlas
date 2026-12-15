@@ -36,14 +36,17 @@ import {
   getFirestoreInquiries,
   updateInquiryStatusInFirestore,
   getFirestoreAuditLogs,
-  saveAuditLogToFirestore
+  saveAuditLogToFirestore,
+  subscribeToFirestoreProducts,
+  subscribeToFirestoreOrders
 } from '../../services/firestoreSync.ts';
 import {
   fetchOrdersFromBrowserSupabase,
   syncCheckoutToBrowserSupabase,
   updateOrderStatusInBrowserSupabase,
   fetchProductsFromBrowserSupabase,
-  syncProductToBrowserSupabase
+  syncProductToBrowserSupabase,
+  subscribeToSupabaseRealtime
 } from '../../services/supabaseClient.ts';
 
 interface AdminDashboardProps {
@@ -329,6 +332,79 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
     if (!isVerifiedAdmin || orderNotifications.length === 0) return;
     loadDashboardData();
   }, [orderNotifications.length, isVerifiedAdmin]);
+
+  // Real-time Firestore sync for Admin Products & Orders across all devices
+  useEffect(() => {
+    if (!isVerifiedAdmin) return;
+    const unsubProducts = subscribeToFirestoreProducts((fsProducts) => {
+      let deletedProductIds = new Set<string>();
+      try {
+        const rawDel = localStorage.getItem('atlas_deleted_product_ids');
+        const arr = rawDel ? JSON.parse(rawDel) : [];
+        if (Array.isArray(arr)) deletedProductIds = new Set(arr.filter((x) => typeof x === 'string'));
+      } catch {
+        // Ignore storage error
+      }
+      const clean = fsProducts.filter((p) => p?.id && !deletedProductIds.has(p.id));
+      if (clean.length > 0) {
+        setProductsList((prev) => {
+          const map = new Map<string, Product>();
+          for (const p of prev) {
+            if (p?.id && !deletedProductIds.has(p.id)) map.set(p.id, p);
+          }
+          for (const p of clean) {
+            const existing = map.get(p.id);
+            if (!existing) {
+              map.set(p.id, p);
+            } else {
+              const prevTime = new Date(existing.updated_at || existing.created_at || 0).getTime();
+              const nextTime = new Date(p.updated_at || p.created_at || 0).getTime();
+              map.set(p.id, nextTime >= prevTime ? { ...existing, ...p } : { ...p, ...existing });
+            }
+          }
+          return Array.from(map.values()).sort(
+            (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
+          );
+        });
+      }
+    });
+
+    const unsubOrders = subscribeToFirestoreOrders((fsOrders) => {
+      if (!fsOrders || fsOrders.length === 0) return;
+      setOrdersList((prev) => {
+        const map = new Map<string, Order>();
+        for (const o of prev) if (o?.id) map.set(o.id, o);
+        for (const o of fsOrders) {
+          if (!o?.id) continue;
+          const existing = map.get(o.id);
+          map.set(o.id, existing ? { ...existing, ...o } : o);
+        }
+        return Array.from(map.values()).sort(
+          (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
+        );
+      });
+    });
+
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const scheduleAdminRefresh = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        loadDashboardData();
+      }, 500);
+    };
+    const unsubSupabase = subscribeToSupabaseRealtime({
+      onProductsChange: scheduleAdminRefresh,
+      onOrdersChange: scheduleAdminRefresh,
+      onCategoriesChange: scheduleAdminRefresh
+    });
+
+    return () => {
+      unsubProducts();
+      unsubOrders();
+      if (timer) clearTimeout(timer);
+      unsubSupabase();
+    };
+  }, [isVerifiedAdmin]);
 
   if (!isVerifiedAdmin) {
     return <AdminGmailGate onBackToStore={onBackToStore} />;
@@ -1440,8 +1516,79 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                 </button>
               </div>
 
-              {/* Products Table */}
-              <div className="rounded-2xl bg-[#0D1524] border border-[#1E2E48] overflow-hidden">
+              {/* Products List (Mobile Cards with direct Edit button + Desktop Table) */}
+              <div className="space-y-2.5 md:hidden">
+                {displayedProducts.map((p) => {
+                  const isLow = p.stock_quantity <= p.min_stock_level;
+                  return (
+                    <div
+                      key={p.id}
+                      className="rounded-2xl bg-[#0D1524] border border-[#1E2E48] p-3 space-y-2.5"
+                    >
+                      <div className="flex items-start gap-3">
+                        <img
+                          src={p.image_url}
+                          alt={p.name}
+                          className="w-14 h-14 rounded-xl object-cover bg-[#050A14] border border-[#1E2E48] shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="font-semibold text-white text-xs leading-snug break-words">
+                            {p.name}
+                          </div>
+                          <div className="text-[10px] text-slate-400 font-mono truncate mt-0.5">
+                            {p.brand} · {p.category_name || 'Uncategorized'}
+                          </div>
+                          <div className="flex items-center justify-between gap-2 mt-1.5">
+                            <span className="font-mono font-bold text-xs text-[#E5890A]">
+                              {formatRWF(p.selling_price)}
+                            </span>
+                            <span
+                              className={`font-mono font-bold px-2 py-0.5 rounded text-[10px] ${
+                                isLow
+                                  ? 'bg-rose-950/80 text-rose-300 border border-rose-800'
+                                  : 'bg-emerald-950/80 text-emerald-300 border border-emerald-800'
+                              }`}
+                            >
+                              {p.stock_quantity} units
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 pt-2 border-t border-[#19273D]">
+                        <button
+                          type="button"
+                          onClick={() => setEditingProduct(p)}
+                          className="flex-1 py-2 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>Edit Product</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAdjustTargetProduct(p);
+                            setIsAdjustStockOpen(true);
+                          }}
+                          className="px-3 py-2 rounded-xl bg-[#142033] hover:bg-[#1E2E48] text-slate-200 text-xs font-semibold border border-[#233554] cursor-pointer"
+                        >
+                          Stock
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteProduct(p)}
+                          className="p-2 rounded-xl bg-rose-950/60 hover:bg-rose-900 text-rose-300 border border-rose-800/70 cursor-pointer"
+                          title="Delete Product"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Products Table (Desktop) */}
+              <div className="hidden md:block rounded-2xl bg-[#0D1524] border border-[#1E2E48] overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs text-left">
                     <thead className="bg-[#080E1A] text-slate-400 uppercase tracking-wider font-semibold border-b border-[#1E2E48]">
@@ -2098,7 +2245,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
           product={editingProduct}
           categories={categories}
           onClose={() => setEditingProduct(null)}
-          onUpdated={async () => {
+          onUpdated={async (updated) => {
+            if (updated) {
+              setProductsList((prev) =>
+                prev.some((p) => p.id === updated.id)
+                  ? prev.map((p) => (p.id === updated.id ? { ...p, ...updated } : p))
+                  : [updated, ...prev]
+              );
+            }
             setEditingProduct(null);
             setSuccessMsg('Product updated successfully!');
             await loadDashboardData();

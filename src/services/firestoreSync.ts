@@ -262,13 +262,17 @@ export async function getFirestoreCategories(): Promise<Category[]> {
 export async function saveCategoryToFirestore(category: Category): Promise<void> {
   try {
     const docRef = doc(db, CATEGORIES_COLLECTION, category.id);
-    await setDoc(docRef, {
+    const payload: Record<string, any> = {
       id: category.id,
       name: category.name,
       slug: category.slug,
       description: category.description || '',
       created_at: category.created_at || new Date().toISOString()
-    }, { merge: true });
+    };
+    if (category.parent_id) {
+      payload.parent_id = category.parent_id;
+    }
+    await setDoc(docRef, payload, { merge: true });
     console.log(`Category ${category.name} saved to Firebase Firestore.`);
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, `${CATEGORIES_COLLECTION}/${category.id}`);
@@ -510,3 +514,120 @@ export async function getFirestoreOrderNotifications(): Promise<OrderNotificatio
   }
 }
 
+/**
+ * Listen in real-time to all products from Firestore
+ */
+export function subscribeToFirestoreProducts(
+  onUpdate: (products: Product[]) => void
+): () => void {
+  try {
+    const q = query(collection(db, PRODUCTS_COLLECTION), limit(500));
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const items: Product[] = [];
+        snapshot.forEach((d) => {
+          items.push({ id: d.id, ...d.data() } as Product);
+        });
+        items.sort(
+          (a, b) =>
+            new Date(b.created_at || b.updated_at || 0).getTime() -
+            new Date(a.created_at || a.updated_at || 0).getTime()
+        );
+        onUpdate(items);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.READ, PRODUCTS_COLLECTION);
+      }
+    );
+    return unsubscribe;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.READ, PRODUCTS_COLLECTION);
+    return () => {};
+  }
+}
+
+/**
+ * Listen in real-time to categories (and nested subcategories) from Firestore
+ */
+export function subscribeToFirestoreCategories(
+  onUpdate: (categories: Category[]) => void
+): () => void {
+  try {
+    const unsubscribe = onSnapshot(
+      collection(db, CATEGORIES_COLLECTION),
+      (snapshot) => {
+        const items: Category[] = [];
+        snapshot.forEach((d) => {
+          items.push({ id: d.id, ...d.data() } as Category);
+        });
+        onUpdate(items);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.READ, CATEGORIES_COLLECTION);
+      }
+    );
+    return unsubscribe;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.READ, CATEGORIES_COLLECTION);
+    return () => {};
+  }
+}
+
+/**
+ * Listen in real-time to storefront & business settings from Firestore
+ */
+export function subscribeToFirestoreSettings(
+  onUpdate: (settings: BusinessSettings) => void
+): () => void {
+  try {
+    const docRef = doc(db, SETTINGS_COLLECTION, 'storefront');
+    const unsubscribe = onSnapshot(
+      docRef,
+      (snap) => {
+        if (snap.exists()) {
+          onUpdate(snap.data() as BusinessSettings);
+        }
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.READ, `${SETTINGS_COLLECTION}/storefront`);
+      }
+    );
+    return unsubscribe;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.READ, `${SETTINGS_COLLECTION}/storefront`);
+    return () => {};
+  }
+}
+
+/**
+ * Listen in real-time to orders from Firestore
+ */
+export function subscribeToFirestoreOrders(
+  onUpdate: (orders: Order[]) => void
+): () => void {
+  try {
+    const q = query(
+      collection(db, ORDERS_COLLECTION),
+      orderBy('created_at', 'desc'),
+      limit(150)
+    );
+    const unsubscribe = onSnapshot(
+      q,
+      (snapshot) => {
+        const items: Order[] = [];
+        snapshot.forEach((d) => {
+          items.push({ id: d.id, ...d.data() } as Order);
+        });
+        onUpdate(items);
+      },
+      (error) => {
+        handleFirestoreError(error, OperationType.READ, ORDERS_COLLECTION);
+      }
+    );
+    return unsubscribe;
+  } catch (error) {
+    handleFirestoreError(error, OperationType.READ, ORDERS_COLLECTION);
+    return () => {};
+  }
+}
