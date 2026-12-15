@@ -1,5 +1,4 @@
-import { collection, addDoc, doc, setDoc, increment, getDoc, getDocs, query, orderBy, limit } from 'firebase/firestore';
-import { db } from '../firebase.ts';
+// Firebase Firestore has been disconnected; analytics use the backend API.
 
 export interface PageViewPayload {
   visitor_id: string;
@@ -113,30 +112,7 @@ export async function trackPageView(pageUrl?: string, pageTitle?: string): Promi
     // Ignore network errors
   }
 
-  // 2. Persist to Firestore
-  try {
-    const viewRef = collection(db, 'page_views');
-    await addDoc(viewRef, {
-      visitor_id: visitorId,
-      session_id: sessionId,
-      page_url: url,
-      page_title: title,
-      device_type: device,
-      referrer,
-      created_at: timestamp
-    });
-
-    // Update global aggregate counters in Firestore
-    const statDocRef = doc(db, 'visitor_stats', 'global');
-    await setDoc(statDocRef, {
-      total_views: increment(1),
-      last_active_at: timestamp,
-      updated_at: timestamp
-    }, { merge: true });
-  } catch (e) {
-    // Non-blocking firestore sync
-    console.debug('Firestore view track notice:', e);
-  }
+  // Backend API tracks page views; Firestore has been disconnected.
 }
 
 /**
@@ -152,96 +128,7 @@ export async function fetchVisitorAnalyticsSummary(): Promise<VisitorAnalyticsSu
     // Fall back to Firestore visitor tracking analytics
   }
 
-  try {
-    const [statSnap, viewsSnap] = await Promise.all([
-      getDoc(doc(db, 'visitor_stats', 'global')),
-      getDocs(query(collection(db, 'page_views'), orderBy('created_at', 'desc'), limit(250)))
-    ]);
-
-    const recent_views: VisitorAnalyticsSummary['recent_views'] = [];
-    viewsSnap.forEach((d) => {
-      const data = d.data() as any;
-      recent_views.push({
-        id: d.id,
-        visitor_id: String(data.visitor_id || 'visitor'),
-        session_id: String(data.session_id || 'session'),
-        page_url: String(data.page_url || '/'),
-        page_title: String(data.page_title || 'Atlas Store'),
-        device_type: String(data.device_type || 'desktop'),
-        referrer: String(data.referrer || 'direct'),
-        created_at: String(data.created_at || new Date().toISOString())
-      });
-    });
-
-    const todayKey = new Date().toISOString().slice(0, 10);
-    const fiveMinsAgo = Date.now() - 5 * 60 * 1000;
-
-    const uniqueVisitors = new Set<string>();
-    const todayVisitors = new Set<string>();
-    const activeVisitors = new Set<string>();
-    let todayViews = 0;
-
-    const hourMap = new Map<string, { views: number; visitors: Set<string> }>();
-    const pageMap = new Map<string, { page_url: string; page_title: string; views: number; visitors: Set<string> }>();
-    const dayMap = new Map<string, { views: number; visitors: Set<string> }>();
-
-    for (const v of recent_views) {
-      uniqueVisitors.add(v.visitor_id);
-      const day = v.created_at.slice(0, 10);
-      const ts = new Date(v.created_at).getTime();
-
-      if (!Number.isNaN(ts) && ts >= fiveMinsAgo) {
-        activeVisitors.add(v.visitor_id);
-      }
-
-      if (day === todayKey) {
-        todayViews += 1;
-        todayVisitors.add(v.visitor_id);
-        const hr = `${v.created_at.slice(11, 13)}:00`;
-        if (!hourMap.has(hr)) hourMap.set(hr, { views: 0, visitors: new Set() });
-        const hEntry = hourMap.get(hr)!;
-        hEntry.views += 1;
-        hEntry.visitors.add(v.visitor_id);
-      }
-
-      if (!pageMap.has(v.page_url)) {
-        pageMap.set(v.page_url, { page_url: v.page_url, page_title: v.page_title, views: 0, visitors: new Set() });
-      }
-      const pEntry = pageMap.get(v.page_url)!;
-      pEntry.views += 1;
-      pEntry.visitors.add(v.visitor_id);
-
-      if (!dayMap.has(day)) dayMap.set(day, { views: 0, visitors: new Set() });
-      const dEntry = dayMap.get(day)!;
-      dEntry.views += 1;
-      dEntry.visitors.add(v.visitor_id);
-    }
-
-    const globalTotal = statSnap.exists() ? Number((statSnap.data() as any).total_views || 0) : 0;
-
-    return {
-      total_views: Math.max(globalTotal, recent_views.length),
-      unique_visitors: uniqueVisitors.size,
-      today_views: todayViews,
-      today_visitors: todayVisitors.size,
-      active_now: activeVisitors.size,
-      hourly_today: Array.from(hourMap.entries())
-        .sort(([a], [b]) => a.localeCompare(b))
-        .map(([hour, info]) => ({ hour, views: info.views, visitors: info.visitors.size })),
-      top_pages: Array.from(pageMap.values())
-        .sort((a, b) => b.views - a.views)
-        .slice(0, 10)
-        .map((p) => ({ page_url: p.page_url, page_title: p.page_title, views: p.views, visitors: p.visitors.size })),
-      recent_views: recent_views.slice(0, 50),
-      seven_day_trend: Array.from(dayMap.entries())
-        .sort(([a], [b]) => a.localeCompare(b))
-        .slice(-7)
-        .map(([date, info]) => ({ date, views: info.views, visitors: info.visitors.size }))
-    };
-  } catch (err) {
-    console.warn('Failed to load visitor analytics from Firestore:', err);
-    return null;
-  }
+  return null;
 }
 
 /**

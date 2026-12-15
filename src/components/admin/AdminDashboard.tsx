@@ -637,7 +637,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
         <div className="flex items-center gap-2 sm:gap-3 text-xs shrink-0">
           <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-950/60 border border-emerald-800/60 text-emerald-300 text-[11px] font-mono">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span>Firestore + Supabase Sync</span>
+            <span>Supabase Realtime Sync</span>
           </div>
 
           <button
