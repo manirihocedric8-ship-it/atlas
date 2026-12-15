@@ -387,23 +387,95 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
       });
     });
 
+    let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
+    let inFlight = false;
+
+    const syncAdminSupabaseQuietly = async () => {
+      if (cancelled || inFlight) return;
+      inFlight = true;
+      try {
+        const [snapshot, sbOrders] = await Promise.all([
+          importProductsAndCategoriesFromSupabase(),
+          fetchOrdersFromBrowserSupabase().catch(() => [] as Order[])
+        ]);
+        if (cancelled) return;
+
+        let deletedProductIds = new Set<string>();
+        try {
+          const rawDel = localStorage.getItem('atlas_deleted_product_ids');
+          const arr = rawDel ? JSON.parse(rawDel) : [];
+          if (Array.isArray(arr)) deletedProductIds = new Set(arr.filter((x) => typeof x === 'string'));
+        } catch {
+          // Ignore storage error
+        }
+
+        if (snapshot.ok) {
+          const clean = snapshot.products
+            .filter((p) => p?.id && !deletedProductIds.has(p.id))
+            .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
+          setProductsList(clean);
+        }
+
+        if (sbOrders.length > 0) {
+          setOrdersList((prev) => {
+            const map = new Map<string, Order>();
+            for (const o of prev) if (o?.id) map.set(o.id, o);
+            for (const o of sbOrders) {
+              if (!o?.id) continue;
+              const existing = map.get(o.id);
+              map.set(o.id, existing ? { ...existing, ...o } : o);
+            }
+            return Array.from(map.values()).sort(
+              (a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime()
+            );
+          });
+        }
+      } finally {
+        inFlight = false;
+      }
+    };
+
     const scheduleAdminRefresh = () => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
-        loadDashboardData();
-      }, 500);
+        syncAdminSupabaseQuietly();
+      }, 200);
     };
+
     const unsubSupabase = subscribeToSupabaseRealtime({
       onProductsChange: scheduleAdminRefresh,
       onOrdersChange: scheduleAdminRefresh,
       onCategoriesChange: scheduleAdminRefresh
     });
 
+    const handleVisible = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        syncAdminSupabaseQuietly();
+      }
+    };
+
+    const pollInterval = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        syncAdminSupabaseQuietly();
+      }
+    }, 5000);
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', handleVisible);
+      document.addEventListener('visibilitychange', handleVisible);
+    }
+
     return () => {
+      cancelled = true;
       unsubProducts();
       unsubOrders();
       if (timer) clearTimeout(timer);
+      clearInterval(pollInterval);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('focus', handleVisible);
+        document.removeEventListener('visibilitychange', handleVisible);
+      }
       unsubSupabase();
     };
   }, [isVerifiedAdmin]);

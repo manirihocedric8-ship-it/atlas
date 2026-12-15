@@ -50,7 +50,8 @@ import {
   fetchCategoriesFromBrowserSupabase,
   syncCategoryToBrowserSupabase,
   deleteCategoryFromBrowserSupabase,
-  subscribeToSupabaseRealtime
+  subscribeToSupabaseRealtime,
+  importProductsAndCategoriesFromSupabase
 } from '../services/supabaseClient.ts';
 import {
   trackPageView,
@@ -575,24 +576,84 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return () => unsubscribe();
   }, []);
 
-  // Real-time Supabase Realtime listener (debounced refresh when Supabase tables change directly)
+  // Real-time Supabase sync for Storefront (instant WebSocket push + focus/visibility + 5s silent poll)
   useEffect(() => {
+    let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
-    const scheduleRefresh = () => {
+    let inFlight = false;
+
+    const syncFromSupabaseQuietly = async () => {
+      if (cancelled || inFlight) return;
+      inFlight = true;
+      try {
+        const snapshot = await importProductsAndCategoriesFromSupabase();
+        if (cancelled || !snapshot.ok) return;
+
+        const deletedProductIds = readDeletedIds('atlas_deleted_product_ids');
+        const deletedCategoryIds = readDeletedIds('atlas_deleted_category_ids');
+
+        const activeSbProducts = snapshot.products
+          .filter((p) => p.is_active !== 0 && !deletedProductIds.has(p.id))
+          .sort((a, b) => {
+            const featDiff = (b.is_featured || 0) - (a.is_featured || 0);
+            if (featDiff !== 0) return featDiff;
+            return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+          });
+        setProducts(activeSbProducts);
+
+        if (snapshot.categories.length > 0) {
+          const activeSbCats = snapshot.categories
+            .filter((c) => !deletedCategoryIds.has(c.id))
+            .sort((a, b) => a.name.localeCompare(b.name));
+          if (activeSbCats.length > 0) {
+            setCategories(activeSbCats);
+          }
+        }
+      } finally {
+        inFlight = false;
+      }
+    };
+
+    const scheduleSync = () => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
-        refreshData();
-      }, 450);
+        syncFromSupabaseQuietly();
+      }, 200);
     };
+
     const unsubscribe = subscribeToSupabaseRealtime({
-      onProductsChange: scheduleRefresh,
-      onCategoriesChange: scheduleRefresh
+      onProductsChange: scheduleSync,
+      onCategoriesChange: scheduleSync
     });
+
+    const handleVisible = () => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        syncFromSupabaseQuietly();
+      }
+    };
+
+    const pollInterval = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        syncFromSupabaseQuietly();
+      }
+    }, 5000);
+
+    if (typeof window !== 'undefined') {
+      window.addEventListener('focus', handleVisible);
+      document.addEventListener('visibilitychange', handleVisible);
+    }
+
     return () => {
+      cancelled = true;
       if (timer) clearTimeout(timer);
+      clearInterval(pollInterval);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('focus', handleVisible);
+        document.removeEventListener('visibilitychange', handleVisible);
+      }
       unsubscribe();
     };
-  }, [refreshData]);
+  }, []);
 
   // Real-time Firestore cart notification listener
   useEffect(() => {

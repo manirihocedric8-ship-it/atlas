@@ -21,6 +21,11 @@ export function getBrowserSupabase(): SupabaseClient | null {
       auth: {
         persistSession: false,
         autoRefreshToken: false
+      },
+      realtime: {
+        params: {
+          eventsPerSecond: 10
+        }
       }
     });
   }
@@ -375,6 +380,7 @@ export function subscribeToSupabaseRealtime(handlers: {
   onProductsChange?: () => void;
   onCategoriesChange?: () => void;
   onOrdersChange?: () => void;
+  onStatusChange?: (status: string) => void;
 }): () => void {
   const supabase = getBrowserSupabase();
   if (!supabase) return () => {};
@@ -404,7 +410,9 @@ export function subscribeToSupabaseRealtime(handlers: {
       );
     }
 
-    channel.subscribe();
+    channel.subscribe((status) => {
+      handlers.onStatusChange?.(status);
+    });
 
     return () => {
       try {

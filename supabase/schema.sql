@@ -152,3 +152,9 @@ CREATE POLICY "Allow checkout order items insert and read"
   TO anon, authenticated
   USING (true)
   WITH CHECK (true);
+
+-- Enable Supabase Realtime replication for live updates across devices
+ALTER PUBLICATION supabase_realtime ADD TABLE public.categories;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.products;
+ALTER PUBLICATION supabase_realtime ADD TABLE public.orders;
+
