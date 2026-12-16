@@ -229,7 +229,7 @@ const MainAppContent: React.FC = () => {
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
                   }`}
                 >
-                  {t.allProducts} ({products.length})
+                  {t.allProducts}
                 </button>
                 {categoryTree.mainCategories.map((main) => {
                   const hasSubs = main.subcategories.length > 0;
@@ -259,9 +259,7 @@ const MainAppContent: React.FC = () => {
                             : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
                         }`}
                       >
-                        <span>
-                          {main.name} ({main.totalCount})
-                        </span>
+                        <span>{main.name}</span>
                         {hasSubs && (
                           <ChevronDown
                             className={`w-3.5 h-3.5 shrink-0 transition-transform ${
@@ -293,10 +291,9 @@ const MainAppContent: React.FC = () => {
                             <span className="truncate">
                               {language === 'rw' ? `Byose muri ${main.name}` : `All ${main.name}`}
                             </span>
-                            <span className="flex items-center gap-1.5 shrink-0 text-[11px] text-slate-500">
-                              <span>({main.totalCount})</span>
-                              {isMainSelected && <Check className="w-3.5 h-3.5 text-orange-600" />}
-                            </span>
+                            {isMainSelected && (
+                              <Check className="w-3.5 h-3.5 shrink-0 text-orange-600" />
+                            )}
                           </button>
 
                           <div className="my-1 border-t border-slate-100" />
@@ -320,10 +317,9 @@ const MainAppContent: React.FC = () => {
                                 }`}
                               >
                                 <span className="truncate">{sub.name}</span>
-                                <span className="flex items-center gap-1.5 shrink-0 text-[11px] text-slate-500">
-                                  <span>({sub.count})</span>
-                                  {isThisSubActive && <Check className="w-3.5 h-3.5 text-orange-600" />}
-                                </span>
+                                {isThisSubActive && (
+                                  <Check className="w-3.5 h-3.5 shrink-0 text-orange-600" />
+                                )}
                               </button>
                             );
                           })}
