@@ -47,7 +47,8 @@ const MainAppContent: React.FC = () => {
     navigateToPage,
     setRequestedAdminTab,
     language,
-    t
+    t,
+    isLoading
   } = useApp();
 
   const theme = getThemeTokens(settings.theme_preset);
@@ -366,7 +367,24 @@ const MainAppContent: React.FC = () => {
               )}
 
               {/* Product Grid */}
-              {filteredProducts.length === 0 ? (
+              {isLoading && products.length === 0 ? (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-4.5">
+                  {Array.from({ length: 10 }).map((_, idx) => (
+                    <div
+                      key={idx}
+                      className="rounded-xl border border-slate-200 bg-white overflow-hidden animate-pulse"
+                    >
+                      <div className="aspect-square w-full bg-slate-100" />
+                      <div className="p-3 space-y-2">
+                        <div className="h-2.5 w-16 bg-slate-200 rounded" />
+                        <div className="h-3.5 w-full bg-slate-200 rounded" />
+                        <div className="h-3.5 w-2/3 bg-slate-200 rounded" />
+                        <div className="pt-2 border-t border-slate-100 h-5 w-24 bg-slate-200 rounded" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : filteredProducts.length === 0 ? (
                 <div className="py-16 px-4 text-center space-y-3 bg-slate-50 rounded-2xl border border-slate-200 shadow-2xs">
                   {products.length === 0 ? (
                     <>

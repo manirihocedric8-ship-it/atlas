@@ -241,8 +241,30 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   };
 
-  const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<Category[]>(initialCategories);
+  const [products, setProducts] = useState<Product[]>(() => {
+    try {
+      const cached = localStorage.getItem('atlas_cached_products');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed)) return parsed as Product[];
+      }
+    } catch {
+      // Ignore storage error
+    }
+    return [];
+  });
+  const [categories, setCategories] = useState<Category[]>(() => {
+    try {
+      const cached = localStorage.getItem('atlas_cached_categories');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed as Category[];
+      }
+    } catch {
+      // Ignore storage error
+    }
+    return initialCategories;
+  });
   const [promotions, setPromotions] = useState<Promotion[]>([]);
   const [settings, setSettings] = useState<BusinessSettings>(() => {
     try {
@@ -450,6 +472,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
         });
       setProducts(mergedProducts);
+      try {
+        localStorage.setItem('atlas_cached_products', JSON.stringify(mergedProducts));
+      } catch {
+        // Ignore storage quota error
+      }
 
       const apiCategories: Category[] = catRes && catRes.ok ? await catRes.json().catch(() => []) : [];
       let mergedCategories = mergeEntitiesById<Category>(apiCategories, fsCategories, sbCategories)
@@ -469,6 +496,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         }
       }
       setCategories(mergedCategories);
+      try {
+        localStorage.setItem('atlas_cached_categories', JSON.stringify(mergedCategories));
+      } catch {
+        // Ignore storage quota error
+      }
 
       if (promoRes && promoRes.ok) {
         setPromotions(await promoRes.json());
@@ -600,6 +632,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
           });
         setProducts(activeSbProducts);
+        try {
+          localStorage.setItem('atlas_cached_products', JSON.stringify(activeSbProducts));
+        } catch {
+          // Ignore storage quota error
+        }
 
         if (snapshot.categories.length > 0) {
           const activeSbCats = snapshot.categories
@@ -607,12 +644,20 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             .sort((a, b) => a.name.localeCompare(b.name));
           if (activeSbCats.length > 0) {
             setCategories(activeSbCats);
+            try {
+              localStorage.setItem('atlas_cached_categories', JSON.stringify(activeSbCats));
+            } catch {
+              // Ignore storage quota error
+            }
           }
         }
       } finally {
         inFlight = false;
       }
     };
+
+    // Fetch immediately on mount so storefront displays Supabase products right away
+    syncFromSupabaseQuietly();
 
     const scheduleSync = () => {
       if (timer) clearTimeout(timer);
