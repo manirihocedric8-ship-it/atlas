@@ -47,7 +47,9 @@ import {
   fetchProductsFromBrowserSupabase,
   syncProductToBrowserSupabase,
   subscribeToSupabaseRealtime,
-  importProductsAndCategoriesFromSupabase
+  importProductsAndCategoriesFromSupabase,
+  fetchProductMetadataFromSupabase,
+  fetchProductImagesBatchFromSupabase
 } from '../../services/supabaseClient.ts';
 
 interface AdminDashboardProps {
@@ -390,13 +392,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let inFlight = false;
+    const adminImageCache = new Map<string, { updatedAt: string; imageUrl: string }>();
 
     const syncAdminSupabaseQuietly = async () => {
       if (cancelled || inFlight) return;
       inFlight = true;
       try {
         const [snapshot, sbOrders] = await Promise.all([
-          importProductsAndCategoriesFromSupabase(),
+          fetchProductMetadataFromSupabase(),
           fetchOrdersFromBrowserSupabase().catch(() => [] as Order[])
         ]);
         if (cancelled) return;
@@ -411,10 +414,54 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
         }
 
         if (snapshot.ok) {
-          const clean = snapshot.products
+          const cleanMeta = snapshot.products
             .filter((p) => p?.id && !deletedProductIds.has(p.id))
             .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
-          setProductsList(clean);
+
+          const idsNeedingImage: string[] = [];
+          const withCachedImages = cleanMeta.map((p) => {
+            const cached = adminImageCache.get(p.id);
+            const updatedAt = p.updated_at || '';
+            if (cached && cached.updatedAt === updatedAt && cached.imageUrl) {
+              return { ...p, image_url: cached.imageUrl };
+            }
+            if (p.image_url) {
+              adminImageCache.set(p.id, { updatedAt, imageUrl: p.image_url });
+              return p;
+            }
+            idsNeedingImage.push(p.id);
+            return p;
+          });
+
+          setProductsList((prev) => {
+            const prevById = new Map<string, Product>();
+            for (const item of prev) if (item?.id) prevById.set(item.id, item);
+            return withCachedImages.map((p) => {
+              if (p.image_url) return p;
+              const existing = prevById.get(p.id);
+              return existing?.image_url ? { ...p, image_url: existing.image_url } : p;
+            });
+          });
+
+          // Lazily hydrate missing/updated images in small batches of 8
+          for (let i = 0; i < idsNeedingImage.length; i += 8) {
+            if (cancelled) break;
+            const batchIds = idsNeedingImage.slice(i, i + 8);
+            const imgMap = await fetchProductImagesBatchFromSupabase(batchIds);
+            if (cancelled || imgMap.size === 0) continue;
+
+            for (const [id, url] of imgMap.entries()) {
+              const metaItem = cleanMeta.find((p) => p.id === id);
+              adminImageCache.set(id, { updatedAt: metaItem?.updated_at || '', imageUrl: url });
+            }
+
+            setProductsList((prev) =>
+              prev.map((p) => {
+                const img = imgMap.get(p.id);
+                return img ? { ...p, image_url: img } : p;
+              })
+            );
+          }
         }
 
         if (sbOrders.length > 0) {

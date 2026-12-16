@@ -104,6 +104,109 @@ export async function fetchProductsFromBrowserSupabase(activeOnly = false): Prom
   }
 }
 
+const PRODUCT_META_COLUMNS =
+  'id,sku,barcode,name,description,category_id,category_name,brand,purchase_cost,selling_price,stock_quantity,min_stock_level,is_featured,is_active,store_id,store_name,created_at,updated_at';
+
+export async function fetchProductMetadataFromSupabase(): Promise<{
+  ok: boolean;
+  products: Product[];
+  categories: Category[];
+  error?: string;
+}> {
+  const supabase = getBrowserSupabase();
+  if (!supabase) {
+    return {
+      ok: false,
+      products: [],
+      categories: [],
+      error: 'Supabase is not configured. Check supabase-config.json.'
+    };
+  }
+  try {
+    const [prodRes, catRes] = await Promise.all([
+      supabase.from('products').select(PRODUCT_META_COLUMNS).limit(1000),
+      supabase.from('categories').select('id,name,slug,description,parent_id,created_at').limit(200)
+    ]);
+
+    if (prodRes.error) {
+      return {
+        ok: false,
+        products: [],
+        categories: [],
+        error: prodRes.error.message || 'Failed to read products table from Supabase.'
+      };
+    }
+
+    const categories: Category[] = Array.isArray(catRes.data)
+      ? catRes.data.map((c: any) => ({
+          id: String(c.id),
+          name: String(c.name || c.id),
+          slug: String(c.slug || c.id),
+          description: String(c.description || ''),
+          parent_id: c.parent_id ? String(c.parent_id) : undefined,
+          created_at: c.created_at ? String(c.created_at) : new Date().toISOString()
+        }))
+      : [];
+
+    const products: Product[] = Array.isArray(prodRes.data)
+      ? prodRes.data.map(normalizeSupabaseProduct)
+      : [];
+
+    return { ok: true, products, categories };
+  } catch (err: any) {
+    return {
+      ok: false,
+      products: [],
+      categories: [],
+      error: err?.message || 'Could not connect to Supabase.'
+    };
+  }
+}
+
+export async function fetchProductImagesBatchFromSupabase(
+  productIds: string[]
+): Promise<Map<string, string>> {
+  const map = new Map<string, string>();
+  const supabase = getBrowserSupabase();
+  if (!supabase || productIds.length === 0) return map;
+
+  try {
+    const { data, error } = await supabase
+      .from('products')
+      .select('id,image_url')
+      .in('id', productIds);
+    if (error || !Array.isArray(data)) return map;
+    for (const row of data as any[]) {
+      if (row?.id && typeof row?.image_url === 'string' && row.image_url.trim()) {
+        map.set(String(row.id), row.image_url.trim());
+      }
+    }
+  } catch {
+    // Ignore transient image batch errors
+  }
+  return map;
+}
+
+export async function fetchProductGalleryByIdFromSupabase(
+  productId: string
+): Promise<string[]> {
+  const supabase = getBrowserSupabase();
+  if (!supabase || !productId) return [];
+
+  try {
+    const { data, error } = await supabase
+      .from('products')
+      .select('image_url,gallery_images')
+      .eq('id', productId)
+      .maybeSingle();
+    if (error || !data) return [];
+    const normalized = normalizeSupabaseProduct({ id: productId, ...(data as any) });
+    return normalized.gallery_images || (normalized.image_url ? [normalized.image_url] : []);
+  } catch {
+    return [];
+  }
+}
+
 export async function importProductsAndCategoriesFromSupabase(): Promise<{
   ok: boolean;
   products: Product[];

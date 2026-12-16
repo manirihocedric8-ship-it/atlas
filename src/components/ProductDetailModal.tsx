@@ -3,6 +3,7 @@ import { X, ShoppingBag, MessageCircle, ShieldCheck, Truck, CheckCircle2, Star, 
 import { Product } from '../types/index.ts';
 import { formatRWF } from '../utils/formatters.ts';
 import { useApp } from '../context/AppContext.tsx';
+import { fetchProductGalleryByIdFromSupabase } from '../services/supabaseClient.ts';
 
 interface ProductDetailModalProps {
   product: Product | null;
@@ -15,17 +16,27 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [imageError, setImageError] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
+  const [remoteGallery, setRemoteGallery] = useState<string[]>([]);
 
   const images = useMemo(() => {
     if (!product) return [];
-    const list = [product.image_url, ...(product.gallery_images || [])].filter(Boolean);
+    const list = [product.image_url, ...(product.gallery_images || []), ...remoteGallery].filter(Boolean);
     return Array.from(new Set(list));
-  }, [product]);
+  }, [product, remoteGallery]);
 
   useEffect(() => {
     setActiveImageIdx(0);
     setImageError(false);
     setQuantity(1);
+    setRemoteGallery([]);
+    if (!product?.id) return;
+    let cancelled = false;
+    fetchProductGalleryByIdFromSupabase(product.id).then((gal) => {
+      if (!cancelled && gal.length > 0) setRemoteGallery(gal);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [product?.id]);
 
   if (!product) return null;

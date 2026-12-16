@@ -35,6 +35,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onViewDetails
             referrerPolicy="no-referrer"
             className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
           />
+        ) : !product.image_url ? (
+          <div className="w-full h-full bg-slate-100 animate-pulse rounded-lg" />
         ) : (
           <div className="w-full h-full flex flex-col items-center justify-center text-center p-2">
             <span className="text-lg font-bold text-slate-400">{product.brand}</span>

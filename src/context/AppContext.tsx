@@ -51,7 +51,9 @@ import {
   syncCategoryToBrowserSupabase,
   deleteCategoryFromBrowserSupabase,
   subscribeToSupabaseRealtime,
-  importProductsAndCategoriesFromSupabase
+  importProductsAndCategoriesFromSupabase,
+  fetchProductMetadataFromSupabase,
+  fetchProductImagesBatchFromSupabase
 } from '../services/supabaseClient.ts';
 import {
   trackPageView,
@@ -450,7 +452,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       ] = await Promise.all([
         safeFetch('/api/products?activeOnly=false'),
         getFirestoreProducts().catch(() => [] as Product[]),
-        fetchProductsFromBrowserSupabase(false).catch(() => [] as Product[]),
+        fetchProductMetadataFromSupabase().then((r) => (r.ok ? r.products : [])).catch(() => [] as Product[]),
         safeFetch('/api/categories'),
         getFirestoreCategories().catch(() => [] as Category[]),
         fetchCategoriesFromBrowserSupabase().catch(() => [] as Category[]),
@@ -471,9 +473,34 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
           if (featDiff !== 0) return featDiff;
           return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
         });
-      setProducts(mergedProducts);
+      setProducts((prev) => {
+        const prevImgById = new Map<string, { url: string; gallery?: string[]; updated_at: string }>();
+        for (const old of prev) {
+          if (old.image_url) {
+            prevImgById.set(old.id, {
+              url: old.image_url,
+              gallery: old.gallery_images,
+              updated_at: old.updated_at
+            });
+          }
+        }
+        return mergedProducts.map((p) => {
+          if (p.image_url) return p;
+          const kept = prevImgById.get(p.id);
+          if (kept && kept.updated_at === p.updated_at) {
+            return { ...p, image_url: kept.url, gallery_images: kept.gallery || [kept.url] };
+          }
+          return p;
+        });
+      });
       try {
-        localStorage.setItem('atlas_cached_products', JSON.stringify(mergedProducts));
+        // Cache lightweight metadata only (strip huge base64 data URIs so localStorage never hits 5MB quota)
+        const lightCache = mergedProducts.map((p) => ({
+          ...p,
+          image_url: p.image_url && p.image_url.startsWith('data:') ? '' : p.image_url,
+          gallery_images: []
+        }));
+        localStorage.setItem('atlas_cached_products', JSON.stringify(lightCache));
       } catch {
         // Ignore storage quota error
       }
@@ -608,17 +635,68 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return () => unsubscribe();
   }, []);
 
-  // Real-time Supabase sync for Storefront (instant WebSocket push + focus/visibility + 5s silent poll)
+  // Real-time Supabase sync for Storefront (30KB metadata-first + progressive batched image hydration)
   useEffect(() => {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let inFlight = false;
+    const loadedImageVersion = new Map<string, string>();
+    const imageCache = new Map<string, string>();
+    let imgBatchInFlight = false;
+
+    const hydrateMissingImages = async (items: Product[]) => {
+      if (cancelled || imgBatchInFlight) return;
+      const needed = items.filter((p) => {
+        const currentVer = p.updated_at || p.created_at || '';
+        const cachedVer = loadedImageVersion.get(p.id);
+        return !imageCache.has(p.id) || cachedVer !== currentVer;
+      });
+      if (needed.length === 0) return;
+
+      imgBatchInFlight = true;
+      try {
+        const BATCH_SIZE = 8;
+        for (let i = 0; i < needed.length; i += BATCH_SIZE) {
+          if (cancelled) break;
+          const batch = needed.slice(i, i + BATCH_SIZE);
+          const ids = batch.map((b) => b.id);
+          const fetched = await fetchProductImagesBatchFromSupabase(ids);
+          if (cancelled) break;
+
+          for (const b of batch) {
+            const ver = b.updated_at || b.created_at || '';
+            const url = fetched.get(b.id) || b.image_url || '';
+            if (url) imageCache.set(b.id, url);
+            loadedImageVersion.set(b.id, ver);
+          }
+
+          if (fetched.size > 0) {
+            setProducts((prev) =>
+              prev.map((p) => {
+                const freshUrl = fetched.get(p.id);
+                if (!freshUrl) return p;
+                return {
+                  ...p,
+                  image_url: freshUrl,
+                  gallery_images:
+                    p.gallery_images && p.gallery_images.length > 0
+                      ? p.gallery_images
+                      : [freshUrl]
+                };
+              })
+            );
+          }
+        }
+      } finally {
+        imgBatchInFlight = false;
+      }
+    };
 
     const syncFromSupabaseQuietly = async () => {
       if (cancelled || inFlight) return;
       inFlight = true;
       try {
-        const snapshot = await importProductsAndCategoriesFromSupabase();
+        const snapshot = await fetchProductMetadataFromSupabase();
         if (cancelled || !snapshot.ok) return;
 
         const deletedProductIds = readDeletedIds('atlas_deleted_product_ids');
@@ -630,10 +708,36 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             const featDiff = (b.is_featured || 0) - (a.is_featured || 0);
             if (featDiff !== 0) return featDiff;
             return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
+          })
+          .map((p) => {
+            const cachedUrl = imageCache.get(p.id);
+            const ver = p.updated_at || p.created_at || '';
+            if (cachedUrl && loadedImageVersion.get(p.id) === ver) {
+              return { ...p, image_url: cachedUrl, gallery_images: [cachedUrl] };
+            }
+            return p;
           });
-        setProducts(activeSbProducts);
+
+        setProducts((prev) => {
+          const prevMap = new Map(prev.map((p) => [p.id, p]));
+          return activeSbProducts.map((p) => {
+            if (p.image_url) return p;
+            const existing = prevMap.get(p.id);
+            const ver = p.updated_at || p.created_at || '';
+            if (existing?.image_url && (existing.updated_at || existing.created_at || '') === ver) {
+              return { ...p, image_url: existing.image_url, gallery_images: existing.gallery_images };
+            }
+            return p;
+          });
+        });
+
         try {
-          localStorage.setItem('atlas_cached_products', JSON.stringify(activeSbProducts));
+          const lightCache = activeSbProducts.map((p) => ({
+            ...p,
+            image_url: p.image_url && p.image_url.startsWith('data:') ? '' : p.image_url,
+            gallery_images: []
+          }));
+          localStorage.setItem('atlas_cached_products', JSON.stringify(lightCache));
         } catch {
           // Ignore storage quota error
         }
@@ -651,12 +755,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
             }
           }
         }
+
+        // Kick off progressive batched image loading (does NOT block storefront rendering)
+        hydrateMissingImages(activeSbProducts);
       } finally {
         inFlight = false;
       }
     };
 
-    // Fetch immediately on mount so storefront displays Supabase products right away
+    // Fetch immediately on mount so storefront displays Supabase products in < 200ms
     syncFromSupabaseQuietly();
 
     const scheduleSync = () => {

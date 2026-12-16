@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Save, Upload, Image as ImageIcon, Sparkles } from 'lucide-react';
 import { Product, Category } from '../../types/index.ts';
 import { useApp } from '../../context/AppContext.tsx';
+import { fetchProductGalleryByIdFromSupabase } from '../../services/supabaseClient.ts';
 
 interface EditProductModalProps {
   product: Product;
@@ -37,6 +38,17 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchProductGalleryByIdFromSupabase(product.id).then((gal) => {
+      if (cancelled || gal.length === 0) return;
+      setGalleryImages((prev) => Array.from(new Set([...prev, ...gal])).slice(0, 8));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [product.id]);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
