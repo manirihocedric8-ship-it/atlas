@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Save, Upload, Image as ImageIcon, Sparkles } from 'lucide-react';
+import { X, Save, Upload, Image as ImageIcon, Sparkles, Link2 } from 'lucide-react';
 import { Product, Category } from '../../types/index.ts';
 import { useApp } from '../../context/AppContext.tsx';
 import { fetchProductGalleryByIdFromSupabase } from '../../services/supabaseClient.ts';
@@ -35,6 +35,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
   });
   const [isFeatured, setIsFeatured] = useState(product.is_featured === 1);
   const [isActive, setIsActive] = useState(product.is_active === 1);
+  const [imageUrlInput, setImageUrlInput] = useState('');
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -106,6 +107,42 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
       const chosen = prev[indexToPromote];
       return [chosen, ...prev.filter((_, idx) => idx !== indexToPromote)];
     });
+  };
+
+  const handleAddImageUrl = () => {
+    const trimmed = imageUrlInput.trim();
+    if (!trimmed) return;
+
+    if (galleryImages.length >= 8) {
+      setError('Maximum 8 photos allowed per product.');
+      return;
+    }
+
+    const isValidRelative = trimmed.startsWith('/');
+    let isValidHttp = false;
+    if (!isValidRelative) {
+      try {
+        const parsed = new URL(trimmed);
+        isValidHttp = parsed.protocol === 'https:' || parsed.protocol === 'http:';
+      } catch {
+        isValidHttp = false;
+      }
+    }
+
+    if (!isValidRelative && !isValidHttp) {
+      setError('Please enter a valid image link starting with https:// or http://');
+      return;
+    }
+
+    if (galleryImages.includes(trimmed)) {
+      setImageUrlInput('');
+      setError('');
+      return;
+    }
+
+    setError('');
+    setGalleryImages((prev) => [...prev, trimmed].slice(0, 8));
+    setImageUrlInput('');
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -295,6 +332,33 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
                   className="hidden"
                 />
               </label>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1">
+                <Link2 className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="url"
+                  value={imageUrlInput}
+                  onChange={(e) => setImageUrlInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddImageUrl();
+                    }
+                  }}
+                  placeholder="Or paste image link (https://...)"
+                  disabled={galleryImages.length >= 8}
+                  className="w-full pl-8 pr-3 py-2 bg-[#080E1A] border border-[#233554] focus:border-[#E5890A] rounded-lg text-white placeholder:text-slate-500 text-xs focus:outline-none disabled:opacity-50"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={handleAddImageUrl}
+                disabled={!imageUrlInput.trim() || galleryImages.length >= 8}
+                className="px-3.5 py-2 rounded-lg bg-[#16233B] hover:bg-[#1E2E48] border border-[#2B436B] text-white font-semibold text-[11px] shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                Add Link
+              </button>
             </div>
             {galleryImages.length === 0 ? (
               <label className="flex flex-col items-center justify-center p-5 rounded-xl border-2 border-dashed border-[#2B436B] bg-[#080E1A] hover:border-[#E5890A] transition-colors cursor-pointer text-center">

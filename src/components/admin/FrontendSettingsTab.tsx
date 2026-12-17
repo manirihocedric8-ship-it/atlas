@@ -8,7 +8,8 @@ import {
   Image as ImageIcon,
   Shield,
   Sparkles,
-  Trash2
+  Trash2,
+  Link2
 } from 'lucide-react';
 import { BusinessSettings } from '../../types/index.ts';
 import { useApp } from '../../context/AppContext.tsx';
@@ -213,6 +214,23 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
                   <Trash2 className="w-3.5 h-3.5" />
                 </button>
               )}
+            </div>
+            <div className="relative w-full">
+              <Link2 className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="url"
+                value={formData.logo_url || ''}
+                onChange={(e) => {
+                  try {
+                    localStorage.removeItem('atlas_custom_logo_cleared');
+                  } catch {
+                    // Ignore storage failure
+                  }
+                  setFormData({ ...formData, logo_url: e.target.value });
+                }}
+                placeholder="Or paste logo link (https://...)"
+                className="w-full pl-8 pr-2.5 py-1.5 bg-[#0D1524] border border-[#233554] focus:border-[#E5890A] rounded-lg text-white placeholder:text-slate-500 text-[11px] focus:outline-none"
+              />
             </div>
           </div>
 
@@ -620,6 +638,16 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
                 className="hidden"
               />
             </label>
+            <div className="relative">
+              <Link2 className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="url"
+                value={formData.showroom_image_url || ''}
+                onChange={(e) => setFormData({ ...formData, showroom_image_url: e.target.value })}
+                placeholder="Or paste image link (https://...)"
+                className="w-full pl-8 pr-2.5 py-1.5 bg-[#080E1A] border border-[#233554] focus:border-[#E5890A] rounded-lg text-white placeholder:text-slate-500 text-[11px] focus:outline-none"
+              />
+            </div>
           </div>
 
           <div className="md:col-span-8 space-y-3">

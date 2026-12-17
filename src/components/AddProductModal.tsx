@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Plus, Package, Image as ImageIcon, Sparkles, CheckCircle2, FolderPlus, Upload, Lock } from 'lucide-react';
+import { X, Plus, Package, Image as ImageIcon, Sparkles, CheckCircle2, FolderPlus, Upload, Lock, Link2 } from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
 import { saveProductToFirestore, saveAuditLogToFirestore } from '../services/firestoreSync.ts';
 
@@ -517,12 +517,16 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, onClos
               </div>
               <div className="flex items-center gap-2">
                 <img src={imageUrl} alt="Preview" className="w-10 h-10 rounded-lg object-cover border border-slate-200 bg-slate-50 shrink-0" />
-                <input
-                  type="text"
-                  value={imageUrl}
-                  onChange={(e) => setImageUrl(e.target.value)}
-                  className="flex-1 px-3 py-1.5 rounded-xl border border-slate-300 font-mono text-[11px] text-slate-600"
-                />
+                <div className="relative flex-1">
+                  <Link2 className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={imageUrl}
+                    onChange={(e) => setImageUrl(e.target.value)}
+                    placeholder="Paste image link (https://...)"
+                    className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-slate-300 font-mono text-[11px] text-slate-700"
+                  />
+                </div>
               </div>
             </div>
 
