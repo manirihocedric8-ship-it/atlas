@@ -28,29 +28,29 @@ import {
   VisitorAnalyticsSummary
 } from '../../services/visitorTracking.ts';
 import {
-  saveProductToFirestore,
-  getFirestoreProducts,
-  getFirestoreOrders,
-  getFirestoreOrderById,
-  createOrderInFirestore,
-  processOrderReturnInFirestore,
-  getFirestoreCustomers,
-  getFirestoreSuppliers,
-  saveSupplierToFirestore,
-  paySupplierBalanceInFirestore,
-  getFirestoreInventoryMovements,
-  adjustInventoryInFirestore,
-  getFirestorePurchaseOrders,
-  createPurchaseOrderInFirestore,
-  receivePurchaseOrderInFirestore,
-  getFirestoreInquiries,
-  updateInquiryStatusInFirestore,
-  getFirestoreAuditLogs,
-  saveAuditLogToFirestore,
-  subscribeToFirestoreProducts,
-  subscribeToFirestoreOrders,
-  buildInventoryCsvFromFirestore
-} from '../../services/firestoreSync.ts';
+  saveProductToSupabase,
+  getSupabaseProducts,
+  getSupabaseOrders,
+  getSupabaseOrderById,
+  createOrderInSupabase,
+  processOrderReturnInSupabase,
+  getSupabaseCustomers,
+  getSupabaseSuppliers,
+  saveSupplierToSupabase,
+  paySupplierBalanceInSupabase,
+  getSupabaseInventoryMovements,
+  adjustInventoryInSupabase,
+  getSupabasePurchaseOrders,
+  createPurchaseOrderInSupabase,
+  receivePurchaseOrderInSupabase,
+  getSupabaseInquiries,
+  updateInquiryStatusInSupabase,
+  getSupabaseAuditLogs,
+  saveAuditLogToSupabase,
+  subscribeToSupabaseProducts,
+  subscribeToSupabaseOrders,
+  buildInventoryCsvFromSupabase
+} from '../../services/supabaseData.ts';
 
 interface AdminDashboardProps {
   onBackToStore: () => void;
@@ -133,7 +133,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
   const [orderStatusFilter, setOrderStatusFilter] = useState('all');
   const [orderSearch, setOrderSearch] = useState('');
 
-  // Load Dashboard Data directly from Firebase Firestore
+  // Load Dashboard Data directly from Supabase
   const loadDashboardData = async () => {
     if (!authToken) return;
     try {
@@ -148,14 +148,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
         fsMovements,
         fsLogs
       ] = await Promise.all([
-        getFirestoreProducts({ activeOnly: false, maxLimit: 500 }),
-        getFirestoreOrders(250),
-        getFirestoreSuppliers(),
-        getFirestorePurchaseOrders(),
-        getFirestoreCustomers(250),
-        getFirestoreInquiries(),
-        getFirestoreInventoryMovements(200),
-        getFirestoreAuditLogs(200)
+        getSupabaseProducts({ includeInactive: true, limit: 500 }),
+        getSupabaseOrders(250),
+        getSupabaseSuppliers(),
+        getSupabasePurchaseOrders(),
+        getSupabaseCustomers(250),
+        getSupabaseInquiries(),
+        getSupabaseInventoryMovements(200),
+        getSupabaseAuditLogs(200)
       ]);
 
       const resolvedProducts = [...fsProducts].sort(
@@ -205,7 +205,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
         low_stock_products: lowStockProds.slice(0, 10)
       });
     } catch (err) {
-      console.error('Error fetching admin Firestore data:', err);
+      console.error('Error fetching admin Supabase data:', err);
     } finally {
       setLoading(false);
     }
@@ -243,14 +243,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
     loadDashboardData();
   }, [orderNotifications.length, isVerifiedAdmin]);
 
-  // Real-time Firestore onSnapshot listeners for Admin Products & Orders
+  // Real-time Supabase listeners for Admin Products & Orders
   useEffect(() => {
     if (!isVerifiedAdmin) return;
-    const unsubProducts = subscribeToFirestoreProducts((fsProducts) => {
-      setProductsList(fsProducts);
+    const unsubProducts = subscribeToSupabaseProducts((sbProducts) => {
+      setProductsList(sbProducts);
     });
-    const unsubOrders = subscribeToFirestoreOrders((fsOrders) => {
-      setOrdersList(fsOrders);
+    const unsubOrders = subscribeToSupabaseOrders((sbOrders) => {
+      setOrdersList(sbOrders);
     });
     return () => {
       unsubProducts();
@@ -262,14 +262,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
     return <AdminGmailGate onBackToStore={onBackToStore} />;
   }
 
-  // Handle Return Order (Atomic Firestore Restock)
+  // Handle Return Order (Supabase Restock)
   const handleReturnOrder = async (orderId: string, orderNumber: string) => {
     const reason = prompt(`Enter return reason for Order ${orderNumber} (Restocks items to inventory):`);
     if (!reason) return;
 
     try {
-      await processOrderReturnInFirestore(orderId, reason);
-      await saveAuditLogToFirestore({
+      await processOrderReturnInSupabase(orderId, reason);
+      await saveAuditLogToSupabase({
         id: `log-${Date.now()}`,
         user_id: currentUser?.id,
         user_name: currentUser?.fullName || 'Admin',
@@ -317,14 +317,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
     await loadDashboardData();
   };
 
-  // Handle Receive PO Goods (Atomic Firestore Restock)
+  // Handle Receive PO Goods (Supabase)
   const handleReceivePO = async (poId: string, poNumber: string) => {
     if (!confirm(`Confirm receipt of all goods for ${poNumber}? This will immediately increment active inventory and log warehouse intake.`)) {
       return;
     }
 
     try {
-      await receivePurchaseOrderInFirestore(poId, currentUser?.fullName || 'Admin');
+      await receivePurchaseOrderInSupabase(poId);
       setSuccessMsg(`Goods for ${poNumber} received and stock updated!`);
       await loadDashboardData();
       await refreshData();
@@ -333,10 +333,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
     }
   };
 
-  // Export CSV from Firestore
+  // Export CSV from Supabase
   const handleExportCSV = async () => {
     try {
-      const csvContent = await buildInventoryCsvFromFirestore();
+      const csvContent = await buildInventoryCsvFromSupabase();
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
@@ -402,7 +402,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
         <div className="flex items-center gap-2 sm:gap-3 text-xs shrink-0">
           <div className="hidden lg:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-950/60 border border-emerald-800/60 text-emerald-300 text-[11px] font-mono">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-            <span>Firebase Realtime Sync</span>
+            <span>Supabase Realtime Sync</span>
           </div>
 
           <button
@@ -697,7 +697,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                           </span>
                           <button
                             onClick={async () => {
-                              const localOrd = ordersList.find((o) => o.id === order.id) || (await getFirestoreOrderById(order.id));
+                              const localOrd = ordersList.find((o) => o.id === order.id) || (await getSupabaseOrderById(order.id));
                               if (localOrd) setCompletedOrder(localOrd);
                             }}
                             className="p-1 rounded bg-[#16233B] hover:bg-[#1E2E48] text-slate-300 hover:text-white"
@@ -1212,7 +1212,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                     <span className="text-slate-400 font-medium block">Real-time Delivery</span>
                     <div className="font-bold text-white flex items-center gap-1.5">
                       <Activity className="w-4 h-4 text-emerald-400" />
-                      <span>Firebase & Backend SSE</span>
+                      <span>Supabase Realtime</span>
                     </div>
                     <p className="text-[11px] text-slate-400">
                       Instant sync across all open admin tabs and devices.
@@ -1497,7 +1497,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
               onRefreshOrders={loadDashboardData}
               onViewOrderDetails={(orderId) => setViewingOrderId(orderId)}
               onPrintReceipt={async (orderId) => {
-                const localOrd = ordersList.find((o) => o.id === orderId) || (await getFirestoreOrderById(orderId));
+                const localOrd = ordersList.find((o) => o.id === orderId) || (await getSupabaseOrderById(orderId));
                 if (localOrd) setCompletedOrder(localOrd);
               }}
               onNotifySuccess={(msg) => setSuccessMsg(msg)}
@@ -1630,7 +1630,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
 
                               <button
                                 onClick={async () => {
-                                  const localOrd = ordersList.find((o) => o.id === ord.id) || (await getFirestoreOrderById(ord.id));
+                                  const localOrd = ordersList.find((o) => o.id === ord.id) || (await getSupabaseOrderById(ord.id));
                                   if (localOrd) setCompletedOrder(localOrd);
                                 }}
                                 className="p-1.5 rounded-lg bg-[#142033] hover:bg-[#1E2E48] text-slate-300 hover:text-white border border-[#233554] cursor-pointer"
@@ -1868,7 +1868,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                       {inq.status === 'new' && (
                         <button
                           onClick={async () => {
-                            await updateInquiryStatusInFirestore(inq.id, 'resolved');
+                            await updateInquiryStatusInSupabase(inq.id, 'resolved');
                             loadDashboardData();
                           }}
                           className="px-2.5 py-1 rounded bg-[#16233B] hover:bg-[#1E2E48] text-emerald-300 cursor-pointer"
@@ -2176,7 +2176,7 @@ const POSModule: React.FC<{
     setIsSubmitting(true);
 
     try {
-      const res = await createOrderInFirestore({
+      const res = await createOrderInSupabase({
         customer_name: selectedCustName.trim() || 'Walk-in Customer',
         customer_phone: selectedCustPhone.trim() || '0784712373',
         order_type: 'in_store',
@@ -2192,7 +2192,7 @@ const POSModule: React.FC<{
         notes: 'In-store point of sale transaction'
       });
 
-      await saveAuditLogToFirestore({
+      await saveAuditLogToSupabase({
         id: `log-${Date.now()}`,
         user_name: 'Admin',
         action: 'POS_ORDER_COMPLETED',
@@ -2533,8 +2533,8 @@ const AddProductModal: React.FC<{
 
     try {
       const newProd = buildLocalProduct();
-      await saveProductToFirestore(newProd);
-      await saveAuditLogToFirestore({
+      await saveProductToSupabase(newProd);
+      await saveAuditLogToSupabase({
         id: `log-${Date.now()}`,
         user_name: 'Admin',
         action: 'PRODUCT_CREATED',
@@ -2859,7 +2859,7 @@ const AdjustStockModal: React.FC<{
     const actualDelta = type.includes('writeoff') ? -Math.abs(numDelta) : numDelta;
 
     try {
-      const res = await adjustInventoryInFirestore({
+      const res = await adjustInventoryInSupabase({
         product_id: product.id,
         quantity_delta: actualDelta,
         movement_type: type,
@@ -2867,13 +2867,13 @@ const AdjustStockModal: React.FC<{
         notes,
         user_name: 'Admin'
       });
-      await saveAuditLogToFirestore({
+      await saveAuditLogToSupabase({
         id: `log-${Date.now()}`,
         user_name: 'Admin',
         action: 'INVENTORY_ADJUSTED',
         entity_type: 'products',
         entity_id: product.id,
-        details: `Adjusted ${product.name} stock by ${actualDelta} (${reason}) -> ${res.newQuantity}`,
+        details: `Adjusted ${product.name} stock by ${actualDelta} (${reason}) -> ${res.new_quantity}`,
         created_at: new Date().toISOString()
       });
       onAdjusted();
@@ -2993,7 +2993,7 @@ const CreatePOModal: React.FC<{
     try {
       const sup = suppliers.find((s) => s.id === supplierId);
       const prod = products.find((p) => p.id === selectedProdId);
-      await createPurchaseOrderInFirestore({
+      await createPurchaseOrderInSupabase({
         supplier_id: supplierId,
         supplier_name: sup?.name || '',
         notes,
@@ -3115,7 +3115,7 @@ const AddSupplierModal: React.FC<{
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!authToken) return;
-    await saveSupplierToFirestore({ name, contact_person: contact, phone, email, address, balance_owed: 0 });
+    await saveSupplierToSupabase({ name, contact_person: contact, phone, email, address, balance_owed: 0 });
     onAdded();
   };
 
@@ -3173,7 +3173,7 @@ const PaySupplierModal: React.FC<{
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!authToken) return;
-    await paySupplierBalanceInFirestore(supplier.id, Number(amount));
+    await paySupplierBalanceInSupabase(supplier.id, Number(amount));
     onPaid();
   };
 

@@ -21,8 +21,39 @@ dotenv.config();
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const FIREBASE_PROJECT_ID =
-  (process.env.VITE_FIREBASE_PROJECT_ID || process.env.FIREBASE_PROJECT_ID || 'wamamaye-a864f').trim();
+let supabaseConfigDefaults: { url?: string; anonKey?: string; publishableKey?: string; projectId?: string } = {};
+try {
+  const cfgPath = path.resolve(__dirname, 'supabase-config.json');
+  if (fs.existsSync(cfgPath)) {
+    supabaseConfigDefaults = JSON.parse(fs.readFileSync(cfgPath, 'utf8'));
+  }
+} catch {
+  // ignore malformed config
+}
+
+const SUPABASE_URL = (
+  process.env.VITE_SUPABASE_URL ||
+  process.env.SUPABASE_URL ||
+  supabaseConfigDefaults.url ||
+  'https://xoigslxtypoxpvgxvocr.supabase.co'
+)
+  .trim()
+  .replace(/\/+$/, '');
+
+const SUPABASE_PROJECT_ID = (
+  process.env.SUPABASE_PROJECT_ID ||
+  supabaseConfigDefaults.projectId ||
+  'xoigslxtypoxpvgxvocr'
+).trim();
+
+const SUPABASE_SERVER_KEY = (
+  process.env.SUPABASE_SERVICE_ROLE_KEY ||
+  process.env.VITE_SUPABASE_ANON_KEY ||
+  process.env.SUPABASE_ANON_KEY ||
+  supabaseConfigDefaults.publishableKey ||
+  supabaseConfigDefaults.anonKey ||
+  ''
+).trim();
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -98,44 +129,49 @@ function findActivePayment(ref: string): PendingPaymentTx | undefined {
   return undefined;
 }
 
-function decodeFirestoreValue(val: any): any {
-  if (!val || typeof val !== 'object') return undefined;
-  if ('stringValue' in val) return val.stringValue;
-  if ('integerValue' in val) return Number(val.integerValue);
-  if ('doubleValue' in val) return Number(val.doubleValue);
-  if ('booleanValue' in val) return Boolean(val.booleanValue);
-  if ('nullValue' in val) return null;
-  if ('mapValue' in val) {
-    const out: Record<string, any> = {};
-    const fields = val.mapValue?.fields || {};
-    for (const [k, v] of Object.entries(fields)) {
-      out[k] = decodeFirestoreValue(v);
+async function fetchSupabaseRow(
+  table: string,
+  column: string,
+  value: string,
+  select = '*'
+): Promise<Record<string, any> | null> {
+  if (!SUPABASE_URL || !SUPABASE_SERVER_KEY) return null;
+  const url = `${SUPABASE_URL}/rest/v1/${encodeURIComponent(table)}?${encodeURIComponent(
+    column
+  )}=eq.${encodeURIComponent(value)}&select=${encodeURIComponent(select)}&limit=1`;
+  const resp = await fetch(url, {
+    headers: {
+      apikey: SUPABASE_SERVER_KEY,
+      Authorization: `Bearer ${SUPABASE_SERVER_KEY}`,
+      Accept: 'application/json'
     }
-    return out;
-  }
-  if ('arrayValue' in val) {
-    return Array.isArray(val.arrayValue?.values)
-      ? val.arrayValue.values.map(decodeFirestoreValue)
-      : [];
-  }
-  return undefined;
+  });
+  if (!resp.ok) return null;
+  const rows = (await resp.json()) as any[];
+  return Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
 }
 
-async function fetchFirestoreDocument(collectionPath: string, docId: string): Promise<Record<string, any> | null> {
-  const safePath = `${encodeURIComponent(collectionPath)}/${encodeURIComponent(docId)}`;
-  const url = `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(
-    FIREBASE_PROJECT_ID
-  )}/databases/(default)/documents/${safePath}`;
-  const resp = await fetch(url);
-  if (!resp.ok) return null;
-  const json = (await resp.json()) as any;
-  const fields = json?.fields;
-  if (!fields || typeof fields !== 'object') return null;
-  const doc: Record<string, any> = { id: docId };
-  for (const [k, v] of Object.entries(fields)) {
-    doc[k] = decodeFirestoreValue(v);
+async function fetchSupabaseSettingsMap(): Promise<Record<string, string | undefined>> {
+  if (!SUPABASE_URL || !SUPABASE_SERVER_KEY) return {};
+  const url = `${SUPABASE_URL}/rest/v1/business_settings?select=key,value`;
+  const resp = await fetch(url, {
+    headers: {
+      apikey: SUPABASE_SERVER_KEY,
+      Authorization: `Bearer ${SUPABASE_SERVER_KEY}`,
+      Accept: 'application/json'
+    }
+  });
+  if (!resp.ok) return {};
+  const rows = (await resp.json()) as Array<{ key?: string; value?: string }>;
+  const map: Record<string, string | undefined> = {};
+  if (Array.isArray(rows)) {
+    for (const row of rows) {
+      if (row?.key && row.value !== undefined && row.value !== null) {
+        map[row.key] = String(row.value);
+      }
+    }
   }
-  return doc;
+  return map;
 }
 
 function extractGeocodingFields(result: any, lat: number, lng: number) {
@@ -229,7 +265,7 @@ function extractGeocodingFields(result: any, lat: number, lng: number) {
 const apiRouter = express.Router();
 
 apiRouter.get('/health', (_req: Request, res: Response) => {
-  res.json({ ok: true, backend: 'firebase', projectId: FIREBASE_PROJECT_ID });
+  res.json({ ok: true, backend: 'supabase', projectId: SUPABASE_PROJECT_ID });
 });
 
 apiRouter.post('/maps/reverse-geocode', async (req: Request, res: Response) => {
@@ -421,16 +457,8 @@ apiRouter.post('/payments/momo/initiate', async (req: Request, res: Response) =>
   }
 
   try {
-    // Load authoritative product pricing & delivery settings directly from Firebase Firestore
-    const settingsDoc = await fetchFirestoreDocument('settings', 'storefront');
-    const settingsMap: Record<string, string | undefined> = {};
-    if (settingsDoc) {
-      for (const [k, v] of Object.entries(settingsDoc)) {
-        if (k !== 'id' && v !== undefined && v !== null) {
-          settingsMap[k] = String(v);
-        }
-      }
-    }
+    // Load authoritative product pricing & delivery settings directly from Supabase
+    const settingsMap = await fetchSupabaseSettingsMap();
     const config = getCheckoutDeliveryConfig(settingsMap);
 
     let subtotal = 0;
@@ -438,14 +466,16 @@ apiRouter.post('/payments/momo/initiate', async (req: Request, res: Response) =>
     for (const item of items) {
       const prodId = String(item?.product_id || '').trim();
       if (!prodId) return res.status(400).json({ error: 'Invalid product ID in cart.' });
-      const prod = await fetchFirestoreDocument('products', prodId);
-      if (!prod || prod.is_active === false || Number(prod.is_active) === 0) {
+      const prod = await fetchSupabaseRow(
+        'products',
+        'id',
+        prodId,
+        'id,name,selling_price,category_id,category_name'
+      );
+      if (!prod) {
         return res.status(400).json({ error: 'Selected product is unavailable.' });
       }
       const qty = Math.max(1, Math.round(Number(item.quantity) || 1));
-      if (Number(prod.stock_quantity || 0) < qty) {
-        return res.status(400).json({ error: `Insufficient stock for ${prod.name || 'product'}` });
-      }
       subtotal += Math.round(Number(prod.selling_price) || 0) * qty;
       resolvedItems.push({ product: prod, quantity: qty });
     }
@@ -697,7 +727,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Atlas Store Server running on http://0.0.0.0:${PORT} (Firebase backend: ${FIREBASE_PROJECT_ID})`);
+    console.log(`Atlas Store Server running on http://0.0.0.0:${PORT} (Supabase backend: ${SUPABASE_PROJECT_ID})`);
   });
 }
 

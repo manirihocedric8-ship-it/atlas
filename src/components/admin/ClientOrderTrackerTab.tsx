@@ -29,9 +29,9 @@ import {
 } from '../../services/visitorTracking.ts';
 import { buildGoogleMapsPinLink } from '../../data/rwandaLocations.ts';
 import {
-  verifyManualPaymentInFirestore,
-  confirmCodPaymentInFirestore
-} from '../../services/firestoreSync.ts';
+  verifyManualPaymentInSupabase,
+  confirmCodPaymentInSupabase
+} from '../../services/supabaseData.ts';
 
 interface ClientOrderTrackerTabProps {
   orders: Order[];
@@ -168,7 +168,7 @@ export const ClientOrderTrackerTab: React.FC<ClientOrderTrackerTabProps> = ({
     if (!authToken) return;
     setSavingId(ord.id);
     try {
-      await verifyManualPaymentInFirestore(ord.id, action);
+      await verifyManualPaymentInSupabase(ord.id, action);
       onNotifySuccess(
         action === 'approve'
           ? `Verified Manual MoMo for ${ord.order_number}!`
@@ -186,7 +186,7 @@ export const ClientOrderTrackerTab: React.FC<ClientOrderTrackerTabProps> = ({
     if (!authToken) return;
     setSavingId(ord.id);
     try {
-      await confirmCodPaymentInFirestore(ord.id);
+      await confirmCodPaymentInSupabase(ord.id);
       onNotifySuccess(`COD payment collected & confirmed for ${ord.order_number}!`);
       await onRefreshOrders();
     } catch (err: any) {

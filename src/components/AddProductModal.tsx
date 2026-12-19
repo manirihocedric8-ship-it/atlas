@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, Plus, Package, Image as ImageIcon, Sparkles, CheckCircle2, FolderPlus, Upload, Lock, Link2 } from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
-import { saveProductToFirestore, saveAuditLogToFirestore } from '../services/firestoreSync.ts';
+import { saveProductToSupabase, saveAuditLogToSupabase } from '../services/supabaseData.ts';
 
 interface AddProductModalProps {
   isOpen: boolean;
@@ -153,7 +153,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, onClos
 
       const now = new Date().toISOString();
       const catObj = categories.find((c) => c.id === categoryId);
-      const saved = await saveProductToFirestore({
+      const saved = await saveProductToSupabase({
         id: `prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
         name: prodPayload.name,
         sku: prodPayload.sku,
@@ -178,7 +178,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, onClos
         updated_at: now
       });
 
-      saveAuditLogToFirestore({
+      saveAuditLogToSupabase({
         id: `aud-${Date.now()}`,
         user_id: currentUser?.id || 'admin',
         user_name: currentUser?.fullName || 'Admin',

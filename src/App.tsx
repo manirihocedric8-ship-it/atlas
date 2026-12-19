@@ -64,7 +64,12 @@ const MainAppContent: React.FC = () => {
   const categoryBarRef = useRef<HTMLDivElement>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sortBy, setSortBy] = useState<string>('featured');
+  const [visibleCount, setVisibleCount] = useState<number>(24);
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState<boolean>(false);
+
+  useEffect(() => {
+    setVisibleCount(24);
+  }, [selectedCategory, searchQuery, sortBy]);
 
   useEffect(() => {
     const onQuotaExceeded = () => setMapsQuotaExceeded(true);
@@ -437,14 +442,27 @@ const MainAppContent: React.FC = () => {
                   )}
                 </div>
               ) : (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-4.5">
-                  {filteredProducts.map((product) => (
-                    <ProductCard
-                      key={product.id}
-                      product={product}
-                      onViewDetails={setViewingProduct}
-                    />
-                  ))}
+                <div className="space-y-6">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-4.5">
+                    {filteredProducts.slice(0, visibleCount).map((product) => (
+                      <ProductCard
+                        key={product.id}
+                        product={product}
+                        onViewDetails={setViewingProduct}
+                      />
+                    ))}
+                  </div>
+                  {filteredProducts.length > visibleCount && (
+                    <div className="flex justify-center pt-2">
+                      <button
+                        type="button"
+                        onClick={() => setVisibleCount((prev) => prev + 24)}
+                        className="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-[#FF5000] text-white text-xs sm:text-sm font-bold shadow-sm transition-colors cursor-pointer"
+                      >
+                        Load More Products ({filteredProducts.length - visibleCount} remaining)
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

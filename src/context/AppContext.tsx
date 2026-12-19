@@ -16,37 +16,36 @@ import {
 import { Language, translations } from '../utils/formatters.ts';
 import { initialCategories, initialSettings } from '../data/initialCatalog.ts';
 import {
-  getFirestoreProducts,
-  saveProductToFirestore,
-  updateProductInFirestore,
-  deleteProductFromFirestore,
-  saveCartNotificationToFirestore,
-  getFirestoreCartNotifications,
-  subscribeToFirestoreCartNotifications,
-  markCartNotificationReadInFirestore,
-  saveOrderNotificationToFirestore,
-  getFirestoreOrderNotifications,
-  subscribeToFirestoreOrderNotifications,
-  markOrderNotificationReadInFirestore,
-  saveWholesaleStoreToFirestore,
-  getFirestoreWholesaleStores,
-  subscribeToFirestoreWholesaleStores,
-  getFirestoreCategories,
-  saveCategoryToFirestore,
-  deleteCategoryFromFirestore,
-  updateOrderStatusInFirestore,
-  saveSettingsToFirestore,
-  getFirestoreSettings,
-  getFirestorePromotions,
-  saveAuditLogToFirestore,
-  subscribeToFirestoreProducts,
-  subscribeToFirestoreCategories,
-  subscribeToFirestoreSettings
-} from '../services/firestoreSync.ts';
-import { uploadImageToFirebaseStorage } from '../services/firebaseStorage.ts';
+  getSupabaseProductsAndCategories,
+  readCachedProductsMeta,
+  readCachedCategories,
+  saveProductToSupabase,
+  updateProductInSupabase,
+  deleteProductFromSupabase,
+  saveCartNotificationToSupabase,
+  subscribeToSupabaseCartNotifications,
+  markCartNotificationReadInSupabase,
+  saveOrderNotificationToSupabase,
+  subscribeToSupabaseOrderNotifications,
+  markOrderNotificationReadInSupabase,
+  saveWholesaleStoreToSupabase,
+  getSupabaseWholesaleStores,
+  subscribeToSupabaseWholesaleStores,
+  saveCategoryToSupabase,
+  deleteCategoryFromSupabase,
+  updateOrderStatusInSupabase,
+  saveSettingsToSupabase,
+  getSupabaseSettings,
+  getSupabasePromotions,
+  saveAuditLogToSupabase,
+  subscribeToSupabaseProducts,
+  subscribeToSupabaseCategories,
+  subscribeToSupabaseSettings
+} from '../services/supabaseData.ts';
+import { uploadImageToSupabaseStorage } from '../services/supabaseStorage.ts';
 import {
   listenToAuthState,
-  syncFirebaseUserProfile,
+  syncSupabaseUserProfile,
   signInUserWithEmail,
   signInWithGoogle,
   signOutCurrentUser
@@ -120,7 +119,7 @@ interface AppContextType {
   saveSettings: (newSettings: BusinessSettings) => Promise<{ success: boolean; error?: string }>;
   addAuditLog: (data: { action: string; entity_type: string; details: string }) => Promise<{ success: boolean; log?: AuditLog; error?: string }>;
   addWholesaleStore: (storeData: Partial<WholesaleStore>) => Promise<boolean>;
-  isFirebaseConnected: boolean;
+  isSupabaseConnected: boolean;
   latestCartAlert: { product: Product; quantity: number } | null;
   setLatestCartAlert: (alert: { product: Product; quantity: number } | null) => void;
   activePage: StorePage;
@@ -160,8 +159,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   };
 
-  const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<Category[]>(initialCategories);
+  const [products, setProducts] = useState<Product[]>(() => readCachedProductsMeta());
+  const [categories, setCategories] = useState<Category[]>(() => {
+    const cached = readCachedCategories();
+    return cached.length > 0 ? cached : initialCategories;
+  });
   const [promotions, setPromotions] = useState<Promotion[]>([]);
   const [settings, setSettings] = useState<BusinessSettings>(initialSettings);
   const [cart, setCart] = useState<CartItem[]>(() => {
@@ -174,7 +176,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   });
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authToken, setAuthToken] = useState<string | null>(null);
-  const [isFirebaseConnected, setIsFirebaseConnected] = useState<boolean>(true);
+  const [isSupabaseConnected, setIsSupabaseConnected] = useState<boolean>(true);
 
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
@@ -196,7 +198,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [isAddCategoryModalOpen, setIsAddCategoryModalOpen] = useState(false);
   const [latestCartAlert, setLatestCartAlert] = useState<{ product: Product; quantity: number } | null>(null);
 
-  // Track page visit in Firebase Firestore
+  // Track page visit in Supabase
   useEffect(() => {
     trackPageView();
   }, []);
@@ -210,21 +212,18 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   }, [cart]);
 
-  // Listen to Firebase Authentication state directly
+  // Listen to Supabase Authentication state directly
   useEffect(() => {
-    const unsubscribe = listenToAuthState(async (fbUser) => {
-      if (!fbUser) {
+    const unsubscribe = listenToAuthState(async (authUser) => {
+      if (!authUser) {
         setCurrentUser(null);
         setAuthToken(null);
         return;
       }
       try {
-        const [profile, token] = await Promise.all([
-          syncFirebaseUserProfile(fbUser),
-          fbUser.getIdToken()
-        ]);
+        const profile = await syncSupabaseUserProfile(authUser);
         setCurrentUser(profile);
-        setAuthToken(token);
+        setAuthToken('supabase-session');
       } catch {
         setCurrentUser(null);
         setAuthToken(null);
@@ -235,7 +234,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const loginStaff = useCallback((user: User, token: string) => {
     setCurrentUser(user);
-    setAuthToken(token || 'firebase-auth');
+    setAuthToken(token || 'supabase-session');
   }, []);
 
   const logoutStaff = useCallback(() => {
@@ -257,7 +256,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       if (!res.success || !res.user) {
         return { success: false, error: res.error || 'Invalid email or password.' };
       }
-      loginStaff(res.user, res.token || 'firebase-auth');
+      loginStaff(res.user, res.token || 'supabase-session');
       return { success: true, user: res.user, token: res.token };
     },
     [loginStaff]
@@ -265,63 +264,66 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const loginWithGmail = useCallback(async () => {
     const res = await signInWithGoogle();
-    if (!res.success || !res.user) {
+    if (!res.success) {
       return { success: false, error: res.error || 'Google sign-in failed.' };
     }
-    loginStaff(res.user, res.token || 'firebase-auth');
+    if (res.user) {
+      loginStaff(res.user, res.token || 'supabase-session');
+    }
     return { success: true, user: res.user, token: res.token };
   }, [loginStaff]);
 
-  // Load initial data strictly from Firebase Firestore
+  // Load initial data directly from Supabase (lightweight product metadata first!)
   const refreshData = useCallback(async () => {
-    setIsLoading(true);
+    setIsLoading((prev) => products.length === 0 || prev);
     try {
-      const [fsProducts, fsCategories, fsPromotions, fsSettings, fsStores] = await Promise.all([
-        getFirestoreProducts({ activeOnly: true, maxLimit: 500 }),
-        getFirestoreCategories(),
-        getFirestorePromotions(),
-        getFirestoreSettings(),
-        getFirestoreWholesaleStores()
-      ]);
+      const [{ products: sbProducts, categories: sbCategories }, sbPromotions, sbSettings, sbStores] =
+        await Promise.all([
+          getSupabaseProductsAndCategories(),
+          getSupabasePromotions(),
+          getSupabaseSettings(),
+          getSupabaseWholesaleStores()
+        ]);
 
       setProducts(
-        fsProducts.sort((a, b) => {
+        sbProducts.sort((a, b) => {
           const featDiff = (b.is_featured || 0) - (a.is_featured || 0);
           if (featDiff !== 0) return featDiff;
           return new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime();
         })
       );
 
-      if (fsCategories.length > 0) {
-        setCategories(fsCategories);
+      if (sbCategories.length > 0) {
+        setCategories(sbCategories);
       }
 
-      if (fsPromotions.length > 0) {
-        setPromotions(fsPromotions);
+      if (sbPromotions.length > 0) {
+        setPromotions(sbPromotions);
       }
 
-      if (fsSettings) {
-        setSettings({ ...initialSettings, ...fsSettings });
+      if (sbSettings) {
+        setSettings({ ...initialSettings, ...sbSettings });
       }
 
-      setWholesaleStores(fsStores);
-      setIsFirebaseConnected(true);
+      setWholesaleStores(sbStores);
+      setIsSupabaseConnected(true);
     } catch (err) {
-      console.error('Failed to load Firestore store data:', err);
-      setIsFirebaseConnected(false);
+      console.error('Failed to load Supabase store data:', err);
+      setIsSupabaseConnected(false);
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [products.length]);
 
   useEffect(() => {
     refreshData();
-  }, [refreshData]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-  // Real-time Firestore listener for Products
+  // Real-time Supabase listener for Products
   useEffect(() => {
-    const unsubscribe = subscribeToFirestoreProducts((fsProducts) => {
-      const active = fsProducts
+    const unsubscribe = subscribeToSupabaseProducts((sbProducts) => {
+      const active = sbProducts
         .filter((p) => p.is_active !== 0)
         .sort((a, b) => {
           const featDiff = (b.is_featured || 0) - (a.is_featured || 0);
@@ -334,39 +336,43 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return () => unsubscribe();
   }, []);
 
-  // Real-time Firestore listener for Categories
+  // Real-time Supabase listener for Categories
   useEffect(() => {
-    const unsubscribe = subscribeToFirestoreCategories((fsCategories) => {
-      if (fsCategories.length > 0) {
-        setCategories(fsCategories);
+    const unsubscribe = subscribeToSupabaseCategories((sbCategories) => {
+      if (sbCategories.length > 0) {
+        setCategories(sbCategories);
+        const catMap = new Map(sbCategories.map((c) => [c.id, c.name]));
+        setProducts((prev) =>
+          prev.map((p) => ({ ...p, category_name: catMap.get(p.category_id) || p.category_name }))
+        );
       }
     });
     return () => unsubscribe();
   }, []);
 
-  // Real-time Firestore listener for Settings
+  // Real-time Supabase listener for Settings
   useEffect(() => {
-    const unsubscribe = subscribeToFirestoreSettings((fsSettings) => {
-      setSettings((prev) => ({ ...prev, ...fsSettings }));
+    const unsubscribe = subscribeToSupabaseSettings((sbSettings) => {
+      setSettings((prev) => ({ ...prev, ...sbSettings }));
     });
     return () => unsubscribe();
   }, []);
 
-  // Real-time Firestore listener for Wholesale Stores
+  // Real-time Supabase listener for Wholesale Stores
   useEffect(() => {
-    const unsubscribe = subscribeToFirestoreWholesaleStores((stores) => {
+    const unsubscribe = subscribeToSupabaseWholesaleStores((stores) => {
       setWholesaleStores(stores);
     });
     return () => unsubscribe();
   }, []);
 
-  // Real-time Firestore listener for Cart Notifications (staff/admin only)
+  // Real-time Supabase listener for Cart Notifications (staff/admin only)
   useEffect(() => {
     if (!currentUser || !['admin', 'manager', 'salesperson', 'stockkeeper'].includes(currentUser.role)) {
       return;
     }
     let prevCount = 0;
-    const unsubscribe = subscribeToFirestoreCartNotifications((notifs) => {
+    const unsubscribe = subscribeToSupabaseCartNotifications((notifs) => {
       setCartNotifications(notifs);
       const unread = notifs.filter((n) => !n.is_read).length;
       setUnreadCartNotifCount(unread);
@@ -378,24 +384,24 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     return () => unsubscribe();
   }, [currentUser]);
 
-  // Real-time Firestore listener for Order Notifications (staff/admin only)
+  // Real-time Supabase listener for Order Notifications (staff/admin only)
   useEffect(() => {
     if (!currentUser || !['admin', 'manager', 'salesperson', 'stockkeeper'].includes(currentUser.role)) {
       return;
     }
-    const unsubscribe = subscribeToFirestoreOrderNotifications((fsOrderNotifs) => {
-      setOrderNotifications(fsOrderNotifs);
-      const unread = fsOrderNotifs.filter((n) => !n.is_read);
+    const unsubscribe = subscribeToSupabaseOrderNotifications((sbOrderNotifs) => {
+      setOrderNotifications(sbOrderNotifs);
+      const unread = sbOrderNotifs.filter((n) => !n.is_read);
       setUnreadOrderNotifCount(unread.length);
 
       if (!orderListenerPrimedRef.current) {
-        fsOrderNotifs.forEach((n) => seenOrderNotifIdsRef.current.add(n.id));
+        sbOrderNotifs.forEach((n) => seenOrderNotifIdsRef.current.add(n.id));
         orderListenerPrimedRef.current = true;
         return;
       }
 
       const freshUnread = unread.find((n) => !seenOrderNotifIdsRef.current.has(n.id));
-      fsOrderNotifs.forEach((n) => seenOrderNotifIdsRef.current.add(n.id));
+      sbOrderNotifs.forEach((n) => seenOrderNotifIdsRef.current.add(n.id));
       if (freshUnread) {
         playOrderAlertChime();
         setLatestOrderAlert(freshUnread);
@@ -410,14 +416,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const markNotificationsRead = async () => {
     const unread = cartNotifications.filter((n) => !n.is_read);
-    await Promise.allSettled(unread.map((n) => markCartNotificationReadInFirestore(n.id)));
+    await Promise.allSettled(unread.map((n) => markCartNotificationReadInSupabase(n.id)));
     setUnreadCartNotifCount(0);
     setCartNotifications((prev) => prev.map((n) => ({ ...n, is_read: 1 })));
   };
 
   const markOrderNotificationsRead = async () => {
     const unread = orderNotifications.filter((n) => !n.is_read);
-    await Promise.allSettled(unread.map((n) => markOrderNotificationReadInFirestore(n.id)));
+    await Promise.allSettled(unread.map((n) => markOrderNotificationReadInSupabase(n.id)));
     setUnreadOrderNotifCount(0);
     setOrderNotifications((prev) => prev.map((n) => ({ ...n, is_read: 1 })));
   };
@@ -454,7 +460,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       `New Order ${notif.order_number} · ${notif.customer_name}`,
       `${notif.product_summary} — ${notif.total_amount.toLocaleString()} RWF`
     );
-    saveOrderNotificationToFirestore(notif).catch(() => {});
+    saveOrderNotificationToSupabase(notif).catch(() => {});
   };
 
   const uploadImage = async (
@@ -465,12 +471,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       return { success: false, error: 'Please sign in to upload images.' };
     }
     try {
-      const uploaded = await uploadImageToFirebaseStorage(dataUrl, folder, undefined, {
-        generateThumbnail: folder === 'products'
-      });
+      const uploaded = await uploadImageToSupabaseStorage(dataUrl, folder);
       return { success: true, url: uploaded.downloadUrl };
     } catch (err: any) {
-      return { success: false, error: err?.message || 'Failed to upload image to Firebase Storage.' };
+      return { success: false, error: err?.message || 'Failed to upload image to Supabase Storage.' };
     }
   };
 
@@ -494,8 +498,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     };
 
     try {
-      await saveCategoryToFirestore(newCategory);
-      saveAuditLogToFirestore({
+      await saveCategoryToSupabase(newCategory);
+      setCategories((prev) => [...prev.filter((c) => c.id !== newCategory.id), newCategory]);
+      saveAuditLogToSupabase({
         id: `aud-${Date.now()}`,
         user_id: currentUser.id,
         user_name: currentUser.fullName,
@@ -529,7 +534,11 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       created_at: existing?.created_at || new Date().toISOString()
     };
     try {
-      await saveCategoryToFirestore(updated);
+      await saveCategoryToSupabase(updated);
+      setCategories((prev) => prev.map((c) => (c.id === categoryId ? updated : c)));
+      setProducts((prev) =>
+        prev.map((p) => (p.category_id === categoryId ? { ...p, category_name: cleanName } : p))
+      );
       return { success: true, category: updated };
     } catch (e: any) {
       return { success: false, error: e?.message || 'Failed to update category' };
@@ -541,7 +550,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       return { success: false, error: 'Sign in is required to delete categories.' };
     }
     try {
-      await deleteCategoryFromFirestore(categoryId);
+      await deleteCategoryFromSupabase(categoryId);
+      setCategories((prev) => prev.filter((c) => c.id !== categoryId));
       return { success: true };
     } catch (e: any) {
       return { success: false, error: e?.message || 'Failed to delete category' };
@@ -561,12 +571,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     try {
       const existing = products.find((p) => p.id === productId);
       if (existing) {
-        await updateProductInFirestore(productId, {
+        await updateProductInSupabase(productId, {
           ...data,
           ...(resolvedCategoryName ? { category_name: resolvedCategoryName } : {})
         });
         const merged = { ...existing, ...data, category_name: resolvedCategoryName || existing.category_name, updated_at: new Date().toISOString() };
-        saveAuditLogToFirestore({
+        setProducts((prev) => prev.map((p) => (p.id === productId ? merged : p)));
+        saveAuditLogToSupabase({
           id: `aud-${Date.now()}`,
           user_id: currentUser.id,
           user_name: currentUser.fullName,
@@ -578,12 +589,13 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         }).catch(() => {});
         return { success: true, product: merged };
       } else {
-        const saved = await saveProductToFirestore({
+        const saved = await saveProductToSupabase({
           ...data,
           id: productId,
           name: data.name || 'Untitled Product',
           category_name: resolvedCategoryName
         });
+        setProducts((prev) => [saved, ...prev]);
         return { success: true, product: saved };
       }
     } catch (e: any) {
@@ -598,8 +610,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       return { success: false, error: 'Sign in is required to delete products.' };
     }
     try {
-      await deleteProductFromFirestore(productId);
-      saveAuditLogToFirestore({
+      await deleteProductFromSupabase(productId);
+      setProducts((prev) => prev.filter((p) => p.id !== productId));
+      saveAuditLogToSupabase({
         id: `aud-${Date.now()}`,
         user_id: currentUser.id,
         user_name: currentUser.fullName,
@@ -623,8 +636,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       return { success: false, error: 'Sign in is required to update orders.' };
     }
     try {
-      await updateOrderStatusInFirestore(orderId, updates);
-      saveAuditLogToFirestore({
+      await updateOrderStatusInSupabase(orderId, updates);
+      saveAuditLogToSupabase({
         id: `aud-${Date.now()}`,
         user_id: currentUser.id,
         user_name: currentUser.fullName,
@@ -646,8 +659,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
     try {
       const merged = { ...settings, ...newSettings, updated_at: new Date().toISOString() };
-      await saveSettingsToFirestore(merged);
-      saveAuditLogToFirestore({
+      await saveSettingsToSupabase(merged);
+      saveAuditLogToSupabase({
         id: `aud-${Date.now()}`,
         user_id: currentUser.id,
         user_name: currentUser.fullName,
@@ -682,7 +695,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       created_at: new Date().toISOString()
     };
     try {
-      await saveAuditLogToFirestore(log);
+      await saveAuditLogToSupabase(log);
       return { success: true, log };
     } catch (e: any) {
       return { success: false, error: e?.message || 'Failed to save audit log' };
@@ -705,7 +718,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         is_verified: 1,
         created_at: new Date().toISOString()
       };
-      await saveWholesaleStoreToFirestore(newStore);
+      await saveWholesaleStoreToSupabase(newStore);
       return true;
     } catch (e) {
       console.error('Failed to register wholesale store:', e);
@@ -745,7 +758,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
     playCartAlertChime();
     setLatestCartAlert({ product, quantity });
-    saveCartNotificationToFirestore(notifItem).catch(() => {});
+    saveCartNotificationToSupabase(notifItem).catch(() => {});
     setIsCartOpen(true);
   };
 
@@ -779,7 +792,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const switchStaffRole = async (_role: Role): Promise<{ success: boolean; error?: string }> => {
     return {
       success: false,
-      error: 'Role switching requires signing in with an authorized Firebase account matching that role.'
+      error: 'Role switching requires signing in with an authorized Supabase account matching that role.'
     };
   };
 
@@ -847,7 +860,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         saveSettings,
         addAuditLog,
         addWholesaleStore,
-        isFirebaseConnected,
+        isSupabaseConnected,
         latestCartAlert,
         setLatestCartAlert,
         activePage,

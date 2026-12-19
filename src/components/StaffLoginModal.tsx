@@ -53,15 +53,15 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [loading, setLoading] = useState(false);
-  const [showFirebaseConsoleHelp, setShowFirebaseConsoleHelp] = useState(false);
+  const [showSupabaseHelp, setShowSupabaseHelp] = useState(false);
 
   if (!isStaffModalOpen) return null;
 
-  // Google Sign-In (preserves verified Firestore role for admins, managers, staff, or customers)
+  // Google Sign-In (preserves verified Supabase role for admins, managers, staff, or customers)
   const handleGoogleSignIn = async () => {
     setError('');
     setSuccessMsg('');
-    setShowFirebaseConsoleHelp(false);
+    setShowSupabaseHelp(false);
     setLoading(true);
 
     try {
@@ -79,20 +79,20 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
       }
 
       if (res.isUnauthorizedDomain || res.error?.includes('unauthorized-domain') || res.error?.includes('Domain')) {
-        setShowFirebaseConsoleHelp(true);
-        setError('Google sign-in popup is not authorized on this domain yet. Add it in Firebase Console → Authentication → Settings → Authorized domains.');
+        setShowSupabaseHelp(true);
+        setError('Google sign-in redirect is not authorized on this domain yet. Add it in Supabase Dashboard → Authentication → URL Configuration.');
         return;
       }
 
-      if (res.isFirebaseConsoleInstructionNeeded) {
-        setShowFirebaseConsoleHelp(true);
+      if (res.isSupabaseConsoleInstructionNeeded) {
+        setShowSupabaseHelp(true);
       }
       setError(res.error || 'Failed to sign in with Google.');
     } catch (err: any) {
       const msg = err?.message || String(err);
       if (msg.includes('unauthorized-domain')) {
-        setShowFirebaseConsoleHelp(true);
-        setError('Google sign-in popup is not authorized on this domain yet.');
+        setShowSupabaseHelp(true);
+        setError('Google sign-in redirect is not authorized on this domain yet.');
       } else {
         setError(msg);
       }
@@ -101,12 +101,12 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
     }
   };
 
-  // Handle Sign In with Firebase Email & Password
+  // Handle Sign In with Supabase Email & Password
   const handleEmailSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setSuccessMsg('');
-    setShowFirebaseConsoleHelp(false);
+    setShowSupabaseHelp(false);
     setLoading(true);
 
     try {
@@ -141,8 +141,8 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
         return;
       }
 
-      if (fbRes.isFirebaseConsoleInstructionNeeded) {
-        setShowFirebaseConsoleHelp(true);
+      if (fbRes.isSupabaseConsoleInstructionNeeded) {
+        setShowSupabaseHelp(true);
       }
       setError(fbRes.error || res.error || 'Invalid email or password.');
     } catch (err: any) {
@@ -157,7 +157,7 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
     e.preventDefault();
     setError('');
     setSuccessMsg('');
-    setShowFirebaseConsoleHelp(false);
+    setShowSupabaseHelp(false);
 
     if (!fullName.trim()) {
       setError('Please enter your full name');
@@ -185,8 +185,8 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
         return;
       }
 
-      if (res.isFirebaseConsoleInstructionNeeded) {
-        setShowFirebaseConsoleHelp(true);
+      if (res.isSupabaseConsoleInstructionNeeded) {
+        setShowSupabaseHelp(true);
       }
       setError(res.error || 'Failed to register account with email.');
     } catch (err: any) {
@@ -451,28 +451,28 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
               </div>
             )}
 
-            {/* Firebase Console Instruction Notice if Email/Password provider isn't enabled yet */}
-            {showFirebaseConsoleHelp && (
+            {/* Supabase Auth Instruction Notice if Email/Password provider isn't enabled yet */}
+            {showSupabaseHelp && (
               <div className="p-3.5 rounded-xl bg-amber-950/60 border border-amber-800/80 text-amber-200 text-xs space-y-2">
                 <div className="font-bold text-amber-300 flex items-center gap-1.5">
                   <Shield className="w-4 h-4 text-amber-400" />
-                  <span>Enable Email/Password in Firebase Console:</span>
+                  <span>Enable Email/Password in Supabase Dashboard:</span>
                 </div>
                 <p className="text-[11px] leading-relaxed text-amber-200/90">
-                  Firebase Authentication requires Email/Password to be toggled once in your project:
+                  Supabase Authentication requires Email/Password to be enabled in your project:
                 </p>
                 <ol className="list-decimal pl-4 space-y-1 text-[11px] text-amber-100">
-                  <li>Go to <strong>Firebase Console &gt; Authentication &gt; Sign-in method</strong></li>
-                  <li>Click on <strong>Email/Password</strong> and toggle <strong>Enable</strong></li>
+                  <li>Go to <strong>Supabase Dashboard &gt; Authentication &gt; Providers</strong></li>
+                  <li>Enable <strong>Email</strong> (and <strong>Google</strong> if needed)</li>
                   <li>Click <strong>Save</strong></li>
                 </ol>
                 <a
-                  href="https://console.firebase.google.com/project/wamamaye-a864f/authentication/providers"
+                  href="https://supabase.com/dashboard/project/xoigslxtypoxpvgxvocr/auth/providers"
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 text-[11px] text-amber-300 underline font-bold mt-1"
                 >
-                  <span>Open Firebase Console Settings</span>
+                  <span>Open Supabase Auth Settings</span>
                   <ExternalLink className="w-3 h-3" />
                 </a>
               </div>
@@ -614,7 +614,7 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
                   className="w-full py-2.5 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-extrabold text-xs transition-all flex items-center justify-center gap-2 mt-4 cursor-pointer shadow-sm"
                 >
                   <UserCheck className="w-4 h-4" />
-                  <span>{loading ? 'Creating Firebase Account...' : 'Sign Up with Email'}</span>
+                  <span>{loading ? 'Creating Account...' : 'Sign Up with Email'}</span>
                 </button>
               </form>
             )}

@@ -1,24 +1,4 @@
-import {
-  collection,
-  doc,
-  setDoc,
-  getDocs,
-  getDoc,
-  query,
-  limit,
-  increment
-} from 'firebase/firestore';
-import { db, logFirestoreWarning, OperationType } from '../firebase.ts';
-
-export interface PageViewPayload {
-  visitor_id: string;
-  session_id: string;
-  page_url: string;
-  page_title: string;
-  device_type: 'mobile' | 'desktop' | 'tablet';
-  referrer: string;
-  timestamp: string;
-}
+import { supabase } from '../lib/supabase.ts';
 
 export interface VisitorAnalyticsSummary {
   total_views: number;
@@ -40,6 +20,8 @@ export interface VisitorAnalyticsSummary {
   }[];
   seven_day_trend: { date: string; views: number; visitors: number }[];
 }
+
+let pageViewsMissing = false;
 
 export function getVisitorId(): string {
   if (typeof window === 'undefined') return 'server_visitor';
@@ -80,59 +62,49 @@ export function getDeviceType(): 'mobile' | 'desktop' | 'tablet' {
 }
 
 export async function trackPageView(pageUrl?: string, pageTitle?: string): Promise<void> {
-  if (typeof window === 'undefined') return;
-  const visitorId = getVisitorId();
-  const sessionId = getSessionId();
-  const url = pageUrl || window.location.pathname || '/';
-  const title = pageTitle || document.title || 'Atlas Store Kigali';
-  const device = getDeviceType();
+  if (typeof window === 'undefined' || pageViewsMissing) return;
+  const now = new Date().toISOString();
   let referrer = 'direct';
   try {
     referrer = document.referrer ? new URL(document.referrer, window.location.origin).hostname : 'direct';
   } catch {
     referrer = 'direct';
   }
-  const now = new Date().toISOString();
-  const dateStr = now.split('T')[0];
-  const viewId = `view-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-
   try {
-    await setDoc(doc(db, 'page_views', viewId), {
-      id: viewId,
-      visitor_id: visitorId,
-      session_id: sessionId,
-      page_url: url,
-      page_title: title,
-      device_type: device,
+    const { error } = await supabase.from('page_views').insert({
+      id: `view-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      visitor_id: getVisitorId(),
+      session_id: getSessionId(),
+      page_url: pageUrl || window.location.pathname || '/',
+      page_title: pageTitle || document.title || 'Atlas Store Kigali',
+      device_type: getDeviceType(),
       referrer,
-      date_str: dateStr,
+      date_str: now.split('T')[0],
       created_at: now
     });
-    await setDoc(
-      doc(db, 'visitor_stats', 'global'),
-      {
-        total_views: increment(1),
-        last_active_at: now,
-        updated_at: now
-      },
-      { merge: true }
-    );
-  } catch (err) {
-    logFirestoreWarning(err, OperationType.WRITE, 'page_views');
+    if (error && (error.code === 'PGRST205' || error.code === '42P01')) {
+      pageViewsMissing = true;
+    }
+  } catch {
+    // Non-critical analytics
   }
 }
 
 export async function fetchVisitorAnalyticsSummary(): Promise<VisitorAnalyticsSummary | null> {
+  if (pageViewsMissing) return null;
   try {
-    const [statSnap, viewsSnap] = await Promise.all([
-      getDoc(doc(db, 'visitor_stats', 'global')),
-      getDocs(query(collection(db, 'page_views'), limit(300)))
-    ]);
+    const { data, error } = await supabase
+      .from('page_views')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(300);
 
-    const views = viewsSnap.docs
-      .map((d) => d.data() as any)
-      .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
+    if (error) {
+      if (error.code === 'PGRST205' || error.code === '42P01') pageViewsMissing = true;
+      return null;
+    }
 
+    const views = data || [];
     const todayStr = new Date().toISOString().split('T')[0];
     const activeCutoff = Date.now() - 10 * 60 * 1000;
 
@@ -175,10 +147,8 @@ export async function fetchVisitorAnalyticsSummary(): Promise<VisitorAnalyticsSu
       }
     }
 
-    const storedTotal = statSnap.exists() ? Number(statSnap.data()?.total_views) || 0 : 0;
-
     return {
-      total_views: Math.max(storedTotal, views.length),
+      total_views: views.length,
       unique_visitors: uniqueAll.size,
       today_views: todayViews.length,
       today_visitors: uniqueToday.size,
@@ -211,8 +181,7 @@ export async function fetchVisitorAnalyticsSummary(): Promise<VisitorAnalyticsSu
         visitors: s.visitors.size
       }))
     };
-  } catch (err) {
-    logFirestoreWarning(err, OperationType.LIST, 'page_views');
+  } catch {
     return null;
   }
 }
@@ -322,7 +291,7 @@ export function triggerWebBrowserNotification(title: string, body: string): void
   try {
     new Notification(title, { body, tag: 'atlas-store-order-alert' });
   } catch {
-    // Ignore browser notification errors in restricted iframes
+    // Ignore restricted iframe notification error
   }
 }
 

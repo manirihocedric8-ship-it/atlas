@@ -41,7 +41,7 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
     }
 
     if (res.user?.role !== 'admin') {
-      setError('This Firebase account does not have Administrator privileges in Firestore.');
+      setError('This account does not have Administrator privileges in Supabase.');
     }
   };
 
@@ -95,7 +95,7 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
 
           <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-300 bg-emerald-950/60 border border-emerald-800 px-2.5 py-1 rounded-full">
             <Lock className="w-3 h-3" />
-            <span>Firebase Admin</span>
+            <span>Supabase Admin</span>
           </span>
         </div>
 
@@ -105,7 +105,7 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
           </div>
           <h2 className="text-xl font-extrabold text-white">Atlas Store Ltd Admin Login</h2>
           <p className="text-xs text-slate-400 leading-relaxed">
-            Sign in with your authorized administrator <strong className="text-white">Firebase Email or Google account</strong> to manage products, orders, inventory, deliveries, and store settings.
+            Sign in with your authorized administrator <strong className="text-white">Email or Google account</strong> to manage products, orders, inventory, deliveries, and store settings.
           </p>
         </div>
 

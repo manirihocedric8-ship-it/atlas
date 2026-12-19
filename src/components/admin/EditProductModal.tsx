@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { X, Save, Upload, Image as ImageIcon, Sparkles, Link2 } from 'lucide-react';
 import { Product, Category } from '../../types/index.ts';
 import { useApp } from '../../context/AppContext.tsx';
+import { fetchProductGalleryById } from '../../services/supabaseData.ts';
 
 interface EditProductModalProps {
   product: Product;
@@ -43,6 +44,23 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!product.id || (product.gallery_images && product.gallery_images.length > 0)) return;
+    let cancelled = false;
+    fetchProductGalleryById(product.id)
+      .then((urls) => {
+        if (!cancelled && urls.length > 0) {
+          setGalleryImages((prev) => Array.from(new Set([...prev, ...urls])).slice(0, 8));
+        }
+      })
+      .catch(() => {
+        // Keep current gallery list if lazy fetch fails
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [product.id]);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);

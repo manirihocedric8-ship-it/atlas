@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Phone, Mail, MapPin, Clock, MessageCircle, Send, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
 import { validateRwandaPhone } from '../utils/formatters.ts';
-import { saveInquiryToFirestore } from '../services/firestoreSync.ts';
+import { saveInquiryToSupabase } from '../services/supabaseData.ts';
 
 export const ContactSection: React.FC = () => {
   const { settings } = useApp();
@@ -32,14 +32,12 @@ export const ContactSection: React.FC = () => {
 
     try {
       setIsSubmitting(true);
-      await saveInquiryToFirestore({
-        id: `inq-${Date.now()}`,
-        name: name.trim(),
+      await saveInquiryToSupabase({
+        full_name: name.trim(),
         email: email.trim(),
-        phone: phone.trim() || null,
+        phone: phone.trim() || undefined,
         subject,
-        message: message.trim(),
-        created_at: new Date().toISOString()
+        message: message.trim()
       });
 
       setSuccessMsg('Inquiry sent! Our Kigali showroom team will respond promptly.');

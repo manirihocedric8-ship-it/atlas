@@ -20,10 +20,10 @@ import {
 } from '../../types/index.ts';
 import { useApp } from '../../context/AppContext.tsx';
 import {
-  verifyManualPaymentInFirestore,
-  confirmCodPaymentInFirestore,
-  saveWhatsappQuoteInFirestore
-} from '../../services/firestoreSync.ts';
+  verifyManualPaymentInSupabase,
+  confirmCodPaymentInSupabase,
+  saveWhatsappQuoteInSupabase
+} from '../../services/supabaseData.ts';
 import {
   DEFAULT_CHECKOUT_DELIVERY_CONFIG,
   getCheckoutDeliveryConfig,
@@ -97,7 +97,7 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
     if (!authToken) return;
     setProcessingOrderId(orderId);
     try {
-      await verifyManualPaymentInFirestore(orderId, action);
+      await verifyManualPaymentInSupabase(orderId, action);
       onNotifySuccess(
         action === 'approve'
           ? 'Manual Mobile Money transaction verified and marked PAID!'
@@ -115,7 +115,7 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
     if (!authToken) return;
     setProcessingOrderId(orderId);
     try {
-      await confirmCodPaymentInFirestore(orderId);
+      await confirmCodPaymentInSupabase(orderId);
       onNotifySuccess('Cash on Delivery payment marked collected & delivered!');
       await onRefreshOrders();
     } catch (err: any) {
@@ -130,9 +130,9 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
     const draftFee = Number(quoteFeeDrafts[order.id] ?? order.delivery_fee ?? 0);
     setProcessingOrderId(order.id);
     try {
-      await saveWhatsappQuoteInFirestore(order.id, Math.max(0, Math.round(draftFee)));
+      await saveWhatsappQuoteInSupabase(order.id, Math.max(0, Math.round(draftFee)));
       if (markPaid) {
-        await verifyManualPaymentInFirestore(order.id, 'approve', 'Outside-Kigali WhatsApp quote paid & confirmed.');
+        await verifyManualPaymentInSupabase(order.id, 'approve', 'Outside-Kigali WhatsApp quote paid & confirmed.');
       }
       onNotifySuccess(
         markPaid

@@ -32,6 +32,8 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onViewDetails
                 setImageError(true);
               }
             }}
+            loading="lazy"
+            decoding="async"
             referrerPolicy="no-referrer"
             className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-300"
           />

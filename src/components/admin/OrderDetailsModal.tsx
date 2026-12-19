@@ -5,10 +5,10 @@ import { formatRWF, formatDate } from '../../utils/formatters.ts';
 import { useApp } from '../../context/AppContext.tsx';
 import { generateWhatsAppCustomerTrackingUrl } from '../../services/visitorTracking.ts';
 import {
-  getFirestoreOrderById,
-  verifyManualPaymentInFirestore,
-  confirmCodPaymentInFirestore
-} from '../../services/firestoreSync.ts';
+  getSupabaseOrderById,
+  verifyManualPaymentInSupabase,
+  confirmCodPaymentInSupabase
+} from '../../services/supabaseData.ts';
 import { buildGoogleMapsPinLink } from '../../data/rwandaLocations.ts';
 
 interface OrderDetailsModalProps {
@@ -35,9 +35,9 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
     (async () => {
       setLoading(true);
       try {
-        const fsOrder = await getFirestoreOrderById(orderId);
-        if (fsOrder && active) {
-          setOrder(fsOrder);
+        const ord = await getSupabaseOrderById(orderId);
+        if (ord && active) {
+          setOrder(ord);
         }
       } catch {
         // Ignore lookup error
@@ -78,7 +78,7 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
     setError('');
     setUpdating(true);
     try {
-      await verifyManualPaymentInFirestore(order.id, action);
+      await verifyManualPaymentInSupabase(order.id, action);
       setOrder((prev) =>
         prev
           ? {
@@ -102,7 +102,7 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
     setError('');
     setUpdating(true);
     try {
-      await confirmCodPaymentInFirestore(order.id);
+      await confirmCodPaymentInSupabase(order.id);
       setOrder((prev) =>
         prev
           ? {

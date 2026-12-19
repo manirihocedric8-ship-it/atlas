@@ -3,6 +3,7 @@ import { X, ShoppingBag, MessageCircle, ShieldCheck, Truck, CheckCircle2, Star, 
 import { Product } from '../types/index.ts';
 import { formatRWF } from '../utils/formatters.ts';
 import { useApp } from '../context/AppContext.tsx';
+import { fetchProductGalleryById } from '../services/supabaseData.ts';
 
 interface ProductDetailModalProps {
   product: Product | null;
@@ -15,18 +16,45 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [imageError, setImageError] = useState(false);
   const [justAdded, setJustAdded] = useState(false);
-
-  const images = useMemo(() => {
-    if (!product) return [];
-    const list = [product.image_url, ...(product.gallery_images || [])].filter(Boolean);
-    return Array.from(new Set(list));
-  }, [product]);
+  const [lazyGallery, setLazyGallery] = useState<string[]>([]);
 
   useEffect(() => {
     setActiveImageIdx(0);
     setImageError(false);
     setQuantity(1);
+    setLazyGallery([]);
+
+    if (!product?.id) return;
+    if (product.gallery_images && product.gallery_images.length > 0) {
+      setLazyGallery(product.gallery_images);
+      return;
+    }
+
+    let cancelled = false;
+    fetchProductGalleryById(product.id)
+      .then((urls) => {
+        if (!cancelled && urls.length > 0) {
+          setLazyGallery(urls);
+        }
+      })
+      .catch(() => {
+        // Leave primary image visible if gallery fetch fails
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [product?.id]);
+
+  const images = useMemo(() => {
+    if (!product) return [];
+    const list = [
+      product.image_url,
+      ...(product.gallery_images || []),
+      ...lazyGallery
+    ].filter(Boolean);
+    return Array.from(new Set(list));
+  }, [product, lazyGallery]);
 
   if (!product) return null;
 

@@ -10,9 +10,9 @@ import {
 import { useApp } from '../context/AppContext.tsx';
 import { formatRWF } from '../utils/formatters.ts';
 import {
-  createOrderInFirestore,
-  saveAuditLogToFirestore
-} from '../services/firestoreSync.ts';
+  createOrderInSupabase,
+  saveAuditLogToSupabase
+} from '../services/supabaseData.ts';
 import {
   calculateCartDeliveryForItems,
   getCheckoutDeliveryConfig,
@@ -182,7 +182,7 @@ export const CartDrawer: React.FC = () => {
     try {
       setIsSubmitting(true);
 
-      const res = await createOrderInFirestore({
+      const res = await createOrderInSupabase({
         full_name: form.fullName.trim(),
         customer_name: form.fullName.trim(),
         phone: phoneCheck.local,
@@ -221,7 +221,7 @@ export const CartDrawer: React.FC = () => {
 
       const createdOrder = res.order;
 
-      saveAuditLogToFirestore({
+      saveAuditLogToSupabase({
         id: `aud-${Date.now()}`,
         user_id: currentUser?.id,
         user_name: form.fullName.trim(),
