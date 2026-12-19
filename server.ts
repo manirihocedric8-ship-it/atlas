@@ -268,6 +268,253 @@ apiRouter.get('/health', (_req: Request, res: Response) => {
   res.json({ ok: true, backend: 'supabase', projectId: SUPABASE_PROJECT_ID });
 });
 
+// ==========================================
+// SERVER-SIDE ADMIN USERNAME / PASSWORD AUTH
+// (Never hardcode passwords; scrypt-hashed & Bearer session in memory only)
+// ==========================================
+
+interface ClaimedAdminCredential {
+  username: string;
+  salt: string;
+  hashHex: string;
+}
+
+interface AdminSessionRecord {
+  token: string;
+  username: string;
+  role: 'admin';
+  expiresAt: number;
+}
+
+const ADMIN_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
+const ADMIN_LOGIN_WINDOW_MS = 5 * 60 * 1000;
+const ADMIN_LOGIN_MAX_ATTEMPTS = 8;
+
+let claimedAdminCredential: ClaimedAdminCredential | null = null;
+const activeAdminSessions = new Map<string, AdminSessionRecord>();
+const adminLoginAttempts = new Map<string, { count: number; resetAt: number }>();
+
+function cleanupAdminSessions() {
+  const now = Date.now();
+  for (const [token, session] of activeAdminSessions.entries()) {
+    if (session.expiresAt < now) activeAdminSessions.delete(token);
+  }
+  for (const [ip, record] of adminLoginAttempts.entries()) {
+    if (record.resetAt < now) adminLoginAttempts.delete(ip);
+  }
+}
+
+function getEnvAdminConfig(): { username: string; password: string } | null {
+  const password = (process.env.ADMIN_PASSWORD || '').trim();
+  if (!password) return null;
+  const username = (process.env.ADMIN_USERNAME || 'admin').trim().toLowerCase();
+  return { username, password };
+}
+
+function hashAdminPassword(password: string, saltHex: string): string {
+  return crypto.scryptSync(password, saltHex, 64).toString('hex');
+}
+
+function verifySecretEqual(input: string, expected: string): boolean {
+  const a = crypto.createHash('sha256').update(input).digest();
+  const b = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
+function verifyClaimedPassword(password: string, cred: ClaimedAdminCredential): boolean {
+  const derived = Buffer.from(hashAdminPassword(password, cred.salt), 'hex');
+  const stored = Buffer.from(cred.hashHex, 'hex');
+  if (derived.length !== stored.length) return false;
+  return crypto.timingSafeEqual(derived, stored);
+}
+
+function issueAdminSession(username: string) {
+  cleanupAdminSessions();
+  const token = crypto.randomBytes(32).toString('hex');
+  const now = Date.now();
+  const session: AdminSessionRecord = {
+    token,
+    username,
+    role: 'admin',
+    expiresAt: now + ADMIN_SESSION_TTL_MS
+  };
+  activeAdminSessions.set(token, session);
+  return {
+    token,
+    user: {
+      id: `admin-${crypto.createHash('sha256').update(username).digest('hex').slice(0, 12)}`,
+      username,
+      email: `${username}@atlas-store.local`,
+      fullName: username,
+      role: 'admin' as const,
+      isActive: true,
+      created_at: new Date(now).toISOString()
+    }
+  };
+}
+
+function getClientIp(req: Request): string {
+  const forwarded = req.headers['x-forwarded-for'];
+  if (typeof forwarded === 'string' && forwarded.trim()) {
+    return forwarded.split(',')[0].trim();
+  }
+  return req.socket?.remoteAddress || 'unknown';
+}
+
+function isRateLimited(ip: string): boolean {
+  cleanupAdminSessions();
+  const rec = adminLoginAttempts.get(ip);
+  if (!rec) return false;
+  return rec.count >= ADMIN_LOGIN_MAX_ATTEMPTS && rec.resetAt > Date.now();
+}
+
+function recordFailedLogin(ip: string) {
+  const now = Date.now();
+  const rec = adminLoginAttempts.get(ip);
+  if (!rec || rec.resetAt <= now) {
+    adminLoginAttempts.set(ip, { count: 1, resetAt: now + ADMIN_LOGIN_WINDOW_MS });
+  } else {
+    rec.count += 1;
+  }
+}
+
+function readBearerToken(req: Request): string {
+  const auth = req.headers.authorization;
+  if (typeof auth === 'string' && auth.toLowerCase().startsWith('bearer ')) {
+    return auth.slice(7).trim();
+  }
+  return '';
+}
+
+apiRouter.get('/admin/auth-status', (_req: Request, res: Response) => {
+  const envCfg = getEnvAdminConfig();
+  if (envCfg) {
+    return res.json({ configured: true, source: 'env' });
+  }
+  if (claimedAdminCredential) {
+    return res.json({ configured: true, source: 'claimed' });
+  }
+  return res.json({ configured: false, source: 'none' });
+});
+
+apiRouter.post('/admin/setup', (req: Request, res: Response) => {
+  // Always locked once ADMIN_PASSWORD env secret is set or a credential has already been claimed
+  if (getEnvAdminConfig() || claimedAdminCredential) {
+    return res.status(409).json({
+      success: false,
+      error: 'Admin credentials are already configured. Please sign in instead.'
+    });
+  }
+
+  const rawUsername = typeof req.body?.username === 'string' ? req.body.username.trim().toLowerCase() : '';
+  const rawPassword = typeof req.body?.password === 'string' ? req.body.password : '';
+
+  if (rawUsername.length < 3 || rawUsername.length > 48 || !/^[a-z0-9._-]+$/.test(rawUsername)) {
+    return res.status(400).json({
+      success: false,
+      error: 'Username must be 3-48 characters using letters, numbers, dots, underscores, or hyphens.'
+    });
+  }
+  if (rawPassword.length < 4 || rawPassword.length > 128) {
+    return res.status(400).json({
+      success: false,
+      error: 'Password must be between 4 and 128 characters.'
+    });
+  }
+
+  const salt = crypto.randomBytes(16).toString('hex');
+  claimedAdminCredential = {
+    username: rawUsername,
+    salt,
+    hashHex: hashAdminPassword(rawPassword, salt)
+  };
+
+  const issued = issueAdminSession(rawUsername);
+  return res.status(201).json({
+    success: true,
+    user: issued.user,
+    token: issued.token
+  });
+});
+
+apiRouter.post('/admin/login', (req: Request, res: Response) => {
+  const ip = getClientIp(req);
+  if (isRateLimited(ip)) {
+    return res.status(429).json({
+      success: false,
+      error: 'Too many failed attempts. Please wait 5 minutes and try again.'
+    });
+  }
+
+  const rawUsername = typeof req.body?.username === 'string' ? req.body.username.trim().toLowerCase() : '';
+  const rawPassword = typeof req.body?.password === 'string' ? req.body.password : '';
+  if (!rawUsername || !rawPassword) {
+    return res.status(400).json({ success: false, error: 'Username and password are required.' });
+  }
+
+  const envCfg = getEnvAdminConfig();
+  if (envCfg) {
+    const userOk = verifySecretEqual(rawUsername, envCfg.username);
+    const passOk = verifySecretEqual(rawPassword, envCfg.password);
+    if (!userOk || !passOk) {
+      recordFailedLogin(ip);
+      return res.status(401).json({ success: false, error: 'Invalid username or password.' });
+    }
+    adminLoginAttempts.delete(ip);
+    const issued = issueAdminSession(envCfg.username);
+    return res.json({ success: true, user: issued.user, token: issued.token });
+  }
+
+  if (!claimedAdminCredential) {
+    return res.status(409).json({
+      success: false,
+      needsSetup: true,
+      error: 'Set up your admin username and password first.'
+    });
+  }
+
+  const userOk = verifySecretEqual(rawUsername, claimedAdminCredential.username);
+  const passOk = verifyClaimedPassword(rawPassword, claimedAdminCredential);
+  if (!userOk || !passOk) {
+    recordFailedLogin(ip);
+    return res.status(401).json({ success: false, error: 'Invalid username or password.' });
+  }
+
+  adminLoginAttempts.delete(ip);
+  const issued = issueAdminSession(claimedAdminCredential.username);
+  return res.json({ success: true, user: issued.user, token: issued.token });
+});
+
+apiRouter.get('/admin/session', (req: Request, res: Response) => {
+  cleanupAdminSessions();
+  const token = readBearerToken(req);
+  if (!token) {
+    return res.status(401).json({ authenticated: false });
+  }
+  const session = activeAdminSessions.get(token);
+  if (!session || session.expiresAt < Date.now()) {
+    activeAdminSessions.delete(token);
+    return res.status(401).json({ authenticated: false });
+  }
+  return res.json({
+    authenticated: true,
+    user: {
+      id: `admin-${crypto.createHash('sha256').update(session.username).digest('hex').slice(0, 12)}`,
+      username: session.username,
+      email: `${session.username}@atlas-store.local`,
+      fullName: session.username,
+      role: session.role,
+      isActive: true
+    }
+  });
+});
+
+apiRouter.post('/admin/logout', (req: Request, res: Response) => {
+  const token = readBearerToken(req);
+  if (token) activeAdminSessions.delete(token);
+  return res.json({ success: true });
+});
+
 apiRouter.post('/maps/reverse-geocode', async (req: Request, res: Response) => {
   const lat = Number(req.body?.lat);
   const lng = Number(req.body?.lng);

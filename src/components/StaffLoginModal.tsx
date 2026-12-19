@@ -1,36 +1,62 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   X,
   Mail,
-  Lock,
-  User,
   Shield,
-  UserCheck,
-  KeyRound,
   LogOut,
-  CheckCircle2,
   AlertCircle,
-  Eye,
-  EyeOff,
   ArrowRight,
   ExternalLink,
-  Phone
+  Phone,
+  Copy,
+  Check,
+  RefreshCw
 } from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
-import { Role } from '../types/index.ts';
 import {
-  signInUserWithEmail,
+  isAdminAuthorized,
+  isRunningInIframe,
   signInWithGoogle,
-  registerUserWithEmail,
-  sendUserPasswordReset,
-  signOutCurrentUser
+  signInWithGitHub,
+  checkOAuthProviders,
+  getOAuthAuthorizationUrl,
+  OAuthProviderKey,
+  OAuthProviderStatus,
+  SUPABASE_AUTH_PROVIDERS_URL,
+  SUPABASE_AUTH_URL_CONFIG_URL,
+  SUPABASE_OAUTH_CALLBACK_URL
 } from '../services/authService.ts';
 
 interface StaffLoginModalProps {
   onOpenDashboard: () => void;
 }
 
-type AuthTab = 'signin' | 'register' | 'forgot';
+const GoogleIcon = () => (
+  <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+    <path
+      fill="#4285F4"
+      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+    />
+    <path
+      fill="#34A853"
+      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+    />
+    <path
+      fill="#EA4335"
+      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+    />
+  </svg>
+);
+
+const GitHubIcon = () => (
+  <svg className="w-5 h-5 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12Z" />
+  </svg>
+);
 
 export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboard }) => {
   const {
@@ -38,228 +64,141 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
     setIsStaffModalOpen,
     currentUser,
     authToken,
-    loginStaff,
-    loginWithCredentials,
-    logoutStaff,
-    switchStaffRole
+    logoutStaff
   } = useApp();
 
-  const [activeTab, setActiveTab] = useState<AuthTab>('signin');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [fullName, setFullName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  const [inIframe] = useState<boolean>(() => isRunningInIframe());
+  const [providers, setProviders] = useState<OAuthProviderStatus | null>(null);
+  const [oauthUrls, setOauthUrls] = useState<Partial<Record<OAuthProviderKey, string>>>({});
+  const [checking, setChecking] = useState(false);
+  const [activeProvider, setActiveProvider] = useState<OAuthProviderKey | null>(null);
+  const [copiedCallback, setCopiedCallback] = useState(false);
   const [error, setError] = useState('');
-  const [successMsg, setSuccessMsg] = useState('');
-  const [loading, setLoading] = useState(false);
-  const [showSupabaseHelp, setShowSupabaseHelp] = useState(false);
+
+  const loadProviderState = useCallback(async () => {
+    const status = await checkOAuthProviders();
+    setProviders(status);
+
+    if (inIframe) {
+      const nextUrls: Partial<Record<OAuthProviderKey, string>> = {};
+      await Promise.all(
+        (['google', 'github'] as OAuthProviderKey[]).map(async (p) => {
+          if (status[p]) {
+            const url = await getOAuthAuthorizationUrl(p, { redirectToAdmin: false });
+            if (url) nextUrls[p] = url;
+          }
+        })
+      );
+      setOauthUrls(nextUrls);
+    }
+
+    return status;
+  }, [inIframe]);
+
+  const verifyProviders = useCallback(async () => {
+    setChecking(true);
+    await loadProviderState();
+    setChecking(false);
+  }, [loadProviderState]);
+
+  useEffect(() => {
+    if (!isStaffModalOpen) return;
+    let active = true;
+    loadProviderState().then((status) => {
+      if (active) setProviders(status);
+    });
+    return () => {
+      active = false;
+    };
+  }, [isStaffModalOpen, loadProviderState]);
 
   if (!isStaffModalOpen) return null;
 
-  // Google Sign-In (preserves verified Supabase role for admins, managers, staff, or customers)
-  const handleGoogleSignIn = async () => {
+  const handleOAuthSignIn = async (provider: OAuthProviderKey) => {
     setError('');
-    setSuccessMsg('');
-    setShowSupabaseHelp(false);
-    setLoading(true);
-
-    try {
-      const res = await signInWithGoogle();
-      if (res.success && res.user) {
-        loginStaff(res.user, res.token || '');
-        setSuccessMsg(`Welcome, ${res.user.fullName || res.user.email}!`);
-        setTimeout(() => {
-          setIsStaffModalOpen(false);
-          if (res.user && res.user.role !== 'customer') {
-            onOpenDashboard();
-          }
-        }, 500);
-        return;
-      }
-
-      if (res.isUnauthorizedDomain || res.error?.includes('unauthorized-domain') || res.error?.includes('Domain')) {
-        setShowSupabaseHelp(true);
-        setError('Google sign-in redirect is not authorized on this domain yet. Add it in Supabase Dashboard → Authentication → URL Configuration.');
-        return;
-      }
-
-      if (res.isSupabaseConsoleInstructionNeeded) {
-        setShowSupabaseHelp(true);
-      }
-      setError(res.error || 'Failed to sign in with Google.');
-    } catch (err: any) {
-      const msg = err?.message || String(err);
-      if (msg.includes('unauthorized-domain')) {
-        setShowSupabaseHelp(true);
-        setError('Google sign-in redirect is not authorized on this domain yet.');
-      } else {
-        setError(msg);
-      }
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Handle Sign In with Supabase Email & Password
-  const handleEmailSignIn = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setSuccessMsg('');
-    setShowSupabaseHelp(false);
-    setLoading(true);
-
-    try {
-      const cleanEmail = email.trim().toLowerCase();
-      if (!cleanEmail.includes('@')) {
-        setError('Please enter a valid email address.');
-        return;
-      }
-
-      const res = await loginWithCredentials(cleanEmail, password);
-      if (res.success && res.user) {
-        setSuccessMsg(`Welcome back, ${res.user.fullName || res.user.email}!`);
-        setTimeout(() => {
-          setIsStaffModalOpen(false);
-          if (res.user && res.user.role !== 'customer') {
-            onOpenDashboard();
-          }
-        }, 500);
-        return;
-      }
-
-      const fbRes = await signInUserWithEmail(cleanEmail, password);
-      if (fbRes.success && fbRes.user) {
-        loginStaff(fbRes.user, fbRes.token || '');
-        setSuccessMsg(`Welcome back, ${fbRes.user.fullName || fbRes.user.email}!`);
-        setTimeout(() => {
-          setIsStaffModalOpen(false);
-          if (fbRes.user && fbRes.user.role !== 'customer') {
-            onOpenDashboard();
-          }
-        }, 500);
-        return;
-      }
-
-      if (fbRes.isSupabaseConsoleInstructionNeeded) {
-        setShowSupabaseHelp(true);
-      }
-      setError(fbRes.error || res.error || 'Invalid email or password.');
-    } catch (err: any) {
-      setError(err.message || 'An unexpected error occurred during sign in.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Handle Register with Email
-  const handleEmailRegister = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setSuccessMsg('');
-    setShowSupabaseHelp(false);
-
-    if (!fullName.trim()) {
-      setError('Please enter your full name');
-      return;
-    }
-    if (!email.trim() || !email.includes('@')) {
-      setError('Please enter a valid email address');
-      return;
-    }
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters');
-      return;
-    }
-
-    try {
-      setLoading(true);
-      const res = await registerUserWithEmail(fullName, email, password, phone, 'customer');
-
-      if (res.success && res.user) {
-        loginStaff(res.user, res.token || '');
-        setSuccessMsg(`Account created successfully! Welcome, ${res.user.fullName}`);
-        setTimeout(() => {
-          setIsStaffModalOpen(false);
-        }, 1000);
-        return;
-      }
-
-      if (res.isSupabaseConsoleInstructionNeeded) {
-        setShowSupabaseHelp(true);
-      }
-      setError(res.error || 'Failed to register account with email.');
-    } catch (err: any) {
-      setError(err.message || 'Registration failed');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Handle Forgot Password
-  const handleForgotPassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setSuccessMsg('');
-
-    if (!email.trim() || !email.includes('@')) {
-      setError('Please enter your registered email address.');
-      return;
-    }
-
-    try {
-      setLoading(true);
-      const res = await sendUserPasswordReset(email);
-      if (res.success) {
-        setSuccessMsg(`Password reset instructions sent to ${email}. Please check your inbox.`);
-      } else {
-        setError(res.error || 'Unable to send password reset email.');
-      }
-    } catch (err: any) {
-      setError(err.message || 'Failed to send reset email');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleQuickRole = async (role: Role) => {
-    setError('');
-    setLoading(true);
-    const res = await switchStaffRole(role);
-    setLoading(false);
+    setActiveProvider(provider);
+    const res =
+      provider === 'github'
+        ? await signInWithGitHub({ redirectToAdmin: false })
+        : await signInWithGoogle({ redirectToAdmin: false });
     if (!res.success) {
-      setError(res.error || 'Failed to switch role');
-      return;
+      setActiveProvider(null);
+      if (res.isIframeBlocked && res.oauthUrl) {
+        setOauthUrls((prev) => ({ ...prev, [provider]: res.oauthUrl }));
+      } else if (res.isSupabaseConsoleInstructionNeeded) {
+        setProviders((prev) => ({
+          google: prev?.google ?? false,
+          github: prev?.github ?? false,
+          [provider]: false
+        }));
+      } else if (res.error) {
+        setError(res.error);
+      }
     }
-    setIsStaffModalOpen(false);
-    onOpenDashboard();
+  };
+
+  const handleCopyCallback = async () => {
+    try {
+      await navigator.clipboard.writeText(SUPABASE_OAUTH_CALLBACK_URL);
+      setCopiedCallback(true);
+      setTimeout(() => setCopiedCallback(false), 2000);
+    } catch {
+      // Clipboard blocked in iframe — user can still select manually
+    }
   };
 
   const handleSignOut = async () => {
-    await signOutCurrentUser();
-    logoutStaff();
+    await logoutStaff();
+    setError('');
   };
 
-  const rolesList: { role: Role; title: string; email: string; desc: string }[] = [
-    {
-      role: 'manager',
-      title: 'Store Manager',
-      email: 'manager@atlasstore.rw',
-      desc: 'Stock controls, sales orders & supplier PO approvals'
-    },
-    {
-      role: 'salesperson',
-      title: 'Cashier / Sales Staff',
-      email: 'sales@atlasstore.rw',
-      desc: 'In-store POS checkout and live product availability'
-    },
-    {
-      role: 'stockkeeper',
-      title: 'Stockkeeper / Warehouse',
-      email: 'stock@atlasstore.rw',
-      desc: 'Supplier receipts, warehouse counts & stock adjustments'
+  const missingProviders: string[] = [];
+  if (providers && !providers.google) missingProviders.push('Google');
+  if (providers && !providers.github) missingProviders.push('GitHub');
+
+  const renderProviderButton = (
+    provider: OAuthProviderKey,
+    label: string,
+    connectingLabel: string,
+    className: string,
+    icon: React.ReactNode
+  ) => {
+    const enabled = Boolean(providers?.[provider]);
+    const preparedUrl = oauthUrls[provider];
+
+    if (inIframe && enabled && preparedUrl) {
+      return (
+        <a
+          href={preparedUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={className}
+        >
+          {icon}
+          <span>{label}</span>
+          <ExternalLink className="w-3.5 h-3.5 opacity-60" />
+        </a>
+      );
     }
-  ];
+
+    return (
+      <button
+        type="button"
+        onClick={() => handleOAuthSignIn(provider)}
+        disabled={activeProvider !== null || checking || providers === null}
+        className={className}
+      >
+        {icon}
+        <span>
+          {activeProvider === provider
+            ? connectingLabel
+            : providers === null
+            ? 'Checking Sign-In...'
+            : label}
+        </span>
+      </button>
+    );
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs overflow-y-auto">
@@ -272,12 +211,13 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
             </div>
             <div>
               <h3 className="font-extrabold text-base leading-tight">Atlas Store Account</h3>
-              <p className="text-[11px] text-slate-400">Admin, Staff & Customer Sign-In</p>
+              <p className="text-[11px] text-slate-400">Sign in with Google or GitHub</p>
             </div>
           </div>
           <button
             onClick={() => setIsStaffModalOpen(false)}
             className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-[#16233B] transition-colors cursor-pointer"
+            aria-label="Close sign-in modal"
           >
             <X className="w-5 h-5" />
           </button>
@@ -307,29 +247,18 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
             </div>
 
             <div className="space-y-2">
-              {currentUser.role === 'admin' && !authToken && (
+              {isAdminAuthorized(currentUser) && authToken && (
                 <button
                   onClick={() => {
                     setIsStaffModalOpen(false);
                     onOpenDashboard();
                   }}
-                  className="w-full py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-sm"
+                  className="w-full py-2.5 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-sm"
                 >
                   <Shield className="w-4 h-4" />
-                  <span>Sign In to Verify Admin Session</span>
+                  <span>Open Admin Dashboard</span>
                 </button>
               )}
-
-              <button
-                onClick={() => {
-                  setIsStaffModalOpen(false);
-                  onOpenDashboard();
-                }}
-                className="w-full py-2.5 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer shadow-sm"
-              >
-                <UserCheck className="w-4 h-4" />
-                <span>{currentUser.role !== 'customer' ? 'Open Admin / Staff Dashboard' : 'Open Admin Login Page'}</span>
-              </button>
 
               <button
                 onClick={handleSignOut}
@@ -339,111 +268,14 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
                 <span>Sign Out of Account</span>
               </button>
             </div>
-
-            {/* Quick Switch Role */}
-            <div className="pt-2 border-t border-[#1E2E48]">
-              <span className="text-xs text-slate-400 block mb-2 font-medium">Switch Staff Role (Evaluation):</span>
-              <div className="grid grid-cols-2 gap-2">
-                {rolesList.map((r) => (
-                  <button
-                    key={r.role}
-                    onClick={() => handleQuickRole(r.role)}
-                    className={`p-2 rounded-lg text-left text-xs border transition-colors cursor-pointer ${
-                      currentUser.role === r.role
-                        ? 'border-[#FF5000] bg-[#16233B] text-white font-medium'
-                        : 'border-[#1E2E48] bg-[#0A1220] text-slate-400 hover:text-white'
-                    }`}
-                  >
-                    <div className="capitalize font-bold">{r.role}</div>
-                    <div className="text-[10px] text-slate-400 truncate">{r.title}</div>
-                  </button>
-                ))}
-              </div>
-            </div>
           </div>
         ) : (
-          /* Authentication Form */
+          /* OAuth Sign-In (Google & GitHub) */
           <div className="space-y-4">
-            {/* 1-Click Sign in with Google / Gmail */}
-            <div className="space-y-2">
-              <button
-                type="button"
-                disabled={loading}
-                onClick={handleGoogleSignIn}
-                className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-extrabold text-xs transition-all flex items-center justify-center gap-2.5 shadow-md border border-slate-200 cursor-pointer disabled:opacity-50"
-              >
-                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-                  <path
-                    fill="#4285F4"
-                    d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                  />
-                  <path
-                    fill="#34A853"
-                    d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                  />
-                  <path
-                    fill="#FBBC05"
-                    d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-                  />
-                  <path
-                    fill="#EA4335"
-                    d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-                  />
-                </svg>
-                <span>Continue with Google</span>
-              </button>
-            </div>
+            <p className="text-xs text-slate-400 leading-relaxed text-center">
+              Choose your Google (Gmail) or GitHub account to sign in securely to Atlas Store.
+            </p>
 
-            <div className="relative flex items-center justify-center my-2">
-              <div className="border-t border-[#1E2E48] w-full" />
-              <span className="bg-[#0D1524] px-3 text-[10px] text-slate-400 uppercase tracking-wider shrink-0 font-semibold">
-                Or with Email &amp; Password
-              </span>
-            </div>
-
-            {/* Tab Switcher: Sign In vs Register */}
-            <div className="flex rounded-xl bg-[#080E1A] p-1 border border-[#1E2E48]">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab('signin');
-                  setError('');
-                  setSuccessMsg('');
-                }}
-                className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  activeTab === 'signin'
-                    ? 'bg-[#FF5000] text-white shadow-xs'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                Sign In with Email
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveTab('register');
-                  setError('');
-                  setSuccessMsg('');
-                }}
-                className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  activeTab === 'register'
-                    ? 'bg-[#FF5000] text-white shadow-xs'
-                    : 'text-slate-400 hover:text-white'
-                }`}
-              >
-                Create Account
-              </button>
-            </div>
-
-            {/* Success message */}
-            {successMsg && (
-              <div className="p-3 rounded-xl bg-emerald-950/80 border border-emerald-700 text-emerald-200 text-xs flex items-center gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>{successMsg}</span>
-              </div>
-            )}
-
-            {/* Error message */}
             {error && (
               <div className="p-3 rounded-xl bg-rose-950/80 border border-rose-800 text-rose-200 text-xs flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
@@ -451,263 +283,107 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
               </div>
             )}
 
-            {/* Supabase Auth Instruction Notice if Email/Password provider isn't enabled yet */}
-            {showSupabaseHelp && (
-              <div className="p-3.5 rounded-xl bg-amber-950/60 border border-amber-800/80 text-amber-200 text-xs space-y-2">
-                <div className="font-bold text-amber-300 flex items-center gap-1.5">
-                  <Shield className="w-4 h-4 text-amber-400" />
-                  <span>Enable Email/Password in Supabase Dashboard:</span>
+            <div className="space-y-2.5">
+              {renderProviderButton(
+                'google',
+                'Continue with Google (Gmail)',
+                'Connecting to Google...',
+                'w-full py-3 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-bold text-sm transition-colors flex items-center justify-center gap-3 shadow-md cursor-pointer disabled:opacity-60',
+                <GoogleIcon />
+              )}
+
+              {renderProviderButton(
+                'github',
+                'Continue with GitHub',
+                'Connecting to GitHub...',
+                'w-full py-3 px-4 rounded-xl bg-[#24292F] hover:bg-[#1B1F24] border border-[#3B434D] text-white font-bold text-sm transition-colors flex items-center justify-center gap-3 shadow-md cursor-pointer disabled:opacity-60',
+                <GitHubIcon />
+              )}
+            </div>
+
+            {inIframe && (providers?.google || providers?.github) && (
+              <p className="text-center text-[11px] text-slate-400 leading-relaxed">
+                Sign-in opens in a new browser tab because GitHub and Google block embedded preview frames.
+              </p>
+            )}
+
+            {missingProviders.length > 0 && (
+              <div className="p-3.5 rounded-xl bg-amber-950/50 border border-amber-700/70 text-amber-100 text-[11px] space-y-2 leading-relaxed">
+                <div className="font-bold text-amber-300">
+                  Enable {missingProviders.join(' & ')} in Supabase to activate login
                 </div>
-                <p className="text-[11px] leading-relaxed text-amber-200/90">
-                  Supabase Authentication requires Email/Password to be enabled in your project:
-                </p>
-                <ol className="list-decimal pl-4 space-y-1 text-[11px] text-amber-100">
-                  <li>Go to <strong>Supabase Dashboard &gt; Authentication &gt; Providers</strong></li>
-                  <li>Enable <strong>Email</strong> (and <strong>Google</strong> if needed)</li>
-                  <li>Click <strong>Save</strong></li>
+                <ol className="list-decimal list-inside space-y-1 text-amber-100/90">
+                  <li>
+                    Open{' '}
+                    <a
+                      href={SUPABASE_AUTH_PROVIDERS_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-bold text-amber-300 underline inline-flex items-center gap-0.5"
+                    >
+                      Supabase Providers
+                      <ExternalLink className="w-3 h-3" />
+                    </a>{' '}
+                    and toggle <strong>{missingProviders.join(' & ')}</strong> ON.
+                  </li>
+                  <li>
+                    Paste each provider&apos;s OAuth <strong>Client ID</strong> &amp;{' '}
+                    <strong>Client Secret</strong>, and set this shared Callback URL:
+                    <div className="mt-1 flex items-center gap-1.5 bg-[#080E1A] border border-amber-800/70 rounded-lg px-2 py-1">
+                      <code className="font-mono text-[10px] text-amber-200 truncate flex-1">
+                        {SUPABASE_OAUTH_CALLBACK_URL}
+                      </code>
+                      <button
+                        type="button"
+                        onClick={handleCopyCallback}
+                        className="shrink-0 text-amber-300 hover:text-white cursor-pointer"
+                        aria-label="Copy callback URL"
+                      >
+                        {copiedCallback ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                      </button>
+                    </div>
+                  </li>
+                  <li>
+                    Add <span className="font-mono">https://atlastore.netlify.app/</span> in{' '}
+                    <a
+                      href={SUPABASE_AUTH_URL_CONFIG_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-bold text-amber-300 underline inline-flex items-center gap-0.5"
+                    >
+                      URL Configuration
+                      <ExternalLink className="w-3 h-3" />
+                    </a>
+                    .
+                  </li>
                 </ol>
-                <a
-                  href="https://supabase.com/dashboard/project/xoigslxtypoxpvgxvocr/auth/providers"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 text-[11px] text-amber-300 underline font-bold mt-1"
+                <button
+                  type="button"
+                  onClick={verifyProviders}
+                  disabled={checking}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-600/60 text-amber-200 font-bold text-[11px] cursor-pointer disabled:opacity-60"
                 >
-                  <span>Open Supabase Auth Settings</span>
-                  <ExternalLink className="w-3 h-3" />
-                </a>
+                  <RefreshCw className={`w-3 h-3 ${checking ? 'animate-spin' : ''}`} />
+                  <span>{checking ? 'Checking...' : 'I enabled it — Re-check now'}</span>
+                </button>
               </div>
             )}
 
-            {/* VIEW 1: SIGN IN WITH EMAIL */}
-            {activeTab === 'signin' && (
-              <form onSubmit={handleEmailSignIn} className="space-y-3.5 text-xs">
-                <div>
-                  <label className="block text-slate-300 font-semibold mb-1">Email Address</label>
-                  <div className="relative">
-                    <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
-                    <input
-                      type="email"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@example.com"
-                      className="w-full pl-9 pr-3 py-2 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between mb-1">
-                    <label className="text-slate-300 font-semibold">Password</label>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('forgot')}
-                      className="text-[11px] text-[#FF5000] hover:underline cursor-pointer"
-                    >
-                      Forgot password?
-                    </button>
-                  </div>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Enter your password"
-                      className="w-full pl-9 pr-10 py-2 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-2.5 text-slate-500 hover:text-white"
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full py-2.5 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-extrabold text-xs transition-all flex items-center justify-center gap-2 mt-4 cursor-pointer shadow-sm"
-                >
-                  <KeyRound className="w-4 h-4" />
-                  <span>{loading ? 'Signing in...' : 'Sign In'}</span>
-                </button>
-              </form>
-            )}
-
-            {/* VIEW 2: REGISTER WITH EMAIL */}
-            {activeTab === 'register' && (
-              <form onSubmit={handleEmailRegister} className="space-y-3 text-xs">
-                <div>
-                  <label className="block text-slate-300 font-semibold mb-1">Full Name</label>
-                  <div className="relative">
-                    <User className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
-                    <input
-                      type="text"
-                      required
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      placeholder="e.g. Jean Damascene"
-                      className="w-full pl-9 pr-3 py-2 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-slate-300 font-semibold mb-1">Email Address</label>
-                  <div className="relative">
-                    <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
-                    <input
-                      type="email"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="e.g. shopper@gmail.com"
-                      className="w-full pl-9 pr-3 py-2 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-slate-300 font-semibold mb-1">Phone Number (MTN MoMo / Airtel)</label>
-                  <div className="relative">
-                    <Phone className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
-                    <input
-                      type="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="e.g. 0788123456"
-                      className="w-full pl-9 pr-3 py-2 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-slate-300 font-semibold mb-1">Password (min. 6 characters)</label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
-                    <input
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      minLength={6}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Create a strong password"
-                      className="w-full pl-9 pr-10 py-2 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword(!showPassword)}
-                      className="absolute right-3 top-2.5 text-slate-500 hover:text-white"
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="w-full py-2.5 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-extrabold text-xs transition-all flex items-center justify-center gap-2 mt-4 cursor-pointer shadow-sm"
-                >
-                  <UserCheck className="w-4 h-4" />
-                  <span>{loading ? 'Creating Account...' : 'Sign Up with Email'}</span>
-                </button>
-              </form>
-            )}
-
-            {/* VIEW 3: FORGOT PASSWORD */}
-            {activeTab === 'forgot' && (
-              <form onSubmit={handleForgotPassword} className="space-y-3.5 text-xs">
-                <p className="text-slate-400 leading-relaxed">
-                  Enter your email address and we will send you a link to reset your password.
-                </p>
-                <div>
-                  <label className="block text-slate-300 font-semibold mb-1">Registered Email</label>
-                  <div className="relative">
-                    <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
-                    <input
-                      type="email"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="e.g. shopper@gmail.com"
-                      className="w-full pl-9 pr-3 py-2 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('signin')}
-                    className="flex-1 py-2 rounded-xl bg-[#16233B] text-slate-300 hover:text-white font-semibold text-xs transition-colors cursor-pointer"
-                  >
-                    Back to Sign In
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={loading}
-                    className="flex-1 py-2 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-bold text-xs transition-colors cursor-pointer"
-                  >
-                    {loading ? 'Sending...' : 'Send Reset Link'}
-                  </button>
-                </div>
-              </form>
-            )}
-
-            {/* Quick Demo Access Divider */}
-            <div className="relative flex items-center justify-center my-3">
-              <div className="border-t border-[#1E2E48] w-full" />
-              <span className="bg-[#0D1524] px-3 text-[10px] text-slate-400 uppercase tracking-wider shrink-0 font-bold">
-                Quick Role-Based Access
-              </span>
-            </div>
-
-            {/* 1-Click Role Access & Direct Admin Page */}
-            <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1 scrollbar-none">
+            <div className="pt-2 border-t border-[#1E2E48]">
               <button
                 type="button"
                 onClick={() => {
                   setIsStaffModalOpen(false);
                   onOpenDashboard();
                 }}
-                className="w-full p-2.5 rounded-lg bg-[#FF5000]/15 hover:bg-[#FF5000]/25 border border-[#FF5000]/40 text-left transition-all flex items-center justify-between group cursor-pointer"
+                className="w-full p-2.5 rounded-lg bg-[#101A2C] hover:bg-[#16253E] border border-[#1E2E48] hover:border-[#FF5000]/40 text-left transition-all flex items-center justify-between group cursor-pointer"
               >
-                <div>
-                  <div className="text-xs font-bold text-white group-hover:text-[#FF5000] flex items-center gap-1.5">
-                    <Shield className="w-3.5 h-3.5 text-[#FF5000]" />
-                    <span>Open Admin Panel (Username & Password)</span>
-                  </div>
+                <div className="text-xs font-semibold text-slate-300 group-hover:text-white flex items-center gap-1.5">
+                  <Shield className="w-3.5 h-3.5 text-[#FF5000]" />
+                  <span>Authorized Admin Login</span>
                 </div>
-                <span className="text-[11px] text-[#FF5000] font-semibold flex items-center gap-0.5">
-                  <span>Open</span>
-                  <ArrowRight className="w-3 h-3" />
-                </span>
+                <ArrowRight className="w-3.5 h-3.5 text-[#FF5000]" />
               </button>
-              {rolesList.map((r) => (
-                <button
-                  key={r.role}
-                  type="button"
-                  disabled={loading}
-                  onClick={() => handleQuickRole(r.role)}
-                  className="w-full p-2 rounded-lg bg-[#101A2C] hover:bg-[#16253E] border border-[#1E2E48] hover:border-[#304870] text-left transition-all flex items-center justify-between group cursor-pointer"
-                >
-                  <div>
-                    <div className="text-xs font-semibold text-white group-hover:text-[#FF5000] flex items-center gap-1.5">
-                      <span>{r.title}</span>
-                      <span className="text-[10px] text-slate-400 font-mono font-normal">({r.email})</span>
-                    </div>
-                  </div>
-                  <span className="text-[11px] text-[#FF5000] font-semibold opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-0.5">
-                    <span>Enter</span>
-                    <ArrowRight className="w-3 h-3" />
-                  </span>
-                </button>
-              ))}
             </div>
           </div>
         )}

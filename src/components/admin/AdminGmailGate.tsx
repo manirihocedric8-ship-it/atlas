@@ -1,89 +1,236 @@
-import React, { useState } from 'react';
-import { ShieldCheck, Mail, Lock, ArrowLeft, AlertCircle, Eye, EyeOff, KeyRound } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import {
+  ShieldCheck,
+  ShieldAlert,
+  Lock,
+  ArrowLeft,
+  AlertCircle,
+  LogOut,
+  ExternalLink,
+  User as UserIcon,
+  Eye,
+  EyeOff,
+  KeyRound
+} from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
-import { signInWithGoogle, sendUserPasswordReset } from '../../services/authService.ts';
+import {
+  isAdminAuthorized,
+  isRunningInIframe,
+  signInWithGoogle,
+  signInWithGitHub,
+  checkOAuthProviders,
+  getOAuthAuthorizationUrl,
+  getServerAdminAuthStatus,
+  setupServerAdminCredentials,
+  loginWithServerAdminCredentials,
+  OAuthProviderKey,
+  OAuthProviderStatus
+} from '../../services/authService.ts';
 
 interface AdminGmailGateProps {
   onBackToStore: () => void;
 }
 
-export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore }) => {
-  const { currentUser, loginStaff, loginWithCredentials, logoutStaff } = useApp();
+const GoogleIcon = () => (
+  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+    <path
+      fill="#4285F4"
+      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+    />
+    <path
+      fill="#34A853"
+      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+    />
+    <path
+      fill="#FBBC05"
+      d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+    />
+    <path
+      fill="#EA4335"
+      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+    />
+  </svg>
+);
 
-  const [email, setEmail] = useState(
-    currentUser?.role === 'admin' && currentUser?.email ? currentUser.email : ''
-  );
+const GitHubIcon = () => (
+  <svg className="w-4 h-4 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+    <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12Z" />
+  </svg>
+);
+
+export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore }) => {
+  const { currentUser, loginStaff, logoutStaff } = useApp();
+
+  const [inIframe] = useState<boolean>(() => isRunningInIframe());
+  const [adminConfigured, setAdminConfigured] = useState<boolean | null>(null);
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-  const [info, setInfo] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleAdminSubmit = async (e: React.FormEvent) => {
+  const [providers, setProviders] = useState<OAuthProviderStatus | null>(null);
+  const [oauthUrls, setOauthUrls] = useState<Partial<Record<OAuthProviderKey, string>>>({});
+  const [activeProvider, setActiveProvider] = useState<OAuthProviderKey | null>(null);
+  const [error, setError] = useState('');
+
+  const loadProviderState = useCallback(async () => {
+    const status = await checkOAuthProviders();
+    setProviders(status);
+
+    if (inIframe) {
+      const nextUrls: Partial<Record<OAuthProviderKey, string>> = {};
+      await Promise.all(
+        (['google', 'github'] as OAuthProviderKey[]).map(async (p) => {
+          if (status[p]) {
+            const url = await getOAuthAuthorizationUrl(p, { redirectToAdmin: true });
+            if (url) nextUrls[p] = url;
+          }
+        })
+      );
+      setOauthUrls(nextUrls);
+    }
+  }, [inIframe]);
+
+  useEffect(() => {
+    let active = true;
+    getServerAdminAuthStatus().then((status) => {
+      if (active) setAdminConfigured(status.configured);
+    });
+    loadProviderState();
+    return () => {
+      active = false;
+    };
+  }, [loadProviderState]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const searchParams = new URLSearchParams(window.location.search);
+    const hashStr = window.location.hash.startsWith('#') ? window.location.hash.slice(1) : '';
+    const hashQuery = hashStr.includes('?') ? hashStr.slice(hashStr.indexOf('?') + 1) : hashStr;
+    const hashParams = new URLSearchParams(hashQuery);
+    const oauthErr =
+      searchParams.get('error_description') ||
+      hashParams.get('error_description') ||
+      searchParams.get('error') ||
+      hashParams.get('error');
+    if (oauthErr) {
+      const decoded = decodeURIComponent(oauthErr.replace(/\+/g, ' '));
+      const lower = decoded.toLowerCase();
+      if (
+        !lower.includes('not enabled') &&
+        !lower.includes('unsupported provider') &&
+        !lower.includes('validation_failed')
+      ) {
+        setError(decoded);
+      }
+      window.history.replaceState({}, '', `${window.location.pathname}#admin`);
+    }
+  }, []);
+
+  const isUnauthorizedSignedInUser = Boolean(currentUser && !isAdminAuthorized(currentUser));
+
+  const handleAdminFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    setInfo('');
-    const cleanEmail = email.trim().toLowerCase();
-    const cleanPass = password;
 
-    if (!cleanEmail || !cleanEmail.includes('@') || !cleanPass) {
-      setError('Please enter your administrator email address and password.');
+    const cleanUser = username.trim().toLowerCase();
+    if (!cleanUser || !password) {
+      setError('Please enter your admin username and password.');
       return;
     }
 
-    setLoading(true);
-    const res = await loginWithCredentials(cleanEmail, cleanPass);
-    setLoading(false);
+    setSubmitting(true);
+    const res =
+      adminConfigured === false
+        ? await setupServerAdminCredentials(cleanUser, password)
+        : await loginWithServerAdminCredentials(cleanUser, password);
+    setSubmitting(false);
 
+    if (!res.success || !res.user || !res.token) {
+      if ('needsSetup' in res && res.needsSetup) {
+        setAdminConfigured(false);
+      }
+      setError(res.error || 'Invalid username or password.');
+      return;
+    }
+
+    setPassword('');
+    loginStaff(res.user, res.token);
+  };
+
+  const handleOAuthSignIn = async (provider: OAuthProviderKey) => {
+    setError('');
+    setActiveProvider(provider);
+    const res =
+      provider === 'github'
+        ? await signInWithGitHub({ redirectToAdmin: true })
+        : await signInWithGoogle({ redirectToAdmin: true });
     if (!res.success) {
-      setError(res.error || 'Invalid administrator email or password.');
-      return;
-    }
-
-    if (res.user?.role !== 'admin') {
-      setError('This account does not have Administrator privileges in Supabase.');
+      setActiveProvider(null);
+      if (res.isIframeBlocked && res.oauthUrl) {
+        setOauthUrls((prev) => ({ ...prev, [provider]: res.oauthUrl }));
+      } else if (res.isSupabaseConsoleInstructionNeeded) {
+        setProviders((prev) => ({
+          google: prev?.google ?? false,
+          github: prev?.github ?? false,
+          [provider]: false
+        }));
+      } else if (res.error) {
+        setError(res.error);
+      }
     }
   };
 
-  const handleGoogleAdminSignIn = async () => {
+  const handleSignOut = async () => {
     setError('');
-    setInfo('');
-    setLoading(true);
-    const res = await signInWithGoogle();
-    setLoading(false);
-
-    if (!res.success || !res.user) {
-      setError(res.error || 'Google sign-in failed.');
-      return;
-    }
-
-    loginStaff(res.user, res.token || '');
-    if (res.user.role !== 'admin') {
-      setError(`Signed in as ${res.user.email} (${res.user.role}). Administrator privileges are required to open this dashboard.`);
-    }
+    setPassword('');
+    await logoutStaff();
   };
 
-  const handleReset = async () => {
-    setError('');
-    setInfo('');
-    if (!email.trim() || !email.includes('@')) {
-      setError('Enter your admin email address first to send a password reset link.');
-      return;
+  const renderProviderButton = (
+    provider: OAuthProviderKey,
+    label: string,
+    connectingLabel: string,
+    className: string,
+    icon: React.ReactNode
+  ) => {
+    const enabled = Boolean(providers?.[provider]);
+    const preparedUrl = oauthUrls[provider];
+
+    if (inIframe && enabled && preparedUrl) {
+      return (
+        <a
+          href={preparedUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className={className}
+        >
+          {icon}
+          <span>{label}</span>
+          <ExternalLink className="w-3.5 h-3.5 opacity-60" />
+        </a>
+      );
     }
-    setLoading(true);
-    const res = await sendUserPasswordReset(email.trim());
-    setLoading(false);
-    if (res.success) {
-      setInfo(`Password reset link sent to ${email.trim()}.`);
-    } else {
-      setError(res.error || 'Could not send password reset email.');
-    }
+
+    return (
+      <button
+        type="button"
+        onClick={() => handleOAuthSignIn(provider)}
+        disabled={activeProvider !== null || submitting}
+        className={className}
+      >
+        {icon}
+        <span>{activeProvider === provider ? connectingLabel : label}</span>
+      </button>
+    );
   };
+
+  const hasEnabledOAuth = Boolean(providers?.google || providers?.github);
 
   return (
     <div className="min-h-screen bg-[#070D18] text-slate-100 flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-[#0D1524] border border-[#233554] rounded-2xl shadow-2xl p-6 sm:p-8 space-y-6">
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={onBackToStore}
@@ -95,129 +242,174 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
 
           <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-emerald-300 bg-emerald-950/60 border border-emerald-800 px-2.5 py-1 rounded-full">
             <Lock className="w-3 h-3" />
-            <span>Supabase Admin</span>
+            <span>Protected Area</span>
           </span>
         </div>
 
-        <div className="text-center space-y-2">
-          <div className="w-14 h-14 rounded-2xl bg-[#FF5000]/15 border border-[#FF5000]/30 text-[#FF5000] flex items-center justify-center mx-auto">
-            <ShieldCheck className="w-7 h-7" />
-          </div>
-          <h2 className="text-xl font-extrabold text-white">Atlas Store Ltd Admin Login</h2>
-          <p className="text-xs text-slate-400 leading-relaxed">
-            Sign in with your authorized administrator <strong className="text-white">Email or Google account</strong> to manage products, orders, inventory, deliveries, and store settings.
-          </p>
-        </div>
-
-        {currentUser && currentUser.role !== 'admin' && (
-          <div className="p-3 rounded-xl bg-amber-950/60 border border-amber-800 text-amber-200 text-xs flex items-center justify-between gap-2">
-            <span>
-              Currently signed in as <strong>{currentUser.role}</strong> ({currentUser.email}). Administrator privileges are required.
-            </span>
-            <button
-              type="button"
-              onClick={logoutStaff}
-              className="px-2.5 py-1 rounded bg-amber-800/60 hover:bg-amber-700 text-white font-semibold shrink-0 cursor-pointer"
-            >
-              Switch
-            </button>
-          </div>
-        )}
-
-        {info && (
-          <div className="p-3 rounded-xl bg-emerald-950/80 border border-emerald-700 text-emerald-200 text-xs">
-            {info}
-          </div>
-        )}
-
-        {error && (
-          <div className="p-3 rounded-xl bg-rose-950/80 border border-rose-800 text-rose-200 text-xs flex items-start gap-2">
-            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        <button
-          type="button"
-          disabled={loading}
-          onClick={handleGoogleAdminSignIn}
-          className="w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-extrabold text-xs transition-all flex items-center justify-center gap-2.5 shadow-md border border-slate-200 cursor-pointer disabled:opacity-50"
-        >
-          <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24">
-            <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-            <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-            <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
-            <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
-          </svg>
-          <span>Continue with Authorized Google Account</span>
-        </button>
-
-        <div className="relative flex items-center justify-center">
-          <div className="border-t border-[#1E2E48] w-full" />
-          <span className="bg-[#0D1524] px-3 text-[10px] text-slate-400 uppercase tracking-wider shrink-0 font-semibold">
-            Or Email &amp; Password
-          </span>
-        </div>
-
-        <form onSubmit={handleAdminSubmit} className="space-y-4 text-xs">
-          <div>
-            <label className="block text-slate-300 font-semibold mb-1.5">Admin Email</label>
-            <div className="relative">
-              <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
-              <input
-                type="email"
-                required
-                autoComplete="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="atlasstoreltd@gmail.com"
-                className="w-full pl-9 pr-3 py-2.5 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
-              />
+        {/* Access Denied Screen for Normal Customers or Deactivated Accounts */}
+        {isUnauthorizedSignedInUser && currentUser ? (
+          <div className="space-y-5">
+            <div className="text-center space-y-2.5">
+              <div className="w-14 h-14 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-400 flex items-center justify-center mx-auto">
+                <ShieldAlert className="w-7 h-7" />
+              </div>
+              <h2 className="text-xl font-extrabold text-white">Access Denied</h2>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                This admin dashboard is restricted to authorized Atlas Store administrators only.
+              </p>
             </div>
-          </div>
 
-          <div>
-            <div className="flex items-center justify-between mb-1.5">
-              <label className="text-slate-300 font-semibold">Password</label>
+            <div className="p-4 rounded-xl bg-[#080E1A] border border-rose-900/60 text-xs space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-slate-400">Signed in as</span>
+                <span className="uppercase font-mono text-[10px] px-2 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-800 font-bold">
+                  {currentUser.isActive === false ? 'disabled' : currentUser.role}
+                </span>
+              </div>
+              <div className="font-mono text-white truncate">{currentUser.email}</div>
+            </div>
+
+            <div className="space-y-2.5">
               <button
                 type="button"
-                onClick={handleReset}
-                className="text-[11px] text-[#FF5000] hover:underline cursor-pointer"
+                onClick={handleSignOut}
+                className="w-full py-2.5 px-4 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
               >
-                Forgot password?
+                <LogOut className="w-4 h-4" />
+                <span>Sign Out &amp; Switch Account</span>
               </button>
-            </div>
-            <div className="relative">
-              <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
-              <input
-                type={showPassword ? 'text' : 'password'}
-                required
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter admin password"
-                className="w-full pl-9 pr-10 py-2.5 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
-              />
               <button
                 type="button"
-                onClick={() => setShowPassword(!showPassword)}
-                className="absolute right-3 top-2.5 text-slate-500 hover:text-white cursor-pointer"
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                onClick={onBackToStore}
+                className="w-full py-2.5 px-4 rounded-xl bg-[#16233B] hover:bg-[#1E2E48] text-slate-200 font-semibold text-xs transition-colors cursor-pointer"
               >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                Return to Atlas Storefront
               </button>
             </div>
           </div>
+        ) : (
+          <div className="space-y-5">
+            <div className="text-center space-y-2">
+              <div className="w-14 h-14 rounded-2xl bg-[#FF5000]/15 border border-[#FF5000]/30 text-[#FF5000] flex items-center justify-center mx-auto">
+                <ShieldCheck className="w-7 h-7" />
+              </div>
+              <h2 className="text-xl font-extrabold text-white">
+                {adminConfigured === false ? 'Set Up Admin Login' : 'Atlas Store Admin Login'}
+              </h2>
+              <p className="text-xs text-slate-400 leading-relaxed">
+                {adminConfigured === false
+                  ? 'First-time setup: choose your admin username and password. It will be hashed and locked on the server.'
+                  : 'Sign in with your admin username and password to manage Atlas Store.'}
+              </p>
+            </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-3 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-extrabold text-xs transition-colors flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
-          >
-            <KeyRound className="w-4 h-4" />
-            <span>{loading ? 'Signing in...' : 'Sign In to Admin Panel'}</span>
-          </button>
-        </form>
+            {error && (
+              <div className="p-3 rounded-xl bg-rose-950/80 border border-rose-800 text-rose-200 text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleAdminFormSubmit} className="space-y-4 text-xs">
+              <div>
+                <label htmlFor="admin-username" className="block text-slate-300 font-semibold mb-1.5">
+                  Admin Username
+                </label>
+                <div className="relative">
+                  <UserIcon className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                  <input
+                    id="admin-username"
+                    type="text"
+                    required
+                    autoComplete="username"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    placeholder="wamamaye"
+                    className="w-full pl-9 pr-3 py-2.5 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="admin-password" className="block text-slate-300 font-semibold mb-1.5">
+                  {adminConfigured === false ? 'Create Admin Password' : 'Password'}
+                </label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                  <input
+                    id="admin-password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    autoComplete={adminConfigured === false ? 'new-password' : 'current-password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder={adminConfigured === false ? 'Choose a password' : 'Enter password'}
+                    className="w-full pl-9 pr-10 py-2.5 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="absolute right-3 top-2.5 text-slate-500 hover:text-white cursor-pointer"
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={submitting || adminConfigured === null}
+                className="w-full py-3 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-extrabold text-xs transition-colors flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
+              >
+                <KeyRound className="w-4 h-4" />
+                <span>
+                  {submitting
+                    ? adminConfigured === false
+                      ? 'Saving Admin Account...'
+                      : 'Signing In...'
+                    : adminConfigured === null
+                    ? 'Checking...'
+                    : adminConfigured === false
+                    ? 'Save & Open Admin Panel'
+                    : 'Sign In to Admin Panel'}
+                </span>
+              </button>
+            </form>
+
+            {hasEnabledOAuth && (
+              <div className="space-y-3 pt-1">
+                <div className="relative flex items-center">
+                  <div className="flex-grow border-t border-[#1E2E48]" />
+                  <span className="px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                    Or Continue With
+                  </span>
+                  <div className="flex-grow border-t border-[#1E2E48]" />
+                </div>
+
+                <div className="space-y-2">
+                  {providers?.google &&
+                    renderProviderButton(
+                      'google',
+                      'Continue with Google (Gmail)',
+                      'Connecting to Google...',
+                      'w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-bold text-xs transition-colors flex items-center justify-center gap-2.5 shadow-sm cursor-pointer disabled:opacity-60',
+                      <GoogleIcon />
+                    )}
+
+                  {providers?.github &&
+                    renderProviderButton(
+                      'github',
+                      'Continue with GitHub',
+                      'Connecting to GitHub...',
+                      'w-full py-2.5 px-4 rounded-xl bg-[#24292F] hover:bg-[#1B1F24] border border-[#3B434D] text-white font-bold text-xs transition-colors flex items-center justify-center gap-2.5 shadow-sm cursor-pointer disabled:opacity-60',
+                      <GitHubIcon />
+                    )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

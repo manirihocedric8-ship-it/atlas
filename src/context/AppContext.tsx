@@ -48,7 +48,8 @@ import {
   syncSupabaseUserProfile,
   signInUserWithEmail,
   signInWithGoogle,
-  signOutCurrentUser
+  signOutCurrentUser,
+  logoutServerAdminSession
 } from '../services/authService.ts';
 import {
   trackPageView,
@@ -77,10 +78,13 @@ interface AppContextType {
   cartTotal: number;
   currentUser: User | null;
   authToken: string | null;
+  isAuthLoading: boolean;
+  isPasswordRecovery: boolean;
+  clearPasswordRecovery: () => void;
   loginStaff: (user: User, token: string) => void;
   loginWithCredentials: (username: string, password: string) => Promise<{ success: boolean; user?: User; token?: string; error?: string }>;
   loginWithGmail: (email: string, fullName?: string) => Promise<{ success: boolean; user?: User; token?: string; error?: string }>;
-  logoutStaff: () => void;
+  logoutStaff: () => Promise<void>;
   switchStaffRole: (role: Role) => Promise<{ success: boolean; error?: string }>;
   isCartOpen: boolean;
   setIsCartOpen: (open: boolean) => void;
@@ -176,6 +180,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   });
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [authToken, setAuthToken] = useState<string | null>(null);
+  const [isAuthLoading, setIsAuthLoading] = useState<boolean>(true);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(false);
   const [isSupabaseConnected, setIsSupabaseConnected] = useState<boolean>(true);
 
   const [isCartOpen, setIsCartOpen] = useState(false);
@@ -212,35 +218,76 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
   }, [cart]);
 
-  // Listen to Supabase Authentication state directly
+  const clearPasswordRecovery = useCallback(() => {
+    setIsPasswordRecovery(false);
+  }, []);
+
+  const serverAdminTokenRef = React.useRef<string | null>(null);
+
+  // Listen to Supabase Authentication state & persist real JWT sessions across refreshes
   useEffect(() => {
-    const unsubscribe = listenToAuthState(async (authUser) => {
-      if (!authUser) {
+    const unsubscribe = listenToAuthState(async (authUser, accessToken, event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecovery(true);
+      }
+
+      if (!authUser || !accessToken) {
+        if (serverAdminTokenRef.current) {
+          setIsAuthLoading(false);
+          return;
+        }
         setCurrentUser(null);
         setAuthToken(null);
+        setIsAuthLoading(false);
         return;
       }
+
       try {
+        serverAdminTokenRef.current = null;
         const profile = await syncSupabaseUserProfile(authUser);
         setCurrentUser(profile);
-        setAuthToken('supabase-session');
+        setAuthToken(accessToken);
       } catch {
         setCurrentUser(null);
         setAuthToken(null);
+      } finally {
+        setIsAuthLoading(false);
       }
     });
     return () => unsubscribe();
   }, []);
 
   const loginStaff = useCallback((user: User, token: string) => {
+    if (user.email?.endsWith('@atlas-store.local')) {
+      serverAdminTokenRef.current = token || null;
+    } else {
+      serverAdminTokenRef.current = null;
+    }
     setCurrentUser(user);
-    setAuthToken(token || 'supabase-session');
+    setAuthToken(token || null);
   }, []);
 
-  const logoutStaff = useCallback(() => {
-    signOutCurrentUser().catch(() => {});
+  const logoutStaff = useCallback(async () => {
+    const activeServerToken = serverAdminTokenRef.current;
+    serverAdminTokenRef.current = null;
+    if (activeServerToken) {
+      await logoutServerAdminSession(activeServerToken);
+    }
+    try {
+      await signOutCurrentUser();
+    } catch {
+      // Clear local auth state even if network sign-out fails
+    }
     setCurrentUser(null);
     setAuthToken(null);
+    setIsPasswordRecovery(false);
+    setCartNotifications([]);
+    setUnreadCartNotifCount(0);
+    setOrderNotifications([]);
+    setUnreadOrderNotifCount(0);
+    setLatestOrderAlert(null);
+    seenOrderNotifIdsRef.current.clear();
+    orderListenerPrimedRef.current = false;
   }, []);
 
   const loginWithCredentials = useCallback(
@@ -253,10 +300,10 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         return { success: false, error: 'Email and password are required.' };
       }
       const res = await signInUserWithEmail(clean, password);
-      if (!res.success || !res.user) {
+      if (!res.success || !res.user || !res.token) {
         return { success: false, error: res.error || 'Invalid email or password.' };
       }
-      loginStaff(res.user, res.token || 'supabase-session');
+      loginStaff(res.user, res.token);
       return { success: true, user: res.user, token: res.token };
     },
     [loginStaff]
@@ -267,8 +314,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     if (!res.success) {
       return { success: false, error: res.error || 'Google sign-in failed.' };
     }
-    if (res.user) {
-      loginStaff(res.user, res.token || 'supabase-session');
+    if (res.user && res.token) {
+      loginStaff(res.user, res.token);
     }
     return { success: true, user: res.user, token: res.token };
   }, [loginStaff]);
@@ -818,6 +865,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         cartTotal,
         currentUser,
         authToken,
+        isAuthLoading,
+        isPasswordRecovery,
+        clearPasswordRecovery,
         loginStaff,
         loginWithCredentials,
         loginWithGmail,

@@ -10,6 +10,7 @@ import {
 import { useApp } from '../../context/AppContext.tsx';
 import { NotificationBell } from '../NotificationBell.tsx';
 import { AdminGmailGate } from './AdminGmailGate.tsx';
+import { isAdminAuthorized } from '../../services/authService.ts';
 import { EditProductModal } from './EditProductModal.tsx';
 import { ActionsLogTab } from './ActionsLogTab.tsx';
 import { FrontendSettingsTab } from './FrontendSettingsTab.tsx';
@@ -76,6 +77,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
   const {
     currentUser,
     authToken,
+    isAuthLoading,
     logoutStaff,
     products: contextProducts,
     categories,
@@ -94,9 +96,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
   } = useApp();
 
   const isVerifiedAdmin = Boolean(
-    currentUser &&
-      currentUser.role === 'admin' &&
-      authToken
+    !isAuthLoading &&
+      authToken &&
+      isAdminAuthorized(currentUser)
   );
 
   const [activeTab, setActiveTab] = useState<AdminTab>('products');
@@ -257,6 +259,17 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
       unsubOrders();
     };
   }, [isVerifiedAdmin]);
+
+  if (isAuthLoading) {
+    return (
+      <div className="min-h-screen bg-[#070D18] text-slate-100 flex items-center justify-center p-4">
+        <div className="text-center space-y-3">
+          <RefreshCw className="w-6 h-6 text-[#FF5000] animate-spin mx-auto" />
+          <p className="text-xs font-semibold text-slate-300">Verifying your admin session...</p>
+        </div>
+      </div>
+    );
+  }
 
   if (!isVerifiedAdmin) {
     return <AdminGmailGate onBackToStore={onBackToStore} />;
@@ -422,11 +435,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
             Admin: <strong className="text-white">{currentUser?.username || currentUser?.fullName}</strong>
           </span>
           <button
-            onClick={logoutStaff}
-            className="p-1.5 rounded-lg bg-[#142033] hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 border border-[#233554] transition-colors flex items-center gap-1 cursor-pointer"
+            onClick={async () => {
+              await logoutStaff();
+            }}
+            className="px-2.5 py-1.5 rounded-lg bg-[#142033] hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 border border-[#233554] transition-colors flex items-center gap-1.5 cursor-pointer"
             title="Sign Out"
           >
             <LogOut className="w-3.5 h-3.5" />
+            <span className="hidden sm:inline">Logout</span>
           </button>
         </div>
       </div>

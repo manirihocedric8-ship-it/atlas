@@ -23,6 +23,7 @@ import {
 import { APIProvider } from '@vis.gl/react-google-maps';
 import { getThemeTokens } from './utils/theme.ts';
 import { buildCategoryTree } from './utils/categoryTree.ts';
+import { isAdminAuthorized } from './services/authService.ts';
 
 function isAdminLocation(): boolean {
   if (typeof window === 'undefined') return false;
@@ -51,7 +52,10 @@ const MainAppContent: React.FC = () => {
     setRequestedAdminTab,
     language,
     t,
-    isLoading
+    isLoading,
+    currentUser,
+    authToken,
+    isPasswordRecovery
   } = useApp();
 
   const theme = getThemeTokens(settings.theme_preset);
@@ -76,6 +80,12 @@ const MainAppContent: React.FC = () => {
     window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
     return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
   }, []);
+
+  useEffect(() => {
+    if (isPasswordRecovery) {
+      setCurrentView('admin');
+    }
+  }, [isPasswordRecovery]);
 
   const categoryTree = useMemo(
     () => buildCategoryTree(categories, products),
@@ -490,8 +500,8 @@ const MainAppContent: React.FC = () => {
         onOpenDashboard={() => setCurrentView('admin')}
       />
 
-      {/* Add & Manage Store Categories Modal (Admin Panel Only) */}
-      {currentView === 'admin' && (
+      {/* Add & Manage Store Categories Modal (Authorized Admins Only) */}
+      {currentView === 'admin' && isAdminAuthorized(currentUser) && authToken && (
         <AddCategoryModal
           isOpen={isAddCategoryModalOpen}
           onClose={() => setIsAddCategoryModalOpen(false)}
