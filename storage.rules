@@ -1,0 +1,72 @@
+rules_version = '2';
+
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isBootstrapAdmin() {
+      return isAuthenticated()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.lower() in [
+          'atlasstoreltd@gmail.com',
+          'lambertmwizerwa95@gmail.com',
+          'xedrixhuzo@gmail.com'
+        ];
+    }
+
+    function isStaff() {
+      return isBootstrapAdmin()
+        || (
+          isAuthenticated()
+          && firestore.exists(/databases/(default)/documents/users/$(request.auth.uid))
+          && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role
+            in ['admin', 'manager', 'cashier', 'staff', 'inventory']
+        );
+    }
+
+    function isValidImageUpload() {
+      return request.resource != null
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType.matches('image/.*');
+    }
+
+    // Public catalog and branding assets
+    match /products/{allPaths=**} {
+      allow read: if true;
+      allow write: if isStaff() && (request.resource == null || isValidImageUpload());
+    }
+
+    match /gallery/{allPaths=**} {
+      allow read: if true;
+      allow write: if isStaff() && (request.resource == null || isValidImageUpload());
+    }
+
+    match /logos/{allPaths=**} {
+      allow read: if true;
+      allow write: if isStaff() && (request.resource == null || isValidImageUpload());
+    }
+
+    match /banners/{allPaths=**} {
+      allow read: if true;
+      allow write: if isStaff() && (request.resource == null || isValidImageUpload());
+    }
+
+    match /stores/{allPaths=**} {
+      allow read: if true;
+      allow write: if isStaff() && (request.resource == null || isValidImageUpload());
+    }
+
+    match /uploads/{allPaths=**} {
+      allow read: if true;
+      allow write: if isStaff() && (request.resource == null || isValidImageUpload());
+    }
+
+    // Default deny
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

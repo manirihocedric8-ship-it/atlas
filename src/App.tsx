@@ -16,8 +16,11 @@ import {
   ArrowUpDown,
   Sparkles,
   ChevronDown,
-  Check
+  Check,
+  AlertTriangle,
+  X
 } from 'lucide-react';
+import { APIProvider } from '@vis.gl/react-google-maps';
 import { getThemeTokens } from './utils/theme.ts';
 import { buildCategoryTree } from './utils/categoryTree.ts';
 
@@ -61,6 +64,13 @@ const MainAppContent: React.FC = () => {
   const categoryBarRef = useRef<HTMLDivElement>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [sortBy, setSortBy] = useState<string>('featured');
+  const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState<boolean>(false);
+
+  useEffect(() => {
+    const onQuotaExceeded = () => setMapsQuotaExceeded(true);
+    window.addEventListener('gmp-quota-exceeded', onQuotaExceeded);
+    return () => window.removeEventListener('gmp-quota-exceeded', onQuotaExceeded);
+  }, []);
 
   const categoryTree = useMemo(
     () => buildCategoryTree(categories, products),
@@ -156,6 +166,28 @@ const MainAppContent: React.FC = () => {
 
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-[#F8FAFC] text-slate-800 flex flex-col font-sans selection:bg-orange-500 selection:text-white">
+      {mapsQuotaExceeded && (
+        <div
+          role="alert"
+          className="sticky top-0 z-50 bg-amber-50 border-b border-amber-300 text-amber-950 px-4 py-2.5 text-xs flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>
+              Google Maps quota or billing limit was reached. You can continue checkout smoothly using manual address selection.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMapsQuotaExceeded(false)}
+            className="p-1 rounded hover:bg-amber-200/60 text-amber-900 cursor-pointer"
+            aria-label="Dismiss map warning"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+      )}
+
       {/* 1. Streamlined Header with Search, Auth, Notifications & Cart */}
       <Header
         currentView={currentView}
@@ -473,6 +505,18 @@ const MainAppContent: React.FC = () => {
 };
 
 export default function App() {
+  const mapsApiKey = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '').trim();
+
+  if (mapsApiKey) {
+    return (
+      <APIProvider apiKey={mapsApiKey} language="en" region="RW">
+        <AppProvider>
+          <MainAppContent />
+        </AppProvider>
+      </APIProvider>
+    );
+  }
+
   return (
     <AppProvider>
       <MainAppContent />

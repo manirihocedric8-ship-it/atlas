@@ -1,280 +1,75 @@
 {
-  "entities": {
-    "Product": {
-      "title": "Product",
-      "description": "Appliance or equipment item in Atlas Store inventory",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "name": { "type": "string" },
-        "sku": { "type": "string" },
-        "barcode": { "type": "string" },
-        "category_id": { "type": "string" },
-        "brand": { "type": "string" },
-        "description": { "type": "string" },
-        "purchase_cost": { "type": "number" },
-        "selling_price": { "type": "number" },
-        "stock_quantity": { "type": "number" },
-        "min_stock_level": { "type": "number" },
-        "is_featured": { "type": "boolean" },
-        "is_active": { "type": "boolean" },
-        "image_url": { "type": "string" },
-        "gallery_images": { "type": "array", "items": { "type": "string" } },
-        "created_at": { "type": "string" },
-        "updated_at": { "type": "string" }
-      },
-      "required": ["name", "sku", "category_id", "selling_price", "stock_quantity", "image_url"]
+  "projectId": "wamamaye-a864f",
+  "database": "Cloud Firestore",
+  "storageBucket": "wamamaye-a864f.firebasestorage.app",
+  "collections": {
+    "products": {
+      "description": "Storefront and inventory product catalog with Firebase Storage download URLs (never large base64 strings)",
+      "keyFields": ["id", "name", "sku", "category_id", "selling_price", "buying_price", "stock_quantity", "image_url", "thumbnail_url", "gallery_images", "is_active", "created_at", "updated_at"]
     },
-    "Category": {
-      "title": "Category",
-      "description": "Product category grouping",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "name": { "type": "string" },
-        "slug": { "type": "string" },
-        "description": { "type": "string" },
-        "created_at": { "type": "string" }
-      },
-      "required": ["name", "slug"]
+    "categories": {
+      "description": "Hierarchical product categories and subcategories",
+      "keyFields": ["id", "name", "slug", "description", "parent_id", "created_at"]
     },
-    "WholesaleStore": {
-      "title": "WholesaleStore",
-      "description": "Partner wholesale store registered on Atlas Store platform",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "store_name": { "type": "string" },
-        "owner_name": { "type": "string" },
-        "email": { "type": "string" },
-        "phone": { "type": "string" },
-        "province": { "type": "string" },
-        "district": { "type": "string" },
-        "sector": { "type": "string" },
-        "business_type": { "type": "string" },
-        "description": { "type": "string" },
-        "status": { "type": "string", "enum": ["pending", "approved", "active", "suspended"] },
-        "created_at": { "type": "string" }
-      },
-      "required": ["store_name", "owner_name", "phone", "district"]
+    "orders": {
+      "description": "Customer online orders, POS sales, WhatsApp quotes, delivery calculations, payment verification, and tracking stages",
+      "keyFields": ["id", "order_number", "idempotency_key", "customer_uid", "customer_name", "customer_phone", "items", "subtotal", "delivery_fee", "discount_amount", "total_amount", "payment_method", "payment_status", "order_status", "tracking_stage", "district", "sector", "latitude", "longitude", "created_at", "updated_at"]
     },
-    "CartNotification": {
-      "title": "CartNotification",
-      "description": "Real-time notification sent to admin whenever a customer adds items to their shopping cart",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "customer_name": { "type": "string" },
-        "customer_phone": { "type": "string" },
-        "items_summary": { "type": "string" },
-        "item_count": { "type": "number" },
-        "total_amount": { "type": "number" },
-        "is_read": { "type": "boolean" },
-        "created_at": { "type": "string" }
-      },
-      "required": ["items_summary", "total_amount", "created_at"]
+    "customers": {
+      "description": "Customer directory and aggregate order stats (PII protected: staff read only)",
+      "keyFields": ["id", "full_name", "phone", "email", "address", "total_orders", "total_spent", "created_at", "updated_at"]
     },
-    "Order": {
-      "title": "Order",
-      "description": "Customer purchase order in Atlas Store",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "order_number": { "type": "string" },
-        "customer_name": { "type": "string" },
-        "customer_phone": { "type": "string" },
-        "customer_email": { "type": "string" },
-        "delivery_address": { "type": "string" },
-        "district": { "type": "string" },
-        "sector": { "type": "string" },
-        "cell": { "type": "string" },
-        "village": { "type": "string" },
-        "delivery_lat": { "type": "number" },
-        "delivery_lng": { "type": "number" },
-        "distance_km": { "type": "number" },
-        "order_type": { "type": "string" },
-        "payment_method": { "type": "string" },
-        "payment_status": { "type": "string" },
-        "subtotal": { "type": "number" },
-        "delivery_fee": { "type": "number" },
-        "total_amount": { "type": "number" },
-        "status": { "type": "string" },
-        "tracking_stage": { "type": "string" },
-        "tracking_notes": { "type": "string" },
-        "created_at": { "type": "string" }
-      },
-      "required": ["order_number", "customer_name", "customer_phone", "total_amount", "status"]
+    "suppliers": {
+      "description": "Supplier records and outstanding balances",
+      "keyFields": ["id", "name", "contact_name", "phone", "email", "balance_due", "created_at", "updated_at"]
     },
-    "OrderNotification": {
-      "title": "OrderNotification",
-      "description": "Real-time notification sent to admin whenever a customer completes an order",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "order_id": { "type": "string" },
-        "order_number": { "type": "string" },
-        "customer_name": { "type": "string" },
-        "customer_phone": { "type": "string" },
-        "product_summary": { "type": "string" },
-        "total_amount": { "type": "number" },
-        "payment_method": { "type": "string" },
-        "is_read": { "type": "number" },
-        "created_at": { "type": "string" }
-      },
-      "required": ["order_number", "customer_name", "customer_phone", "total_amount", "created_at"]
+    "inventory_movements": {
+      "description": "Append-only stock ledger recording sales, returns, adjustments, and purchase order receipts",
+      "keyFields": ["id", "product_id", "movement_type", "quantity_change", "previous_stock", "new_stock", "reference_id", "notes", "created_by", "created_at"]
     },
-    "Inquiry": {
-      "title": "Inquiry",
-      "description": "Customer contact form message or support inquiry",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "name": { "type": "string" },
-        "email": { "type": "string" },
-        "phone": { "type": "string" },
-        "subject": { "type": "string" },
-        "message": { "type": "string" },
-        "status": { "type": "string" },
-        "created_at": { "type": "string" }
-      },
-      "required": ["name", "phone", "message"]
+    "purchase_orders": {
+      "description": "Supplier purchase orders and receiving statuses",
+      "keyFields": ["id", "po_number", "supplier_id", "items", "total_amount", "status", "created_at", "received_at"]
     },
-    "UserProfile": {
-      "title": "UserProfile",
-      "description": "User account and profile in Atlas Store",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "email": { "type": "string" },
-        "fullName": { "type": "string" },
-        "phone": { "type": "string" },
-        "role": { "type": "string", "enum": ["customer", "admin", "manager", "salesperson", "stockkeeper", "wholesaler"] },
-        "address": { "type": "string" },
-        "created_at": { "type": "string" }
-      },
-      "required": ["email", "fullName"]
+    "promotions": {
+      "description": "Storefront banners, promo codes, and campaign discounts",
+      "keyFields": ["id", "title", "code", "discount_type", "discount_value", "banner_image", "is_active", "starts_at", "ends_at"]
     },
-    "PageView": {
-      "title": "PageView",
-      "description": "Website page visit and shopper analytics record",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "visitor_id": { "type": "string" },
-        "session_id": { "type": "string" },
-        "page_url": { "type": "string" },
-        "page_title": { "type": "string" },
-        "device_type": { "type": "string" },
-        "referrer": { "type": "string" },
-        "created_at": { "type": "string" }
-      },
-      "required": ["visitor_id", "page_url", "created_at"]
+    "wholesale_stores": {
+      "description": "Registered wholesale partner stores and storefronts",
+      "keyFields": ["id", "name", "owner_name", "phone", "location", "logo_url", "is_active", "created_at"]
     },
-    "VisitorStat": {
-      "title": "VisitorStat",
-      "description": "Aggregate website visitor metrics",
-      "type": "object",
-      "properties": {
-        "total_views": { "type": "number" },
-        "last_active_at": { "type": "string" },
-        "updated_at": { "type": "string" }
-      }
+    "settings": {
+      "description": "Global storefront configuration document at settings/storefront including Kigali delivery tiers, locations, MoMo number, WhatsApp number, and branding",
+      "keyFields": ["store_name", "business_logo", "whatsapp_number", "manual_momo_number", "cod_enabled", "checkout_delivery_config_json", "checkout_locations_json"]
     },
-    "StoreSettings": {
-      "title": "StoreSettings",
-      "description": "Editable storefront branding, logo, address, owner, delivery zone rates, and frontend sections configuration",
-      "type": "object",
-      "properties": {
-        "business_name": { "type": "string" },
-        "owner_name": { "type": "string" },
-        "logo_text": { "type": "string" },
-        "logo_subtext": { "type": "string" },
-        "logo_url": { "type": "string" },
-        "tagline": { "type": "string" },
-        "phone": { "type": "string" },
-        "secondary_phone": { "type": "string" },
-        "whatsapp": { "type": "string" },
-        "email": { "type": "string" },
-        "secondary_email": { "type": "string" },
-        "instagram": { "type": "string" },
-        "x_handle": { "type": "string" },
-        "address": { "type": "string" },
-        "opening_hours": { "type": "string" },
-        "delivery_fee_kigali": { "type": "string" },
-        "delivery_fee_upcountry": { "type": "string" },
-        "delivery_per_km_rate": { "type": "string" },
-        "delivery_free_radius_km": { "type": "string" },
-        "delivery_zone_fees_json": { "type": "string" },
-        "theme_preset": { "type": "string" },
-        "admin_emails": { "type": "string" },
-        "updated_at": { "type": "string" }
-      }
+    "users": {
+      "description": "Firebase Auth user profiles and RBAC roles (admin, manager, cashier, staff, inventory, customer)",
+      "keyFields": ["id", "email", "full_name", "phone", "role", "created_at", "updated_at"]
     },
-    "AuditLog": {
-      "title": "AuditLog",
-      "description": "Administrative and storefront activity audit log entry",
-      "type": "object",
-      "properties": {
-        "id": { "type": "string" },
-        "user_id": { "type": "string" },
-        "user_name": { "type": "string" },
-        "action": { "type": "string" },
-        "entity_type": { "type": "string" },
-        "entity_id": { "type": "string" },
-        "details": { "type": "string" },
-        "created_at": { "type": "string" }
-      },
-      "required": ["action", "entity_type", "created_at"]
-    }
-  },
-  "firestore": {
-    "/users/{userId}": {
-      "schema": "UserProfile",
-      "description": "Registered shoppers and staff profiles"
+    "cart_notifications": {
+      "description": "Real-time cart activity alerts for showroom staff",
+      "keyFields": ["id", "product_id", "product_name", "quantity", "price", "is_read", "created_at"]
     },
-    "/products/{productId}": {
-      "schema": "Product",
-      "description": "Atlas Store appliances and equipment catalog"
+    "order_notifications": {
+      "description": "Real-time new order alerts for showroom staff",
+      "keyFields": ["id", "order_id", "order_number", "customer_name", "total_amount", "is_read", "created_at"]
     },
-    "/categories/{categoryId}": {
-      "schema": "Category",
-      "description": "Product categories"
+    "inquiries": {
+      "description": "Customer contact form messages and quotation requests",
+      "keyFields": ["id", "full_name", "email", "phone", "subject", "message", "status", "created_at", "updated_at"]
     },
-    "/wholesale_stores/{storeId}": {
-      "schema": "WholesaleStore",
-      "description": "Registered wholesale partner stores in Rwanda"
+    "audit_logs": {
+      "description": "Immutable admin/staff activity audit log",
+      "keyFields": ["id", "action", "entity_type", "entity_id", "actor_email", "details", "created_at"]
     },
-    "/cart_notifications/{notificationId}": {
-      "schema": "CartNotification",
-      "description": "Real-time notifications sent to store admins when shoppers add products to cart"
+    "page_views": {
+      "description": "Storefront visitor page view events",
+      "keyFields": ["id", "visitor_id", "session_id", "page_url", "page_title", "device_type", "referrer", "date_str", "created_at"]
     },
-    "/orders/{orderId}": {
-      "schema": "Order",
-      "description": "Customer orders and sales transactions"
-    },
-    "/order_notifications/{notificationId}": {
-      "schema": "OrderNotification",
-      "description": "Real-time notifications sent to store admins when customers place orders"
-    },
-    "/inquiries/{inquiryId}": {
-      "schema": "Inquiry",
-      "description": "Customer messages and contact inquiries"
-    },
-    "/page_views/{viewId}": {
-      "schema": "PageView",
-      "description": "Website visitor page views and traffic analytics"
-    },
-    "/visitor_stats/{statId}": {
-      "schema": "VisitorStat",
-      "description": "Aggregate website traffic statistics"
-    },
-    "/settings/{settingId}": {
-      "schema": "StoreSettings",
-      "description": "Storefront identity, address, logo, and frontend configuration"
-    },
-    "/audit_logs/{logId}": {
-      "schema": "AuditLog",
-      "description": "Complete audit trail of administrative and store actions"
+    "visitor_stats": {
+      "description": "Global visitor counter rollup document at visitor_stats/global",
+      "keyFields": ["total_views", "last_active_at", "updated_at"]
     }
   }
 }

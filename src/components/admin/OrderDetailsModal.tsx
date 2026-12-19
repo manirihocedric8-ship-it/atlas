@@ -1,10 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { X, Package, MapPin, Phone, CheckCircle2, Printer, Truck, MessageCircle } from 'lucide-react';
+import { X, Package, MapPin, Phone, CheckCircle2, Printer, Truck, MessageCircle, ExternalLink, ShieldCheck, XCircle, Calendar } from 'lucide-react';
 import { Order } from '../../types/index.ts';
 import { formatRWF, formatDate } from '../../utils/formatters.ts';
 import { useApp } from '../../context/AppContext.tsx';
 import { generateWhatsAppCustomerTrackingUrl } from '../../services/visitorTracking.ts';
-import { getFirestoreOrderById } from '../../services/firestoreSync.ts';
+import {
+  getFirestoreOrderById,
+  verifyManualPaymentInFirestore,
+  confirmCodPaymentInFirestore
+} from '../../services/firestoreSync.ts';
+import { buildGoogleMapsPinLink } from '../../data/rwandaLocations.ts';
 
 interface OrderDetailsModalProps {
   orderId: string;
@@ -19,7 +24,7 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
   onUpdated,
   onPrintReceipt
 }) => {
-  const { updateOrderStatus } = useApp();
+  const { updateOrderStatus, authToken } = useApp();
   const [order, setOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
@@ -30,17 +35,12 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
     (async () => {
       setLoading(true);
       try {
-        const res = await fetch(`/api/orders/${orderId}`).catch(() => null);
-        if (res && res.ok && active) {
-          setOrder(await res.json());
-          return;
-        }
         const fsOrder = await getFirestoreOrderById(orderId);
         if (fsOrder && active) {
           setOrder(fsOrder);
         }
       } catch {
-        // Ignore fetch error
+        // Ignore lookup error
       } finally {
         if (active) setLoading(false);
       }
@@ -71,6 +71,55 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
         : prev
     );
     onUpdated();
+  };
+
+  const handleVerifyManualMomo = async (action: 'approve' | 'reject') => {
+    if (!order || !authToken) return;
+    setError('');
+    setUpdating(true);
+    try {
+      await verifyManualPaymentInFirestore(order.id, action);
+      setOrder((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: action === 'approve' ? 'PAID' : 'PAYMENT_REJECTED',
+              payment_status: action === 'approve' ? 'paid' : 'pending',
+              order_status: action === 'approve' ? 'processing' : 'pending'
+            }
+          : prev
+      );
+      onUpdated();
+    } catch (err: any) {
+      setError(err.message || 'Verification failed');
+    } finally {
+      setUpdating(false);
+    }
+  };
+
+  const handleConfirmCod = async () => {
+    if (!order || !authToken) return;
+    setError('');
+    setUpdating(true);
+    try {
+      await confirmCodPaymentInFirestore(order.id);
+      setOrder((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: 'PAID',
+              payment_status: 'paid',
+              order_status: 'completed',
+              tracking_stage: 'delivered'
+            }
+          : prev
+      );
+      onUpdated();
+    } catch (err: any) {
+      setError(err.message || 'Failed to confirm COD');
+    } finally {
+      setUpdating(false);
+    }
   };
 
   return (
@@ -116,9 +165,35 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                   <span>{order.delivery_address}</span>
                 </div>
                 <div className="text-slate-400">
-                  District: <strong className="text-slate-200">{order.district}</strong> · Type:{' '}
-                  <span className="capitalize">{order.order_type.replace('_', ' ')}</span>
+                  District: <strong className="text-slate-200">{order.district}</strong>
+                  {order.sector ? (
+                    <> · Sector: <strong className="text-slate-200">{order.sector}</strong></>
+                  ) : null}
+                  {' '}· Type: <span className="capitalize">{order.order_type.replace('_', ' ')}</span>
                 </div>
+                {(order.maps_link || buildGoogleMapsPinLink(order.latitude ?? order.delivery_lat, order.longitude ?? order.delivery_lng)) && (
+                  <a
+                    href={order.maps_link || buildGoogleMapsPinLink(order.latitude ?? order.delivery_lat, order.longitude ?? order.delivery_lng) || '#'}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[#E5890A] hover:underline"
+                  >
+                    <ExternalLink className="w-3 h-3" />
+                    <span>Open Customer Pin on Google Maps</span>
+                  </a>
+                )}
+                {order.delivery_vehicle && (
+                  <div className="text-[11px] text-slate-300 flex items-center gap-1.5">
+                    <Truck className="w-3.5 h-3.5 text-sky-400" />
+                    <span>Vehicle: <strong>{order.delivery_vehicle}</strong></span>
+                  </div>
+                )}
+                {order.delivery_date && (
+                  <div className="text-[11px] text-emerald-300 flex items-center gap-1.5">
+                    <Calendar className="w-3.5 h-3.5" />
+                    <span>Booked Delivery Date: <strong>{order.delivery_date}</strong></span>
+                  </div>
+                )}
                 {order.notes && <div className="text-slate-400 italic">"{order.notes}"</div>}
               </div>
             </div>
@@ -159,11 +234,54 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                   Order Total: <strong className="text-base font-mono text-[#E5890A] ml-1">{formatRWF(order.total_amount)}</strong>
                 </div>
                 <div className="text-[11px] text-slate-400">
-                  Method: <strong className="uppercase text-slate-200">{order.payment_method}</strong> · Delivery Fee: {formatRWF(order.delivery_fee)}
+                  Method: <strong className="uppercase text-slate-200">{order.payment_method}</strong> · Workflow:{' '}
+                  <strong className="text-white">{order.status || order.payment_status.toUpperCase()}</strong> · Delivery Fee: {formatRWF(order.delivery_fee)}
+                  {Number(order.heavy_fee) > 0 ? ` (incl. Heavy/Tier ${formatRWF(Number(order.heavy_fee))})` : ''}
                 </div>
+                {order.transaction_id && (
+                  <div className="text-[11px] font-mono text-amber-300">
+                    Manual MoMo Tx ID: <strong>{order.transaction_id}</strong>
+                    {order.payment_phone ? ` (Phone: ${order.payment_phone})` : ''}
+                  </div>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                {String(order.status || '').toUpperCase() === 'PENDING_VERIFICATION' && (
+                  <>
+                    <button
+                      type="button"
+                      disabled={updating}
+                      onClick={() => handleVerifyManualMomo('approve')}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <ShieldCheck className="w-3.5 h-3.5" />
+                      <span>Approve MoMo Paid</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={updating}
+                      onClick={() => handleVerifyManualMomo('reject')}
+                      className="px-3 py-1.5 rounded-lg bg-rose-900 hover:bg-rose-800 text-rose-100 font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <XCircle className="w-3.5 h-3.5" />
+                      <span>Reject Tx</span>
+                    </button>
+                  </>
+                )}
+
+                {String(order.status || '').toUpperCase() === 'COD_PENDING' && (
+                  <button
+                    type="button"
+                    disabled={updating}
+                    onClick={handleConfirmCod}
+                    className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Confirm COD Collected</span>
+                  </button>
+                )}
+
                 {order.order_status !== 'completed' && order.order_status !== 'returned' && order.order_status !== 'cancelled' && (
                   <button
                     type="button"

@@ -57,7 +57,7 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
 
   if (!isStaffModalOpen) return null;
 
-  // Customer Google Sign-In (Admin login uses Admin Username & Password)
+  // Google Sign-In (preserves verified Firestore role for admins, managers, staff, or customers)
   const handleGoogleSignIn = async () => {
     setError('');
     setSuccessMsg('');
@@ -67,25 +67,32 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
     try {
       const res = await signInWithGoogle();
       if (res.success && res.user) {
-        const customerUser = { ...res.user, role: 'customer' as Role };
-        loginStaff(customerUser, '');
-        setSuccessMsg(`Welcome, ${customerUser.fullName || customerUser.email}!`);
+        loginStaff(res.user, res.token || '');
+        setSuccessMsg(`Welcome, ${res.user.fullName || res.user.email}!`);
         setTimeout(() => {
           setIsStaffModalOpen(false);
-        }, 600);
+          if (res.user && res.user.role !== 'customer') {
+            onOpenDashboard();
+          }
+        }, 500);
         return;
       }
 
       if (res.isUnauthorizedDomain || res.error?.includes('unauthorized-domain') || res.error?.includes('Domain')) {
-        setError('Google sign-in popup is not authorized on this preview domain. Please sign in with your username/email and password below.');
+        setShowFirebaseConsoleHelp(true);
+        setError('Google sign-in popup is not authorized on this domain yet. Add it in Firebase Console → Authentication → Settings → Authorized domains.');
         return;
       }
 
+      if (res.isFirebaseConsoleInstructionNeeded) {
+        setShowFirebaseConsoleHelp(true);
+      }
       setError(res.error || 'Failed to sign in with Google.');
     } catch (err: any) {
       const msg = err?.message || String(err);
       if (msg.includes('unauthorized-domain')) {
-        setError('Google sign-in popup is not authorized on this preview domain. Please sign in with your username/email and password below.');
+        setShowFirebaseConsoleHelp(true);
+        setError('Google sign-in popup is not authorized on this domain yet.');
       } else {
         setError(msg);
       }
@@ -94,7 +101,7 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
     }
   };
 
-  // Handle Sign In with Username or Email & Password
+  // Handle Sign In with Firebase Email & Password
   const handleEmailSignIn = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
@@ -103,37 +110,41 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
     setLoading(true);
 
     try {
-      const cleanIdentifier = email.trim();
+      const cleanEmail = email.trim().toLowerCase();
+      if (!cleanEmail.includes('@')) {
+        setError('Please enter a valid email address.');
+        return;
+      }
 
-      // Try server credential verification first (supports admin username e.g. wamamaye + password)
-      const serverRes = await loginWithCredentials(cleanIdentifier, password);
-      if (serverRes.success && serverRes.user) {
-        setSuccessMsg(`Welcome back, ${serverRes.user.fullName || serverRes.user.username}!`);
+      const res = await loginWithCredentials(cleanEmail, password);
+      if (res.success && res.user) {
+        setSuccessMsg(`Welcome back, ${res.user.fullName || res.user.email}!`);
         setTimeout(() => {
           setIsStaffModalOpen(false);
-          onOpenDashboard();
+          if (res.user && res.user.role !== 'customer') {
+            onOpenDashboard();
+          }
         }, 500);
         return;
       }
 
-      if (cleanIdentifier.includes('@')) {
-        const res = await signInUserWithEmail(cleanIdentifier.toLowerCase(), password);
-        if (res.success && res.user) {
-          const customerUser = { ...res.user, role: 'customer' as Role };
-          loginStaff(customerUser, '');
-          setSuccessMsg(`Welcome back, ${customerUser.fullName || customerUser.email}!`);
-          setTimeout(() => {
-            setIsStaffModalOpen(false);
-          }, 600);
-          return;
-        }
-        if (res.isFirebaseConsoleInstructionNeeded) {
-          setShowFirebaseConsoleHelp(true);
-        }
-        setError(res.error || serverRes.error || 'Invalid credentials. Please check your username/email and password.');
-      } else {
-        setError(serverRes.error || 'Invalid username or password.');
+      const fbRes = await signInUserWithEmail(cleanEmail, password);
+      if (fbRes.success && fbRes.user) {
+        loginStaff(fbRes.user, fbRes.token || '');
+        setSuccessMsg(`Welcome back, ${fbRes.user.fullName || fbRes.user.email}!`);
+        setTimeout(() => {
+          setIsStaffModalOpen(false);
+          if (fbRes.user && fbRes.user.role !== 'customer') {
+            onOpenDashboard();
+          }
+        }, 500);
+        return;
       }
+
+      if (fbRes.isFirebaseConsoleInstructionNeeded) {
+        setShowFirebaseConsoleHelp(true);
+      }
+      setError(fbRes.error || res.error || 'Invalid email or password.');
     } catch (err: any) {
       setError(err.message || 'An unexpected error occurred during sign in.');
     } finally {
@@ -166,7 +177,7 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
       const res = await registerUserWithEmail(fullName, email, password, phone, 'customer');
 
       if (res.success && res.user) {
-        loginStaff(res.user, '');
+        loginStaff(res.user, res.token || '');
         setSuccessMsg(`Account created successfully! Welcome, ${res.user.fullName}`);
         setTimeout(() => {
           setIsStaffModalOpen(false);
@@ -379,14 +390,14 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
                     d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
                   />
                 </svg>
-                <span>Continue with Google (Customer)</span>
+                <span>Continue with Google</span>
               </button>
             </div>
 
             <div className="relative flex items-center justify-center my-2">
               <div className="border-t border-[#1E2E48] w-full" />
               <span className="bg-[#0D1524] px-3 text-[10px] text-slate-400 uppercase tracking-wider shrink-0 font-semibold">
-                Or with Username, Email & Password
+                Or with Email &amp; Password
               </span>
             </div>
 
@@ -456,7 +467,7 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
                   <li>Click <strong>Save</strong></li>
                 </ol>
                 <a
-                  href="https://console.firebase.google.com/project/atlasstore-6fcc0/authentication/providers"
+                  href="https://console.firebase.google.com/project/wamamaye-a864f/authentication/providers"
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 text-[11px] text-amber-300 underline font-bold mt-1"
@@ -471,15 +482,15 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
             {activeTab === 'signin' && (
               <form onSubmit={handleEmailSignIn} className="space-y-3.5 text-xs">
                 <div>
-                  <label className="block text-slate-300 font-semibold mb-1">Username or Email</label>
+                  <label className="block text-slate-300 font-semibold mb-1">Email Address</label>
                   <div className="relative">
                     <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
                     <input
-                      type="text"
+                      type="email"
                       required
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
-                      placeholder="Enter username or email"
+                      placeholder="you@example.com"
                       className="w-full pl-9 pr-3 py-2 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
                     />
                   </div>

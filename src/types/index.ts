@@ -75,8 +75,83 @@ export interface Product {
   is_active: number;
   image_url: string;
   gallery_images?: string[];
+  weight_kg?: number;
+  delivery_category?: DeliveryCategoryMode;
+  delivery_vehicle_override?: string | null;
   created_at: string;
   updated_at: string;
+}
+
+export type DeliveryCategoryKey = 'light' | 'medium' | 'heavy' | 'very_heavy';
+export type DeliveryCategoryMode = 'auto' | DeliveryCategoryKey;
+
+export interface ShipmentPlanItem {
+  shipmentIndex: number;
+  vehicle: string;
+  category: DeliveryCategoryKey;
+  totalWeightKg: number;
+  items: Array<{
+    product_id: string;
+    product_name: string;
+    quantity: number;
+    weight_kg: number;
+    category: DeliveryCategoryKey;
+  }>;
+  note: string;
+}
+
+export interface DeliveryCalculationResult {
+  isOutsideKigali: boolean;
+  outsideKigaliReason?: string;
+  district: string;
+  sector: string;
+  baseFee: number;
+  weightFee: number;
+  totalDeliveryFee: number;
+  totalWeightKg: number;
+  category: DeliveryCategoryKey;
+  assignedVehicle: string;
+  deliveryMessage: string;
+  requiresDateBooking: boolean;
+  showDateCalendar: boolean;
+  isSameDay: boolean;
+  shipments: ShipmentPlanItem[];
+  splitRequired: boolean;
+}
+
+export interface DeliveryTierRule {
+  maxWeightKg?: number;
+  additionalFee: number;
+  vehicle: string;
+  message: string;
+}
+
+export interface CheckoutDeliveryConfig {
+  baseFees: {
+    Nyarugenge: number;
+    Gasabo: number;
+    Kicukiro: number;
+    [district: string]: number;
+  };
+  tiers: {
+    light: DeliveryTierRule & { maxWeightKg: number };
+    medium: DeliveryTierRule & { maxWeightKg: number };
+    heavy: DeliveryTierRule & { maxWeightKg: number };
+    very_heavy: DeliveryTierRule;
+  };
+  locations: {
+    Nyarugenge: string[];
+    Gasabo: string[];
+    Kicukiro: string[];
+    'Outside Kigali': string[];
+    [district: string]: string[];
+  };
+  codEnabled: boolean;
+  manualMomoNumber: string;
+  ussdPrefix: string;
+  whatsappNumber: string;
+  availableDates: string[];
+  blockedDates: string[];
 }
 
 export interface InventoryMovement {
@@ -128,17 +203,37 @@ export interface Order {
   village?: string;
   delivery_lat?: number;
   delivery_lng?: number;
+  latitude?: number | null;
+  longitude?: number | null;
+  maps_link?: string | null;
+  street?: string;
+  landmark?: string;
+  address?: string;
+  city?: string;
+  full_name?: string;
+  phone?: string;
   distance_km?: number;
   order_type: 'in_store' | 'online_delivery';
   payment_method: 'cash' | 'momo' | 'airtel' | 'bank_transfer' | 'card';
+  payment_mode?: 'gateway' | 'manual' | 'cod' | 'whatsapp_quote' | string;
+  payment_phone?: string | null;
+  transaction_id?: string | null;
+  payment_reference?: string | null;
   payment_status: 'pending' | 'partial' | 'paid' | 'refunded';
   order_status: 'pending' | 'processing' | 'completed' | 'cancelled' | 'returned';
+  status?: string;
+  delivery_status?: string;
   subtotal: number;
   discount_amount: number;
   delivery_fee: number;
+  heavy_fee?: number;
   tax_amount: number;
   total_amount: number;
   amount_paid: number;
+  delivery_vehicle?: string;
+  delivery_date?: string | null;
+  shipment_plan?: ShipmentPlanItem[];
+  idempotency_key?: string | null;
   notes?: string;
   tracking_stage?: 'order_placed' | 'pending' | 'confirmed' | 'preparing' | 'out_for_delivery' | 'delivered' | 'cancelled';
   tracking_notes?: string;
@@ -305,6 +400,12 @@ export interface BusinessSettings {
   feature_4_title?: string;
   feature_4_sub?: string;
   admin_emails?: string;
+  cod_enabled?: string;
+  checkout_delivery_config_json?: string;
+  checkout_locations_json?: string;
+  ussd_prefix?: string;
+  available_delivery_dates_json?: string;
+  blocked_delivery_dates_json?: string;
   [key: string]: string | undefined;
 }
 

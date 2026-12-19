@@ -34,6 +34,9 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, onClos
   const [imageUrl, setImageUrl] = useState('/assets/images/prod_electric_cooker_1792663327882.jpg');
   const [uploadingImage, setUploadingImage] = useState(false);
   const [isFeatured, setIsFeatured] = useState(false);
+  const [weightKg, setWeightKg] = useState('1');
+  const [deliveryCategory, setDeliveryCategory] = useState<'auto' | 'light' | 'medium' | 'heavy' | 'very_heavy'>('auto');
+  const [vehicleOverride, setVehicleOverride] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [isSuccess, setIsSuccess] = useState(false);
@@ -142,67 +145,49 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, onClos
         min_stock_level: Number(minStockLevel) || 3,
         description: description.trim() || `${name.trim()} - genuine quality equipment with warranty and immediate Kigali dispatch.`,
         image_url: imageUrl,
-        is_featured: isFeatured ? 1 : 0
+        is_featured: isFeatured ? 1 : 0,
+        weight_kg: Math.max(0.1, Number(weightKg) || 1),
+        delivery_category: deliveryCategory,
+        delivery_vehicle_override: vehicleOverride.trim() || null
       };
 
-      const res = authToken.startsWith('cloud-session-')
-        ? null
-        : await fetch('/api/products', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${authToken}`
-            },
-            body: JSON.stringify(prodPayload)
-          }).catch(() => null);
+      const now = new Date().toISOString();
+      const catObj = categories.find((c) => c.id === categoryId);
+      const saved = await saveProductToFirestore({
+        id: `prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name: prodPayload.name,
+        sku: prodPayload.sku,
+        barcode: prodPayload.barcode,
+        brand: prodPayload.brand,
+        category_id: categoryId,
+        category_name: catObj?.name || 'Appliances',
+        store_id: prodPayload.store_id,
+        purchase_cost: prodPayload.purchase_cost,
+        selling_price: prodPayload.selling_price,
+        stock_quantity: prodPayload.initial_stock,
+        min_stock_level: prodPayload.min_stock_level,
+        description: prodPayload.description,
+        image_url: prodPayload.image_url,
+        gallery_images: prodPayload.image_url ? [prodPayload.image_url] : [],
+        is_featured: prodPayload.is_featured,
+        is_active: 1,
+        weight_kg: prodPayload.weight_kg,
+        delivery_category: prodPayload.delivery_category,
+        delivery_vehicle_override: prodPayload.delivery_vehicle_override,
+        created_at: now,
+        updated_at: now
+      });
 
-      if (!res || res.status === 404) {
-        const now = new Date().toISOString();
-        const catObj = categories.find((c) => c.id === categoryId);
-        const cloudProd: any = {
-          id: `prod-${Date.now()}`,
-          name: prodPayload.name,
-          sku: prodPayload.sku,
-          barcode: prodPayload.barcode,
-          brand: prodPayload.brand,
-          category_id: categoryId,
-          category_name: catObj?.name || 'Appliances',
-          store_id: prodPayload.store_id,
-          purchase_cost: prodPayload.purchase_cost,
-          selling_price: prodPayload.selling_price,
-          stock_quantity: prodPayload.initial_stock,
-          min_stock_level: prodPayload.min_stock_level,
-          description: prodPayload.description,
-          image_url: prodPayload.image_url,
-          is_featured: prodPayload.is_featured,
-          is_active: 1,
-          created_at: now,
-          updated_at: now
-        };
-        await saveProductToFirestore(cloudProd);
-        saveAuditLogToFirestore({
-          id: `aud-${Date.now()}`,
-          user_id: 'usr-wamamaye',
-          user_name: 'Admin',
-          action: 'CREATE_PRODUCT',
-          entity_type: 'products',
-          entity_id: cloudProd.id,
-          details: `Added product: ${cloudProd.name} (${cloudProd.sku})`,
-          created_at: now
-        }).catch(() => {});
-        await refreshData();
-        setIsSuccess(true);
-        return;
-      }
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to add product');
-      }
-
-      if (data.product) {
-        saveProductToFirestore(data.product).catch((e) => console.warn('Firestore product save:', e));
-      }
+      saveAuditLogToFirestore({
+        id: `aud-${Date.now()}`,
+        user_id: currentUser?.id || 'admin',
+        user_name: currentUser?.fullName || 'Admin',
+        action: 'CREATE_PRODUCT',
+        entity_type: 'products',
+        entity_id: saved.id,
+        details: `Added product: ${saved.name} (${saved.sku})`,
+        created_at: now
+      }).catch(() => {});
 
       await refreshData();
       setIsSuccess(true);
@@ -461,6 +446,53 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, onClos
                   placeholder="3"
                   className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500 font-mono"
                 />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div>
+                <label className="block text-slate-700 font-bold mb-1">
+                  Product Weight (kg)
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min="0.1"
+                  value={weightKg}
+                  onChange={(e) => setWeightKg(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-slate-700 font-bold mb-1">
+                  Delivery Size Tier
+                </label>
+                <select
+                  value={deliveryCategory}
+                  onChange={(e) => setDeliveryCategory(e.target.value as any)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white"
+                >
+                  <option value="auto">Auto (By Weight kg)</option>
+                  <option value="light">Light (0–5 kg · Motorcycle)</option>
+                  <option value="medium">Medium (&gt;5–20 kg · Motorcycle)</option>
+                  <option value="heavy">Heavy (&gt;20–100 kg · Pickup 3-Wheeler)</option>
+                  <option value="very_heavy">Very Heavy (&gt;100 kg · 2x Pickup)</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-slate-700 font-bold mb-1">
+                  Vehicle Override (Optional)
+                </label>
+                <select
+                  value={vehicleOverride}
+                  onChange={(e) => setVehicleOverride(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 bg-white"
+                >
+                  <option value="">Automatic Vehicle Assignment</option>
+                  <option value="Motorcycle">Motorcycle (Light/Medium only)</option>
+                  <option value="Pickup Three-Wheeler + 2 Helpers">Pickup Three-Wheeler + 2 Helpers</option>
+                  <option value="2x Pickup Three-Wheeler + 3 Helpers">2x Pickup Three-Wheeler + 3 Helpers</option>
+                </select>
               </div>
             </div>
 

@@ -14,7 +14,10 @@ import {
   BellRing,
   RefreshCw,
   XCircle,
-  Save
+  Save,
+  ExternalLink,
+  ShieldCheck,
+  Calendar
 } from 'lucide-react';
 import { Order } from '../../types/index.ts';
 import { formatRWF, formatDate } from '../../utils/formatters.ts';
@@ -24,6 +27,11 @@ import {
   generateWhatsAppOrderAlertUrl,
   requestWebNotificationPermission
 } from '../../services/visitorTracking.ts';
+import { buildGoogleMapsPinLink } from '../../data/rwandaLocations.ts';
+import {
+  verifyManualPaymentInFirestore,
+  confirmCodPaymentInFirestore
+} from '../../services/firestoreSync.ts';
 
 interface ClientOrderTrackerTabProps {
   orders: Order[];
@@ -65,6 +73,7 @@ export const ClientOrderTrackerTab: React.FC<ClientOrderTrackerTabProps> = ({
 }) => {
   const {
     updateOrderStatus,
+    authToken,
     settings,
     unreadOrderNotifCount,
     markOrderNotificationsRead
@@ -152,6 +161,38 @@ export const ClientOrderTrackerTab: React.FC<ClientOrderTrackerTabProps> = ({
     setNotifPerm(perm);
     if (perm === 'granted') {
       onNotifySuccess('Desktop web notifications enabled! You will get an instant pop-up on every new order.');
+    }
+  };
+
+  const handleQuickVerifyMomo = async (ord: Order, action: 'approve' | 'reject') => {
+    if (!authToken) return;
+    setSavingId(ord.id);
+    try {
+      await verifyManualPaymentInFirestore(ord.id, action);
+      onNotifySuccess(
+        action === 'approve'
+          ? `Verified Manual MoMo for ${ord.order_number}!`
+          : `Rejected Manual MoMo for ${ord.order_number}.`
+      );
+      await onRefreshOrders();
+    } catch (err: any) {
+      onNotifyError(err.message || 'Verification action failed');
+    } finally {
+      setSavingId(null);
+    }
+  };
+
+  const handleQuickConfirmCod = async (ord: Order) => {
+    if (!authToken) return;
+    setSavingId(ord.id);
+    try {
+      await confirmCodPaymentInFirestore(ord.id);
+      onNotifySuccess(`COD payment collected & confirmed for ${ord.order_number}!`);
+      await onRefreshOrders();
+    } catch (err: any) {
+      onNotifyError(err.message || 'COD confirm failed');
+    } finally {
+      setSavingId(null);
     }
   };
 
@@ -323,7 +364,7 @@ export const ClientOrderTrackerTab: React.FC<ClientOrderTrackerTabProps> = ({
                           : 'bg-amber-950 text-amber-300 border-amber-800'
                       }`}
                     >
-                      {ord.payment_method.toUpperCase()} · {ord.payment_status}
+                      {ord.payment_method.toUpperCase()} · {ord.status || ord.payment_status}
                     </span>
                     <span className="text-[11px] text-slate-400 flex items-center gap-1">
                       <Clock className="w-3 h-3" />
@@ -381,8 +422,22 @@ export const ClientOrderTrackerTab: React.FC<ClientOrderTrackerTabProps> = ({
                     </div>
                     <div className="text-slate-300 flex items-start gap-1.5">
                       <MapPin className="w-3.5 h-3.5 text-[#E5890A] shrink-0 mt-0.5" />
-                      <span>{ord.delivery_address || 'In-Store / Kigali'}</span>
+                      <span>
+                        {ord.delivery_address || 'In-Store / Kigali'}
+                        {ord.sector ? ` (${ord.district} · ${ord.sector})` : ''}
+                      </span>
                     </div>
+                    {(ord.maps_link || buildGoogleMapsPinLink(ord.latitude ?? ord.delivery_lat, ord.longitude ?? ord.delivery_lng)) && (
+                      <a
+                        href={ord.maps_link || buildGoogleMapsPinLink(ord.latitude ?? ord.delivery_lat, ord.longitude ?? ord.delivery_lng) || '#'}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#E5890A] hover:underline"
+                      >
+                        <ExternalLink className="w-3 h-3" />
+                        <span>View Google Maps Pin</span>
+                      </a>
+                    )}
                   </div>
 
                   <div className="p-3.5 rounded-xl bg-[#080E1A] border border-[#19273D] space-y-1.5">
@@ -401,6 +456,54 @@ export const ClientOrderTrackerTab: React.FC<ClientOrderTrackerTabProps> = ({
                         <> · Discount: <span className="font-mono text-emerald-400">-{formatRWF(ord.discount_amount)}</span></>
                       )}
                     </div>
+                    {ord.delivery_vehicle && (
+                      <div className="text-[11px] text-sky-300 flex items-center gap-1">
+                        <Truck className="w-3 h-3" />
+                        <span>Vehicle: {ord.delivery_vehicle}</span>
+                        {ord.delivery_date ? (
+                          <span className="ml-2 inline-flex items-center gap-1 text-emerald-300">
+                            <Calendar className="w-3 h-3" /> {ord.delivery_date}
+                          </span>
+                        ) : null}
+                      </div>
+                    )}
+                    {ord.transaction_id && (
+                      <div className="text-[11px] font-mono text-amber-300">
+                        Manual MoMo Tx ID: <strong>{ord.transaction_id}</strong>
+                      </div>
+                    )}
+                    {String(ord.status || '').toUpperCase() === 'PENDING_VERIFICATION' && (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        <button
+                          type="button"
+                          disabled={savingId === ord.id}
+                          onClick={() => handleQuickVerifyMomo(ord, 'approve')}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <ShieldCheck className="w-3 h-3" /> Verify &amp; Mark Paid
+                        </button>
+                        <button
+                          type="button"
+                          disabled={savingId === ord.id}
+                          onClick={() => handleQuickVerifyMomo(ord, 'reject')}
+                          className="px-2.5 py-1 rounded-lg bg-rose-900 hover:bg-rose-800 text-rose-100 font-bold text-[11px] cursor-pointer"
+                        >
+                          Reject Tx
+                        </button>
+                      </div>
+                    )}
+                    {String(ord.status || '').toUpperCase() === 'COD_PENDING' && (
+                      <div className="pt-1">
+                        <button
+                          type="button"
+                          disabled={savingId === ord.id}
+                          onClick={() => handleQuickConfirmCod(ord)}
+                          className="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <CheckCircle2 className="w-3 h-3" /> Confirm COD Collected
+                        </button>
+                      </div>
+                    )}
                     {ord.notes && (
                       <div className="text-[11px] text-slate-400 italic">Note: {ord.notes}</div>
                     )}

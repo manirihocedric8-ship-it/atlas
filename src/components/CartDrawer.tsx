@@ -1,13 +1,33 @@
-import React, { useState } from 'react';
-import { X, Trash2, ShoppingBag, ArrowRight, ShieldCheck, CheckCircle2, AlertCircle } from 'lucide-react';
-import { useApp } from '../context/AppContext.tsx';
-import { formatRWF, validateRwandaPhone } from '../utils/formatters.ts';
+import React, { useMemo, useState, useRef } from 'react';
 import {
-  saveOrderToFirestore,
-  saveProductToFirestore,
+  X,
+  Trash2,
+  ShoppingBag,
+  ArrowRight,
+  AlertCircle,
+  ArrowLeft
+} from 'lucide-react';
+import { useApp } from '../context/AppContext.tsx';
+import { formatRWF } from '../utils/formatters.ts';
+import {
+  createOrderInFirestore,
   saveAuditLogToFirestore
 } from '../services/firestoreSync.ts';
-import { syncCheckoutToBrowserSupabase } from '../services/supabaseClient.ts';
+import {
+  calculateCartDeliveryForItems,
+  getCheckoutDeliveryConfig,
+  validateRwandanMobile
+} from '../utils/deliveryCalculator.ts';
+import { DeliveryCalculationResult } from '../types/index.ts';
+import { CheckoutProgress } from './checkout/CheckoutProgress.tsx';
+import { StepAddress } from './checkout/StepAddress.tsx';
+import { StepPayment } from './checkout/StepPayment.tsx';
+import { StepSummary } from './checkout/StepSummary.tsx';
+import {
+  CheckoutFormState,
+  CheckoutStepNumber,
+  createInitialCheckoutState
+} from './checkout/types.ts';
 
 export const CartDrawer: React.FC = () => {
   const {
@@ -27,24 +47,55 @@ export const CartDrawer: React.FC = () => {
     t
   } = useApp();
 
-  const [step, setStep] = useState<'cart' | 'checkout'>('cart');
-  const [customerName, setCustomerName] = useState(currentUser?.fullName || '');
-  const [customerPhone, setCustomerPhone] = useState(currentUser?.phone || '');
-  const [customerEmail, setCustomerEmail] = useState(currentUser?.email || '');
-  const [deliveryAddress, setDeliveryAddress] = useState('');
-  const [district, setDistrict] = useState('Gasabo');
-  const [paymentMethod, setPaymentMethod] = useState<'momo' | 'airtel' | 'bank_transfer' | 'cash'>('momo');
+  const checkoutConfig = useMemo(() => getCheckoutDeliveryConfig(settings), [settings]);
+
+  const [viewMode, setViewMode] = useState<'cart' | 'checkout'>('cart');
+  const [checkoutStep, setCheckoutStep] = useState<CheckoutStepNumber>(1);
+  const [maxReachedStep, setMaxReachedStep] = useState<CheckoutStepNumber>(1);
+
+  const [form, setForm] = useState<CheckoutFormState>(() =>
+    createInitialCheckoutState({
+      fullName: currentUser?.fullName || '',
+      phone: currentUser?.phone || '',
+      email: currentUser?.email || '',
+      defaultSectorNyarugenge: checkoutConfig.locations.Nyarugenge[0] || 'Nyarugenge'
+    })
+  );
+
   const [promoCodeInput, setPromoCodeInput] = useState('');
   const [appliedPromo, setAppliedPromo] = useState<{ code: string; percent: number } | null>(null);
   const [promoError, setPromoError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const idempotencyKeyRef = useRef<string>(
+    `idem-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+  );
 
   if (!isCartOpen) return null;
 
-  const deliveryFee = district === 'pickup' ? 0 : (district === 'Upcountry' ? Number(settings.delivery_fee_upcountry) || 6000 : Number(settings.delivery_fee_kigali) || 2500);
   const discountAmount = appliedPromo ? Math.round((cartTotal * appliedPromo.percent) / 100) : 0;
-  const grandTotal = Math.max(0, cartTotal - discountAmount + deliveryFee);
+
+  // Live Kigali estimate for Step 1 & Step 2 displays
+  const estimatedCalc = calculateCartDeliveryForItems(cart, {
+    district: form.district,
+    sector: form.sector,
+    latitude: form.latitude,
+    longitude: form.longitude,
+    geocodeMetadata: form.geocodeMetadata,
+    config: checkoutConfig
+  });
+  const estimatedTotalRwf = estimatedCalc.isOutsideKigali
+    ? Math.max(0, cartTotal - discountAmount)
+    : Math.max(0, cartTotal - discountAmount + estimatedCalc.totalDeliveryFee);
+
+  const productSummary = cart
+    .map((c) => (c.quantity > 1 ? `${c.product.name} (x${c.quantity})` : c.product.name))
+    .join(', ');
+
+  const patchForm = (patch: Partial<CheckoutFormState>) => {
+    setErrorMsg('');
+    setForm((prev) => ({ ...prev, ...patch }));
+  };
 
   const handleApplyPromo = () => {
     setPromoError('');
@@ -59,172 +110,136 @@ export const CartDrawer: React.FC = () => {
     }
   };
 
-  const handleCheckoutSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const goToStep = (next: CheckoutStepNumber) => {
+    setErrorMsg('');
+    setCheckoutStep(next);
+    setMaxReachedStep((prev) => (next > prev ? next : prev));
+  };
+
+  const handleConfirmOrder = async (
+    calculation: DeliveryCalculationResult,
+    isOutsideWhatsappSave: boolean
+  ) => {
     setErrorMsg('');
 
-    if (!customerName.trim()) {
-      setErrorMsg('Please enter your full name.');
+    const phoneCheck = validateRwandanMobile(form.phone);
+    if (!form.fullName.trim() || !phoneCheck.valid) {
+      setErrorMsg('Please provide a valid customer full name and Rwandan phone number.');
+      goToStep(1);
       return;
     }
-    if (!customerPhone.trim() || !validateRwandaPhone(customerPhone)) {
-      setErrorMsg('Please enter a valid Rwandan phone number (e.g. 0788123456 or +250 788 123 456).');
+
+    if (!form.street.trim() || !form.landmark.trim()) {
+      setErrorMsg('Please provide both street address and neighborhood/landmark.');
+      goToStep(1);
       return;
     }
-    if (district !== 'pickup' && !deliveryAddress.trim()) {
-      setErrorMsg('Please provide a delivery address or landmark in Rwanda.');
+
+    if (calculation.isOutsideKigali && !isOutsideWhatsappSave) {
+      setErrorMsg('Outside Kigali deliveries can only be saved for WhatsApp confirmation.');
       return;
     }
+
+    if (!calculation.isOutsideKigali && calculation.requiresDateBooking && !form.deliveryDate) {
+      setErrorMsg('Please select a delivery date for Very Heavy items.');
+      return;
+    }
+
+    const chosenPaymentMethod = isOutsideWhatsappSave
+      ? 'cash'
+      : form.paymentChoice === 'cod'
+      ? 'cash'
+      : form.paymentChoice;
+
+    const chosenPaymentMode = isOutsideWhatsappSave
+      ? 'whatsapp_quote'
+      : form.paymentChoice === 'cod'
+      ? 'cod'
+      : form.mobilePayMode;
+
+    const effectiveMomoPhone = form.useSamePhoneForMomo ? form.phone : form.momoPhone;
+    if (chosenPaymentMode === 'manual') {
+      if (!validateRwandanMobile(effectiveMomoPhone).valid) {
+        setErrorMsg('Please provide a valid Rwandan MoMo number to charge.');
+        goToStep(2);
+        return;
+      }
+      if (form.transactionId.trim().length < 4) {
+        setErrorMsg('Please enter your Mobile Money Transaction ID in Step 2.');
+        goToStep(2);
+        return;
+      }
+    }
+
+    const fullAddress = [form.street.trim(), form.landmark.trim(), form.sector, form.district, form.city]
+      .filter(Boolean)
+      .join(', ');
+
+    const expectedTotal = calculation.isOutsideKigali
+      ? Math.max(0, cartTotal - discountAmount)
+      : Math.max(0, cartTotal - discountAmount + calculation.totalDeliveryFee);
 
     try {
       setIsSubmitting(true);
-      const payload = {
-        customer_name: customerName.trim(),
-        customer_phone: customerPhone.trim(),
-        customer_email: customerEmail.trim() || undefined,
-        delivery_address:
-          district === 'pickup'
-            ? `In-Store Pickup (${settings.address || 'Kigali - Nyarugenge / Cartier Mateus, Legacy Mateus Bldg F1 Room 04'})`
-            : deliveryAddress.trim(),
-        district,
-        order_type: district === 'pickup' ? 'in_store' : 'online_delivery',
-        payment_method: paymentMethod,
+
+      const res = await createOrderInFirestore({
+        full_name: form.fullName.trim(),
+        customer_name: form.fullName.trim(),
+        phone: phoneCheck.local,
+        customer_phone: phoneCheck.local,
+        customer_email: form.email.trim() || undefined,
+        address: fullAddress,
+        delivery_address: fullAddress,
+        street: form.street.trim(),
+        landmark: form.landmark.trim(),
+        city: calculation.isOutsideKigali ? 'Rwanda' : 'Kigali',
+        district: form.district,
+        sector: form.sector,
+        latitude: form.latitude,
+        longitude: form.longitude,
+        delivery_lat: form.latitude,
+        delivery_lng: form.longitude,
+        geocode_metadata: form.geocodeMetadata,
+        order_type: 'online_delivery',
+        payment_method: chosenPaymentMethod,
+        payment_mode: chosenPaymentMode,
+        payment_phone: chosenPaymentMode === 'manual' ? validateRwandanMobile(effectiveMomoPhone).local : undefined,
+        transaction_id: chosenPaymentMode === 'manual' ? form.transactionId.trim() : undefined,
+        payment_reference: chosenPaymentMode === 'gateway' ? form.gatewayReference || undefined : undefined,
+        delivery_date: form.deliveryDate || undefined,
         discount_amount: discountAmount,
-        delivery_fee: deliveryFee,
+        delivery_fee: calculation.totalDeliveryFee,
+        idempotency_key: idempotencyKeyRef.current,
         items: cart.map((item) => ({
           product_id: item.product.id,
           product_name: item.product.name,
           quantity: item.quantity
         })),
-        checkout_date: new Date().toISOString(),
-        notes: `Online checkout order. Payment chosen: ${paymentMethod.toUpperCase()}`
-      };
+        created_by: currentUser?.fullName || 'Customer Self-Checkout',
+        notes: form.notes.trim() || `3-Step Checkout (${chosenPaymentMode})`
+      });
 
-      const res = await fetch('/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      }).catch(() => null);
+      const createdOrder = res.order;
 
-      if (!res || res.status === 404) {
-        const now = new Date().toISOString();
-        const orderId = `ord-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-        const orderNumber = `ATL-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
-        const offlineOrder: any = {
-          id: orderId,
-          order_number: orderNumber,
-          customer_name: customerName.trim(),
-          customer_phone: customerPhone.trim(),
-          customer_email: customerEmail.trim() || undefined,
-          delivery_address: payload.delivery_address,
-          district,
-          order_type: payload.order_type as 'in_store' | 'online_delivery',
-          payment_method: paymentMethod,
-          payment_status: 'pending',
-          order_status: 'pending',
-          tracking_stage: 'order_placed',
-          subtotal: cartTotal,
-          discount_amount: discountAmount,
-          delivery_fee: deliveryFee,
-          tax_amount: 0,
-          total_amount: grandTotal,
-          amount_paid: 0,
-          checkout_date: payload.checkout_date,
-          notes: payload.notes,
-          created_by: 'online_checkout',
-          created_at: now,
-          items: cart.map((item, idx) => ({
-            id: `oi-${Date.now()}-${idx}`,
-            order_id: orderId,
-            product_id: item.product.id,
-            product_name: item.product.name,
-            product_sku: item.product.sku,
-            quantity: item.quantity,
-            unit_price: item.product.selling_price,
-            unit_cost: item.product.purchase_cost,
-            total_price: item.product.selling_price * item.quantity
-          }))
-        };
+      saveAuditLogToFirestore({
+        id: `aud-${Date.now()}`,
+        user_id: currentUser?.id,
+        user_name: form.fullName.trim(),
+        action: 'CREATE_ORDER',
+        entity_type: 'orders',
+        entity_id: createdOrder.id,
+        details: `Order ${createdOrder.order_number} (${createdOrder.status || createdOrder.order_status}) placed for FRW ${expectedTotal.toLocaleString()}`,
+        created_at: new Date().toISOString()
+      }).catch(() => {});
 
-        await saveOrderToFirestore(offlineOrder);
-        syncCheckoutToBrowserSupabase(offlineOrder).catch(() => {});
-        for (const item of cart) {
-          const nextStock = Math.max(0, item.product.stock_quantity - item.quantity);
-          saveProductToFirestore({ ...item.product, stock_quantity: nextStock }).catch(() => {});
-        }
-        saveAuditLogToFirestore({
-          id: `aud-${Date.now()}`,
-          user_id: undefined,
-          user_name: customerName.trim(),
-          action: 'CREATE_ORDER',
-          entity_type: 'orders',
-          entity_id: orderId,
-          details: `Online order ${orderNumber} placed (${grandTotal.toLocaleString()} RWF)`,
-          created_at: now
-        }).catch(() => {});
-
-        setCompletedOrder(offlineOrder);
-        triggerNewOrderAlert(offlineOrder);
-        clearCart();
-        setIsCartOpen(false);
-        setStep('cart');
-        await refreshData();
-        return;
-      }
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to place order');
-      }
-
-      // Fetch the full order details for receipt & dispatch instant web/WhatsApp alerts
-      const orderRes = await fetch(`/api/orders/${data.order.id}`);
-      if (orderRes.ok) {
-        const fullOrder = await orderRes.json();
-        setCompletedOrder(fullOrder);
-        saveOrderToFirestore(fullOrder).catch((e) => console.warn('Firestore order save:', e));
-        triggerNewOrderAlert(fullOrder, data.order_notification_id);
-      } else {
-        triggerNewOrderAlert(
-          {
-            id: data.order.id,
-            order_number: data.order.order_number,
-            customer_name: customerName.trim(),
-            customer_phone: customerPhone.trim(),
-            customer_email: customerEmail.trim() || undefined,
-            delivery_address: payload.delivery_address,
-            district,
-            order_type: payload.order_type as 'in_store' | 'online_delivery',
-            payment_method: paymentMethod,
-            payment_status: data.order.payment_status,
-            order_status: data.order.order_status,
-            subtotal: cartTotal,
-            discount_amount: discountAmount,
-            delivery_fee: deliveryFee,
-            tax_amount: 0,
-            total_amount: grandTotal,
-            amount_paid: 0,
-            created_at: new Date().toISOString(),
-            items: cart.map((item, idx) => ({
-              id: `item-${idx}`,
-              order_id: data.order.id,
-              product_id: item.product.id,
-              product_name: item.product.name,
-              product_sku: item.product.sku,
-              quantity: item.quantity,
-              unit_price: item.product.selling_price,
-              unit_cost: item.product.purchase_cost,
-              total_price: item.product.selling_price * item.quantity
-            }))
-          },
-          data.order_notification_id
-        );
-      }
-
-      // Clear cart, close drawer, and refresh catalog stock!
+      setCompletedOrder(createdOrder);
+      triggerNewOrderAlert(createdOrder);
       clearCart();
+      idempotencyKeyRef.current = `idem-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       setIsCartOpen(false);
-      setStep('cart');
+      setViewMode('cart');
+      setCheckoutStep(1);
+      setMaxReachedStep(1);
       await refreshData();
     } catch (err: any) {
       setErrorMsg(err.message || 'Could not process order. Please try again.');
@@ -242,18 +257,36 @@ export const CartDrawer: React.FC = () => {
       />
 
       <div className="fixed inset-y-0 right-0 max-w-full flex pl-0 sm:pl-10">
-        <div className="w-screen max-w-md bg-white border-l border-slate-200 text-slate-900 flex flex-col shadow-2xl">
+        <div
+          className={`w-screen ${
+            viewMode === 'checkout' ? 'max-w-xl' : 'max-w-md'
+          } bg-white border-l border-slate-200 text-slate-900 flex flex-col shadow-2xl transition-all duration-200`}
+        >
           {/* Drawer Header */}
-          <div className="px-4 sm:px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-            <div className="flex items-center gap-2">
+          <div className="px-4 sm:px-6 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+            <div className="flex items-center gap-2.5">
+              {viewMode === 'checkout' && (
+                <button
+                  type="button"
+                  onClick={() => setViewMode('cart')}
+                  className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-slate-900 cursor-pointer"
+                  title="Back to Shopping Cart"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                </button>
+              )}
               <div className="w-8 h-8 rounded-lg bg-orange-600 text-white flex items-center justify-center font-bold">
                 <ShoppingBag className="w-4 h-4 text-white" />
               </div>
               <div>
                 <h2 className="text-sm font-extrabold text-slate-900">
-                  {step === 'cart' ? `${t.cart} (${cart.length})` : t.deliveryPaymentTitle}
+                  {viewMode === 'cart' ? `${t.cart} (${cart.length})` : 'Atlas Store Checkout'}
                 </h2>
-                <div className="text-[11px] text-slate-500">{t.sameDayDispatch}</div>
+                <div className="text-[11px] text-slate-500">
+                  {viewMode === 'cart'
+                    ? t.sameDayDispatch
+                    : `Step ${checkoutStep} of 3 · All prices in FRW (RWF)`}
+                </div>
               </div>
             </div>
             <button
@@ -263,6 +296,15 @@ export const CartDrawer: React.FC = () => {
               <X className="w-5 h-5" />
             </button>
           </div>
+
+          {/* 3-Step Top Progress Indicator (Visible during checkout) */}
+          {viewMode === 'checkout' && cart.length > 0 && (
+            <CheckoutProgress
+              currentStep={checkoutStep}
+              maxReachedStep={maxReachedStep}
+              onSelectStep={(s) => goToStep(s)}
+            />
+          )}
 
           {/* Drawer Body */}
           <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-4">
@@ -279,9 +321,7 @@ export const CartDrawer: React.FC = () => {
                   <ShoppingBag className="w-8 h-8" />
                 </div>
                 <h3 className="font-bold text-slate-800 text-base">{t.emptyCartTitle}</h3>
-                <p className="text-slate-500 text-xs max-w-xs mx-auto">
-                  {t.emptyCartDesc}
-                </p>
+                <p className="text-slate-500 text-xs max-w-xs mx-auto">{t.emptyCartDesc}</p>
                 <button
                   onClick={() => setIsCartOpen(false)}
                   className="px-5 py-2.5 text-xs font-bold rounded-xl bg-orange-600 text-white hover:bg-orange-700 transition-colors cursor-pointer shadow-xs"
@@ -289,8 +329,8 @@ export const CartDrawer: React.FC = () => {
                   {t.startShopping}
                 </button>
               </div>
-            ) : step === 'cart' ? (
-              /* Step 1: Cart Items List */
+            ) : viewMode === 'cart' ? (
+              /* Cart Items View */
               <div className="space-y-3">
                 {cart.map((item) => (
                   <div
@@ -305,8 +345,12 @@ export const CartDrawer: React.FC = () => {
                       />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-[10px] text-slate-400 uppercase font-mono font-medium">{item.product.sku}</div>
-                      <h4 className="text-xs font-bold text-slate-900 truncate leading-snug">{item.product.name}</h4>
+                      <div className="text-[10px] text-slate-400 uppercase font-mono font-medium">
+                        {item.product.sku}
+                      </div>
+                      <h4 className="text-xs font-bold text-slate-900 truncate leading-snug">
+                        {item.product.name}
+                      </h4>
                       <div className="text-xs font-mono font-extrabold text-orange-600 mt-1">
                         {formatRWF(item.product.selling_price)}
                       </div>
@@ -321,7 +365,9 @@ export const CartDrawer: React.FC = () => {
                         >
                           -
                         </button>
-                        <span className="px-2 font-mono font-bold text-slate-900">{item.quantity}</span>
+                        <span className="px-2 font-mono font-bold text-slate-900">
+                          {item.quantity}
+                        </span>
                         <button
                           onClick={() => updateCartQuantity(item.product.id, item.quantity + 1)}
                           className="px-2 py-0.5 text-slate-500 hover:text-slate-900 font-bold cursor-pointer"
@@ -361,208 +407,59 @@ export const CartDrawer: React.FC = () => {
                   </div>
                   {appliedPromo && (
                     <div className="text-xs text-emerald-700 mt-1.5 flex items-center justify-between bg-emerald-50 p-2 rounded-lg border border-emerald-200">
-                      <span className="font-medium">{t.discountLabel}: <strong>{appliedPromo.code}</strong> ({appliedPromo.percent}%)</span>
-                      <button onClick={() => setAppliedPromo(null)} className="text-slate-500 hover:text-slate-800 text-[11px] underline">{t.removeBtn}</button>
+                      <span className="font-medium">
+                        {t.discountLabel}: <strong>{appliedPromo.code}</strong> ({appliedPromo.percent}%)
+                      </span>
+                      <button
+                        onClick={() => setAppliedPromo(null)}
+                        className="text-slate-500 hover:text-slate-800 text-[11px] underline"
+                      >
+                        {t.removeBtn}
+                      </button>
                     </div>
                   )}
                   {promoError && <p className="text-xs text-rose-600 mt-1">{promoError}</p>}
                 </div>
               </div>
+            ) : checkoutStep === 1 ? (
+              <StepAddress
+                form={form}
+                config={checkoutConfig}
+                amountRwf={estimatedTotalRwf}
+                productSummary={productSummary}
+                onChange={patchForm}
+                onNextToPayment={() => goToStep(2)}
+                onJumpToOutsideKigaliSummary={() => goToStep(3)}
+              />
+            ) : checkoutStep === 2 ? (
+              <StepPayment
+                form={form}
+                config={checkoutConfig}
+                cart={cart}
+                discountAmount={discountAmount}
+                estimatedTotalRwf={estimatedTotalRwf}
+                onChange={patchForm}
+                onBackToAddress={() => goToStep(1)}
+                onNextToSummary={() => goToStep(3)}
+              />
             ) : (
-              /* Step 2: Customer & Delivery Details */
-              <form id="checkout-form" onSubmit={handleCheckoutSubmit} className="space-y-4 text-xs">
-                <div>
-                  <label className="block text-slate-700 font-bold mb-1">{t.fullName}</label>
-                  <input
-                    type="text"
-                    required
-                    value={customerName}
-                    onChange={(e) => setCustomerName(e.target.value)}
-                    placeholder="e.g. Eric Manzi"
-                    className="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 shadow-2xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-slate-700 font-bold mb-1">{t.phoneNumber}</label>
-                  <input
-                    type="tel"
-                    required
-                    value={customerPhone}
-                    onChange={(e) => setCustomerPhone(e.target.value)}
-                    placeholder="e.g. 0788 123 456 or +250 788 123 456"
-                    className="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 shadow-2xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-slate-700 font-bold mb-1">{t.emailOptional}</label>
-                  <input
-                    type="email"
-                    value={customerEmail}
-                    onChange={(e) => setCustomerEmail(e.target.value)}
-                    placeholder="e.g. eric.manzi@example.rw"
-                    className="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 shadow-2xs"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-slate-700 font-bold mb-1">{t.destinationDistrict}</label>
-                  <select
-                    value={district}
-                    onChange={(e) => setDistrict(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 focus:outline-none focus:border-orange-500 shadow-2xs font-medium cursor-pointer"
-                  >
-                    <option value="Gasabo">{t.districtGasabo}</option>
-                    <option value="Kicukiro">{t.districtKicukiro}</option>
-                    <option value="Nyarugenge">{t.districtNyarugenge}</option>
-                    <option value="Upcountry">{t.districtUpcountry}</option>
-                    <option value="pickup">{t.districtPickup}</option>
-                  </select>
-                </div>
-
-                {district !== 'pickup' && (
-                  <div>
-                    <label className="block text-slate-700 font-bold mb-1">{t.deliveryAddress}</label>
-                    <input
-                      type="text"
-                      required
-                      value={deliveryAddress}
-                      onChange={(e) => setDeliveryAddress(e.target.value)}
-                      placeholder="e.g. KG 9 Ave, House 42, Near RDB"
-                      className="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 shadow-2xs"
-                    />
-                  </div>
-                )}
-
-                {/* Payment Method Selection */}
-                <div>
-                  <label className="block text-slate-700 font-bold mb-2">{t.paymentOptionRwanda}</label>
-                  <div className="space-y-2">
-                    <label className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                      paymentMethod === 'momo' ? 'border-orange-500 bg-orange-50/50' : 'border-slate-200 bg-white'
-                    }`}>
-                      <input
-                        type="radio"
-                        name="paymentMethod"
-                        value="momo"
-                        checked={paymentMethod === 'momo'}
-                        onChange={() => setPaymentMethod('momo')}
-                        className="text-orange-600 mt-1"
-                      />
-                      <div className="flex-1">
-                        <div className="font-bold text-slate-900 flex items-center justify-between">
-                          <span>{t.momoPayment}</span>
-                          <span className="text-[10px] bg-yellow-100 text-yellow-800 px-1.5 py-0.5 rounded font-bold">{t.recommended}</span>
-                        </div>
-                        <div className="text-xs font-mono font-bold text-slate-900 mt-0.5">
-                          {t.payTo} <span className="text-orange-600">{settings.momo_number || '0784712373'}</span>
-                        </div>
-                        <div className="text-[11px] text-slate-600">
-                          {t.accountLabel} <strong>{settings.momo_name || 'Mwizerwa Lambert / Atlas Store Ltd'}</strong>
-                        </div>
-                        <div className="text-[10px] text-slate-500 mt-0.5 font-mono">
-                          {t.dialCode} {settings.momo_merchant_code || '*182*8*1*0784712373#'}
-                        </div>
-                      </div>
-                    </label>
-
-                    <label className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                      paymentMethod === 'airtel' ? 'border-orange-500 bg-orange-50/50' : 'border-slate-200 bg-white'
-                    }`}>
-                      <input
-                        type="radio"
-                        name="paymentMethod"
-                        value="airtel"
-                        checked={paymentMethod === 'airtel'}
-                        onChange={() => setPaymentMethod('airtel')}
-                        className="text-orange-600 mt-1"
-                      />
-                      <div className="flex-1">
-                        <div className="font-bold text-slate-900">{t.airtelPayment}</div>
-                        <div className="text-xs font-mono font-bold text-slate-900 mt-0.5">
-                          {t.payTo} <span className="text-orange-600">{settings.airtel_number || '0784712373'}</span>
-                        </div>
-                        <div className="text-[11px] text-slate-600">
-                          {t.accountLabel} <strong>{settings.airtel_name || 'Mwizerwa Lambert'}</strong>
-                        </div>
-                      </div>
-                    </label>
-
-                    <label className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                      paymentMethod === 'cash' ? 'border-orange-500 bg-orange-50/50' : 'border-slate-200 bg-white'
-                    }`}>
-                      <input
-                        type="radio"
-                        name="paymentMethod"
-                        value="cash"
-                        checked={paymentMethod === 'cash'}
-                        onChange={() => setPaymentMethod('cash')}
-                        className="text-orange-600 mt-1"
-                      />
-                      <div className="flex-1">
-                        <div className="font-bold text-slate-900">{t.cashPayment}</div>
-                        <div className="text-[11px] text-slate-500">{t.cashDeliveryDesc}</div>
-                      </div>
-                    </label>
-
-                    <label className={`flex items-start gap-3 p-3 rounded-xl border cursor-pointer transition-colors ${
-                      paymentMethod === 'bank_transfer' ? 'border-orange-500 bg-orange-50/50' : 'border-slate-200 bg-white'
-                    }`}>
-                      <input
-                        type="radio"
-                        name="paymentMethod"
-                        value="bank_transfer"
-                        checked={paymentMethod === 'bank_transfer'}
-                        onChange={() => setPaymentMethod('bank_transfer')}
-                        className="text-orange-600 mt-1"
-                      />
-                      <div className="flex-1">
-                        <div className="font-bold text-slate-900">{t.bankPayment}</div>
-                        <div className="text-[11px] text-slate-500">{settings.bank_account_info || 'BK A/C: 00045-09887766-12'}</div>
-                      </div>
-                    </label>
-                  </div>
-
-                  {/* Call Help Box */}
-                  <div className="mt-3 p-3 bg-slate-50 border border-slate-200 rounded-xl space-y-1 text-xs">
-                    <div className="font-bold text-slate-800 flex items-center justify-between">
-                      <span>{t.needAssistance}</span>
-                      <span className="text-[10px] text-emerald-600 font-bold uppercase">{t.onlineNow}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 text-slate-600 flex-wrap">
-                      <span>{t.callWhatsAppHelp}</span>
-                      <a
-                        href={`tel:+250${(settings.phone || '0784712373').replace(/^0/, '').replace(/[^0-9]/g, '')}`}
-                        className="font-mono font-bold text-orange-600 hover:underline"
-                      >
-                        {settings.phone || '0784712373'}
-                      </a>
-                      <span>/</span>
-                      <a
-                        href={`tel:+250${(settings.secondary_phone || '0787392648').replace(/^0/, '').replace(/[^0-9]/g, '')}`}
-                        className="font-mono font-bold text-orange-600 hover:underline"
-                      >
-                        {settings.secondary_phone || '0787392648'}
-                      </a>
-                    </div>
-                    <div className="flex items-center gap-1.5 text-slate-600 flex-wrap">
-                      <span>{t.supportEmail}</span>
-                      <a
-                        href={`mailto:${settings.email || 'atlasstoreltd@gmail.com'}`}
-                        className="font-mono text-slate-700 hover:underline"
-                      >
-                        {settings.email || 'atlasstoreltd@gmail.com'}
-                      </a>
-                    </div>
-                  </div>
-                </div>
-              </form>
+              <StepSummary
+                form={form}
+                config={checkoutConfig}
+                cart={cart}
+                subtotal={cartTotal}
+                discountAmount={discountAmount}
+                isSubmitting={isSubmitting}
+                onChange={patchForm}
+                onBackToAddress={() => goToStep(1)}
+                onBackToPayment={() => goToStep(2)}
+                onConfirmOrder={handleConfirmOrder}
+              />
             )}
           </div>
 
-          {/* Drawer Footer / Summary */}
-          {cart.length > 0 && (
+          {/* Drawer Footer (Cart mode only; Checkout steps render their own navigation & totals) */}
+          {cart.length > 0 && viewMode === 'cart' && (
             <div className="p-4 sm:p-6 border-t border-slate-200 bg-slate-50 space-y-3.5">
               <div className="space-y-1.5 text-xs">
                 <div className="flex justify-between text-slate-600">
@@ -571,57 +468,33 @@ export const CartDrawer: React.FC = () => {
                 </div>
                 {appliedPromo && (
                   <div className="flex justify-between text-emerald-700">
-                    <span>{t.discountLabel} ({appliedPromo.percent}%)</span>
-                    <span className="font-mono font-bold tabular-nums">-{formatRWF(discountAmount)}</span>
-                  </div>
-                )}
-                {step === 'checkout' && (
-                  <div className="flex justify-between text-slate-600">
-                    <span>{t.deliveryFee} ({district})</span>
-                    <span className="font-mono font-semibold tabular-nums">{deliveryFee === 0 ? t.inStorePickupZero : formatRWF(deliveryFee)}</span>
+                    <span>
+                      {t.discountLabel} ({appliedPromo.percent}%)
+                    </span>
+                    <span className="font-mono font-bold tabular-nums">
+                      -{formatRWF(discountAmount)}
+                    </span>
                   </div>
                 )}
                 <div className="flex justify-between text-base font-extrabold text-slate-900 pt-2 border-t border-slate-200">
-                  <span>{t.total}</span>
-                  <span className="font-mono tabular-nums text-orange-600 font-black">{formatRWF(grandTotal)}</span>
+                  <span>Products Total</span>
+                  <span className="font-mono tabular-nums text-orange-600 font-black">
+                    {formatRWF(Math.max(0, cartTotal - discountAmount))}
+                  </span>
                 </div>
               </div>
 
-              {step === 'cart' ? (
-                <button
-                  type="button"
-                  onClick={() => setStep('checkout')}
-                  className="w-full py-3.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 shadow-md cursor-pointer"
-                >
-                  <span>{t.proceedCheckout}</span>
-                  <ArrowRight className="w-4 h-4" />
-                </button>
-              ) : (
-                <div className="space-y-2">
-                  <button
-                    type="submit"
-                    form="checkout-form"
-                    disabled={isSubmitting}
-                    className="w-full py-3.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 shadow-md cursor-pointer"
-                  >
-                    {isSubmitting ? (
-                      <span>{t.recordingOrder}</span>
-                    ) : (
-                      <>
-                        <CheckCircle2 className="w-4 h-4" />
-                        <span>{t.placeOrder} ({formatRWF(grandTotal)})</span>
-                      </>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setStep('cart')}
-                    className="w-full py-2 text-xs text-slate-500 hover:text-slate-800 transition-colors font-medium cursor-pointer"
-                  >
-                    {t.backToCart}
-                  </button>
-                </div>
-              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setViewMode('checkout');
+                  setErrorMsg('');
+                }}
+                className="w-full py-3.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 shadow-md cursor-pointer"
+              >
+                <span>{t.proceedCheckout}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
             </div>
           )}
         </div>

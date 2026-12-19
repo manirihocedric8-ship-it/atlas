@@ -1,8 +1,7 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { X, Save, Upload, Image as ImageIcon, Sparkles, Link2 } from 'lucide-react';
 import { Product, Category } from '../../types/index.ts';
 import { useApp } from '../../context/AppContext.tsx';
-import { fetchProductGalleryByIdFromSupabase } from '../../services/supabaseClient.ts';
 
 interface EditProductModalProps {
   product: Product;
@@ -22,7 +21,7 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
   const [name, setName] = useState(product.name);
   const [sku, setSku] = useState(product.sku);
   const [barcode, setBarcode] = useState(product.barcode || '');
-  const [brand, setBrand] = useState(product.brand || 'Atlas');
+  const brand = product.brand || 'Atlas';
   const [categoryId, setCategoryId] = useState(product.category_id);
   const [purchaseCost, setPurchaseCost] = useState(String(product.purchase_cost));
   const [sellingPrice, setSellingPrice] = useState(String(product.selling_price));
@@ -35,21 +34,15 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
   });
   const [isFeatured, setIsFeatured] = useState(product.is_featured === 1);
   const [isActive, setIsActive] = useState(product.is_active === 1);
+  const [weightKg, setWeightKg] = useState(String(product.weight_kg ?? 1));
+  const [deliveryCategory, setDeliveryCategory] = useState<'auto' | 'light' | 'medium' | 'heavy' | 'very_heavy'>(
+    product.delivery_category || 'auto'
+  );
+  const [vehicleOverride, setVehicleOverride] = useState(product.delivery_vehicle_override || '');
   const [imageUrlInput, setImageUrlInput] = useState('');
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-
-  useEffect(() => {
-    let cancelled = false;
-    fetchProductGalleryByIdFromSupabase(product.id).then((gal) => {
-      if (cancelled || gal.length === 0) return;
-      setGalleryImages((prev) => Array.from(new Set([...prev, ...gal])).slice(0, 8));
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [product.id]);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files || []);
@@ -174,6 +167,9 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
       gallery_images: galleryImages,
       is_featured: isFeatured ? 1 : 0,
       is_active: isActive ? 1 : 0,
+      weight_kg: Math.max(0.1, Number(weightKg) || 1),
+      delivery_category: deliveryCategory,
+      delivery_vehicle_override: vehicleOverride.trim() || null,
       created_at: product.created_at
     });
     setSaving(false);
@@ -205,27 +201,15 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4 text-xs">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-slate-300 font-medium mb-1">Product Name *</label>
-              <input
-                type="text"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
-              />
-            </div>
-            <div>
-              <label className="block text-slate-300 font-medium mb-1">Brand</label>
-              <input
-                type="text"
-                required
-                value={brand}
-                onChange={(e) => setBrand(e.target.value)}
-                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
-              />
-            </div>
+          <div>
+            <label className="block text-slate-300 font-medium mb-1">Product Name *</label>
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+            />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -301,6 +285,47 @@ export const EditProductModal: React.FC<EditProductModalProps> = ({
                 onChange={(e) => setMinStockLevel(e.target.value)}
                 className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
               />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-xl bg-[#080E1A] border border-[#1E2E48]">
+            <div>
+              <label className="block text-slate-300 font-medium mb-1">Weight (kg)</label>
+              <input
+                type="number"
+                step="0.1"
+                min="0.1"
+                value={weightKg}
+                onChange={(e) => setWeightKg(e.target.value)}
+                className="w-full px-3 py-2 bg-[#0D1524] border border-[#233554] rounded-lg text-white font-mono"
+              />
+            </div>
+            <div>
+              <label className="block text-slate-300 font-medium mb-1">Delivery Category</label>
+              <select
+                value={deliveryCategory}
+                onChange={(e) => setDeliveryCategory(e.target.value as any)}
+                className="w-full px-3 py-2 bg-[#0D1524] border border-[#233554] rounded-lg text-white"
+              >
+                <option value="auto">Auto (By Weight)</option>
+                <option value="light">Light (0–5 kg)</option>
+                <option value="medium">Medium (&gt;5–20 kg)</option>
+                <option value="heavy">Heavy (&gt;20–100 kg)</option>
+                <option value="very_heavy">Very Heavy (&gt;100 kg)</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-slate-300 font-medium mb-1">Vehicle Override</label>
+              <select
+                value={vehicleOverride}
+                onChange={(e) => setVehicleOverride(e.target.value)}
+                className="w-full px-3 py-2 bg-[#0D1524] border border-[#233554] rounded-lg text-white"
+              >
+                <option value="">Auto by Category</option>
+                <option value="Motorcycle">Motorcycle</option>
+                <option value="Pickup Three-Wheeler + 2 Helpers">Pickup Three-Wheeler + 2 Helpers</option>
+                <option value="2x Pickup Three-Wheeler + 3 Helpers">2x Pickup Three-Wheeler + 3 Helpers</option>
+              </select>
             </div>
           </div>
 

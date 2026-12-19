@@ -1350,3 +1350,206 @@ export function calculateDeliveryQuote(params: {
     resolvedLng
   };
 }
+
+// ==========================================
+// 3-STEP CHECKOUT KIGALI LOCATIONS & BOUNDARY
+// ==========================================
+
+export const DEFAULT_CHECKOUT_LOCATIONS: {
+  Nyarugenge: string[];
+  Gasabo: string[];
+  Kicukiro: string[];
+  'Outside Kigali': string[];
+} = {
+  Nyarugenge: [
+    'Nyarugenge',
+    'Nyamirambo',
+    'Kimisagara',
+    'Kigali',
+    'Muhima',
+    'Gitega',
+    'Kanyinya',
+    'Mageragere'
+  ],
+  Gasabo: [
+    'Remera',
+    'Kacyiru',
+    'Kimironko',
+    'Kinyinya',
+    'Gisozi',
+    'Kimihurura',
+    'Gatsata',
+    'Jali',
+    'Bumbogo'
+  ],
+  Kicukiro: [
+    'Kicukiro',
+    'Gatenga',
+    'Kanombe',
+    'Kagarama',
+    'Niboye',
+    'Gikondo',
+    'Masaka',
+    'Gahanga'
+  ],
+  'Outside Kigali': ['Musanze', 'Rubavu', 'Huye', 'Rusizi', 'Other']
+};
+
+export const KIGALI_DISTRICTS = ['Nyarugenge', 'Gasabo', 'Kicukiro'] as const;
+
+export const KIGALI_BOUNDING_BOX = {
+  south: -2.075,
+  north: -1.785,
+  west: 29.978,
+  east: 30.285
+};
+
+/**
+ * Multi-vertex polygon tracing Kigali City administrative perimeter
+ * (Nyarugenge, Gasabo, Kicukiro) excluding Ruyenzi/Kamonyi to the west,
+ * Bugesera/Nyamata to the south, Rulindo to the north, and Rwamagana to the east.
+ */
+export const KIGALI_POLYGON_VERTICES: Coordinates[] = [
+  { lat: -1.835, lng: 30.025 }, // NW Jali
+  { lat: -1.795, lng: 30.125 }, // N Rutunga / Nduba
+  { lat: -1.845, lng: 30.245 }, // NE Gikomero
+  { lat: -1.945, lng: 30.275 }, // E Rusororo / Kabuga
+  { lat: -2.025, lng: 30.245 }, // SE Masaka
+  { lat: -2.068, lng: 30.125 }, // S Gahanga
+  { lat: -2.045, lng: 30.015 }, // SW Mageragere (N of Nyabarongo)
+  { lat: -1.975, lng: 29.988 }, // W Kigali Sector (E of Ruyenzi)
+  { lat: -1.902, lng: 29.985 }, // NW Kanyinya / Nzove
+  { lat: -1.835, lng: 30.025 }
+];
+
+export function isPointInsidePolygon(point: Coordinates, polygon: Coordinates[]): boolean {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const xi = polygon[i].lat;
+    const yi = polygon[i].lng;
+    const xj = polygon[j].lat;
+    const yj = polygon[j].lng;
+
+    const intersect =
+      yi > point.lng !== yj > point.lng &&
+      point.lat < ((xj - xi) * (point.lng - yi)) / (yj - yi + 1e-12) + xi;
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+const OUTSIDE_PROVINCE_OR_DISTRICT_HINTS = [
+  'kamonyi',
+  'ruyenzi',
+  'muhanga',
+  'bugesera',
+  'nyamata',
+  'rwamagana',
+  'rulindo',
+  'gicumbi',
+  'musanze',
+  'rubavu',
+  'huye',
+  'rusizi',
+  'eastern province',
+  'southern province',
+  'northern province',
+  'western province'
+];
+
+export function isCoordinateInKigali(
+  lat: number,
+  lng: number,
+  geocodeMetadata?: {
+    district?: string;
+    province?: string;
+    city?: string;
+    formattedAddress?: string;
+  }
+): { inside: boolean; reason?: string } {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+    return { inside: false, reason: 'Invalid GPS coordinates.' };
+  }
+
+  // First check administrative labels from geocoding if available
+  if (geocodeMetadata) {
+    const combined = [
+      geocodeMetadata.district || '',
+      geocodeMetadata.province || '',
+      geocodeMetadata.city || ''
+    ]
+      .join(' ')
+      .toLowerCase();
+
+    for (const hint of OUTSIDE_PROVINCE_OR_DISTRICT_HINTS) {
+      if (combined.includes(hint) && !combined.includes('kigali')) {
+        return {
+          inside: false,
+          reason: `Geocoded area (${geocodeMetadata.district || geocodeMetadata.province || hint}) is outside Kigali.`
+        };
+      }
+    }
+    if (geocodeMetadata.district && ['Nyarugenge', 'Gasabo', 'Kicukiro'].includes(geocodeMetadata.district)) {
+      // Still verify polygon/bounding box so distant spoofed points are caught
+      if (
+        lat >= KIGALI_BOUNDING_BOX.south &&
+        lat <= KIGALI_BOUNDING_BOX.north &&
+        lng >= KIGALI_BOUNDING_BOX.west &&
+        lng <= KIGALI_BOUNDING_BOX.east
+      ) {
+        return { inside: true };
+      }
+    }
+  }
+
+  // Geometric boundary check (does NOT rely on map center)
+  const inBox =
+    lat >= KIGALI_BOUNDING_BOX.south &&
+    lat <= KIGALI_BOUNDING_BOX.north &&
+    lng >= KIGALI_BOUNDING_BOX.west &&
+    lng <= KIGALI_BOUNDING_BOX.east;
+
+  if (!inBox || !isPointInsidePolygon({ lat, lng }, KIGALI_POLYGON_VERTICES)) {
+    return {
+      inside: false,
+      reason: 'Selected coordinates fall outside the Kigali delivery boundary.'
+    };
+  }
+
+  return { inside: true };
+}
+
+export function buildGoogleMapsPinLink(lat?: number | null, lng?: number | null): string | null {
+  if (typeof lat !== 'number' || typeof lng !== 'number' || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+    return null;
+  }
+  return `https://maps.google.com/?q=${lat.toFixed(6)},${lng.toFixed(6)}`;
+}
+
+export function inferNearestKigaliDistrictAndSector(lat: number, lng: number): {
+  district: 'Nyarugenge' | 'Gasabo' | 'Kicukiro';
+  sector: string;
+} {
+  let bestDistrict: 'Nyarugenge' | 'Gasabo' | 'Kicukiro' = 'Nyarugenge';
+  let bestSector = 'Nyarugenge';
+  let minDistance = Infinity;
+
+  const targetLocations = DEFAULT_CHECKOUT_LOCATIONS;
+  for (const dName of KIGALI_DISTRICTS) {
+    const distObj = getRwandaDistrict(dName);
+    if (!distObj) continue;
+    const allowedSectors = new Set(targetLocations[dName]);
+    for (const sec of distObj.sectors) {
+      if (!allowedSectors.has(sec.name)) continue;
+      const dist = calculateHaversineKm(lat, lng, sec.center.lat, sec.center.lng);
+      if (dist < minDistance) {
+        minDistance = dist;
+        bestDistrict = dName;
+        bestSector = sec.name;
+      }
+    }
+  }
+
+  return { district: bestDistrict, sector: bestSector };
+}
+

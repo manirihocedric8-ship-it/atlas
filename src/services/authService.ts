@@ -1,11 +1,28 @@
+import {
+  GoogleAuthProvider,
+  signInWithPopup,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
+  signOut,
+  onAuthStateChanged,
+  updateProfile,
+  User as FirebaseUser
+} from 'firebase/auth';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { auth, db, logFirestoreWarning, OperationType } from '../firebase.ts';
 import { User, Role } from '../types/index.ts';
 
-// Firebase Auth has been disconnected from this web application.
-// Authentication uses the Express backend and local PBKDF2 admin verification.
+export const BOOTSTRAP_ADMIN_EMAILS = new Set([
+  'atlasstoreltd@gmail.com',
+  'lambertmwizerwa95@gmail.com',
+  'xedrixhuzo@gmail.com'
+]);
 
 export interface AuthResult {
   success: boolean;
   user?: User;
+  token?: string;
   error?: string;
   isFirebaseConsoleInstructionNeeded?: boolean;
   isUnauthorizedDomain?: boolean;
@@ -16,172 +33,250 @@ export function formatAuthError(error: any): {
   isConsoleNotice: boolean;
   isUnauthorizedDomain: boolean;
 } {
-  const rawMsg = error?.message || String(error);
+  const code = String(error?.code || '');
+  const rawMsg = String(error?.message || error || 'Authentication failed.');
+
+  if (code === 'auth/unauthorized-domain' || rawMsg.includes('unauthorized-domain')) {
+    return {
+      message:
+        'This domain is not yet authorized in Firebase Console. Add it under Authentication → Settings → Authorized domains.',
+      isConsoleNotice: true,
+      isUnauthorizedDomain: true
+    };
+  }
+  if (code === 'auth/operation-not-allowed') {
+    return {
+      message:
+        'This sign-in method is not enabled yet in Firebase Console (Authentication → Sign-in method).',
+      isConsoleNotice: true,
+      isUnauthorizedDomain: false
+    };
+  }
+  if (code === 'auth/invalid-credential' || code === 'auth/wrong-password' || code === 'auth/user-not-found') {
+    return {
+      message: 'Invalid email or password. Please check your credentials and try again.',
+      isConsoleNotice: false,
+      isUnauthorizedDomain: false
+    };
+  }
+  if (code === 'auth/email-already-in-use') {
+    return {
+      message: 'An account with this email already exists. Please sign in instead.',
+      isConsoleNotice: false,
+      isUnauthorizedDomain: false
+    };
+  }
+  if (code === 'auth/weak-password') {
+    return {
+      message: 'Password must be at least 6 characters long.',
+      isConsoleNotice: false,
+      isUnauthorizedDomain: false
+    };
+  }
+  if (code === 'auth/popup-closed-by-user') {
+    return {
+      message: 'Sign-in popup was closed before completing.',
+      isConsoleNotice: false,
+      isUnauthorizedDomain: false
+    };
+  }
+  if (code === 'auth/too-many-requests') {
+    return {
+      message: 'Too many attempts. Please wait a few minutes and try again.',
+      isConsoleNotice: false,
+      isUnauthorizedDomain: false
+    };
+  }
+
   return {
-    message: rawMsg,
+    message: rawMsg.replace(/^Firebase:\s*/i, ''),
     isConsoleNotice: false,
     isUnauthorizedDomain: false
   };
 }
 
-export async function signInDirectWithGmail(
-  gmailAddress: string,
-  customName?: string
-): Promise<AuthResult> {
-  const email = gmailAddress.trim().toLowerCase();
-  if (!email || !email.includes('@')) {
-    return { success: false, error: 'Please enter a valid email address.' };
+function resolveDefaultRole(email: string, existingRole?: Role): Role {
+  if (existingRole) return existingRole;
+  const normalized = email.trim().toLowerCase();
+  if (BOOTSTRAP_ADMIN_EMAILS.has(normalized)) {
+    return 'admin';
+  }
+  return 'customer';
+}
+
+export async function syncFirebaseUserProfile(
+  fbUser: FirebaseUser,
+  overrides?: { fullName?: string; phone?: string }
+): Promise<User> {
+  const email = (fbUser.email || '').trim().toLowerCase();
+  const userRef = doc(db, 'users', fbUser.uid);
+  const now = new Date().toISOString();
+
+  let existing: any = null;
+  try {
+    const snap = await getDoc(userRef);
+    if (snap.exists()) existing = snap.data();
+  } catch (err) {
+    logFirestoreWarning(err, OperationType.GET, `users/${fbUser.uid}`);
   }
 
-  let role: Role = 'customer';
-  if (
-    email === 'atlasstoreltd@gmail.com' ||
-    email === 'lambertmwizerwa95@gmail.com' ||
-    email === 'xedrixhuzo@gmail.com' ||
-    email.includes('admin')
-  ) {
-    role = 'admin';
-  }
-
+  const role: Role = resolveDefaultRole(email, existing?.role as Role | undefined);
   const fullName =
-    customName ||
-    (email === 'lambertmwizerwa95@gmail.com'
-      ? 'Mwizerwa Lambert (Owner)'
-      : email === 'atlasstoreltd@gmail.com'
-      ? 'Atlas Store Ltd (Admin)'
-      : email === 'xedrixhuzo@gmail.com'
-      ? 'Store Admin'
-      : email.split('@')[0]);
+    overrides?.fullName?.trim() ||
+    existing?.fullName ||
+    fbUser.displayName ||
+    (email ? email.split('@')[0] : 'Atlas User');
+  const phone = overrides?.phone?.trim() || existing?.phone || fbUser.phoneNumber || '';
 
-  const user: User = {
-    id: `gmail-${email.replace(/[^a-zA-Z0-9]/g, '_')}`,
-    username: email.split('@')[0],
+  const profile: User = {
+    id: fbUser.uid,
+    username: existing?.username || (email ? email.split('@')[0] : fbUser.uid.slice(0, 10)),
     email,
     fullName,
     role,
-    isActive: true,
-    createdAt: new Date().toISOString()
+    phone,
+    isActive: existing?.isActive === false ? false : true,
+    store_id: existing?.store_id || undefined,
+    createdAt: existing?.createdAt || existing?.created_at || now,
+    created_at: existing?.created_at || existing?.createdAt || now
   };
 
-  return { success: true, user };
+  try {
+    await setDoc(
+      userRef,
+      {
+        ...profile,
+        updated_at: now,
+        last_login: now
+      },
+      { merge: true }
+    );
+  } catch (err) {
+    logFirestoreWarning(err, OperationType.WRITE, `users/${fbUser.uid}`);
+  }
+
+  return profile;
 }
 
 export async function signInWithGoogle(): Promise<AuthResult> {
-  return {
-    success: false,
-    error: 'Firebase Auth has been removed. Please use direct email or admin credentials sign-in.'
-  };
+  try {
+    const provider = new GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: 'select_account' });
+    const cred = await signInWithPopup(auth, provider);
+    const user = await syncFirebaseUserProfile(cred.user);
+    const token = await cred.user.getIdToken();
+    return { success: true, user, token };
+  } catch (err: any) {
+    const formatted = formatAuthError(err);
+    return {
+      success: false,
+      error: formatted.message,
+      isFirebaseConsoleInstructionNeeded: formatted.isConsoleNotice,
+      isUnauthorizedDomain: formatted.isUnauthorizedDomain
+    };
+  }
 }
 
 export async function signInUserWithEmail(
   email: string,
-  _pass: string
+  password: string
 ): Promise<AuthResult> {
-  return signInDirectWithGmail(email);
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail || !password) {
+    return { success: false, error: 'Email and password are required.' };
+  }
+  try {
+    const cred = await signInWithEmailAndPassword(auth, cleanEmail, password);
+    const user = await syncFirebaseUserProfile(cred.user);
+    const token = await cred.user.getIdToken();
+    return { success: true, user, token };
+  } catch (err: any) {
+    const formatted = formatAuthError(err);
+    return {
+      success: false,
+      error: formatted.message,
+      isFirebaseConsoleInstructionNeeded: formatted.isConsoleNotice,
+      isUnauthorizedDomain: formatted.isUnauthorizedDomain
+    };
+  }
 }
 
 export async function registerUserWithEmail(
-  email: string,
-  _pass: string,
-  fullName: string,
-  _role: Role | string = 'customer',
-  _phone?: string
+  fullNameOrEmail: string,
+  emailOrPassword: string,
+  passwordOrFullName: string,
+  phoneOrRole?: string,
+  _roleOrPhone?: Role | string
 ): Promise<AuthResult> {
-  return signInDirectWithGmail(email, fullName);
+  // Support both existing call signatures cleanly:
+  // (fullName, email, password, phone, 'customer') OR (email, password, fullName, role, phone)
+  const firstIsEmail = fullNameOrEmail.includes('@');
+  const email = (firstIsEmail ? fullNameOrEmail : emailOrPassword).trim().toLowerCase();
+  const password = firstIsEmail ? emailOrPassword : passwordOrFullName;
+  const fullName = (firstIsEmail ? passwordOrFullName : fullNameOrEmail).trim();
+  const phone = !firstIsEmail ? phoneOrRole : undefined;
+
+  if (!email || !email.includes('@')) {
+    return { success: false, error: 'Please enter a valid email address.' };
+  }
+  if (!password || password.length < 6) {
+    return { success: false, error: 'Password must be at least 6 characters.' };
+  }
+
+  try {
+    const cred = await createUserWithEmailAndPassword(auth, email, password);
+    if (fullName) {
+      await updateProfile(cred.user, { displayName: fullName }).catch(() => {});
+    }
+    const user = await syncFirebaseUserProfile(cred.user, { fullName, phone });
+    const token = await cred.user.getIdToken();
+    return { success: true, user, token };
+  } catch (err: any) {
+    const formatted = formatAuthError(err);
+    return {
+      success: false,
+      error: formatted.message,
+      isFirebaseConsoleInstructionNeeded: formatted.isConsoleNotice,
+      isUnauthorizedDomain: formatted.isUnauthorizedDomain
+    };
+  }
 }
 
 export async function sendUserPasswordReset(
-  _email: string
+  email: string
 ): Promise<{ success: boolean; error?: string }> {
-  return {
-    success: false,
-    error: 'Password reset via Firebase is disabled because Firebase has been removed.'
-  };
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail || !cleanEmail.includes('@')) {
+    return { success: false, error: 'Please enter a valid registered email address.' };
+  }
+  try {
+    await sendPasswordResetEmail(auth, cleanEmail);
+    return { success: true };
+  } catch (err: any) {
+    const formatted = formatAuthError(err);
+    return { success: false, error: formatted.message };
+  }
 }
 
-export async function signOutCurrentUser(): Promise<void> {}
-
-export function listenToAuthState(_onUserChanged: (user: any | null) => void): () => void {
-  return () => {};
+export async function signOutCurrentUser(): Promise<void> {
+  try {
+    await signOut(auth);
+  } catch {
+    // Ignore sign-out errors
+  }
 }
 
-const STATIC_ADMIN_USERNAME = 'wamamaye';
-const STATIC_ADMIN_PBKDF2 =
-  'pbkdf2:100000:18752688646ac9d57176ea00418eed60:d268ab0cf9b5fbec3a9ce961531adef831bf005d831b6e22b11bbeb272fc2b60';
-
-function timingSafeHexEqual(a: string, b: string): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) {
-    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  }
-  return diff === 0;
+export function listenToAuthState(
+  onUserChanged: (user: FirebaseUser | null) => void
+): () => void {
+  return onAuthStateChanged(auth, onUserChanged);
 }
 
-async function verifyPbkdf2Password(plain: string, storedDigest: string): Promise<boolean> {
-  const parts = storedDigest.split(':');
-  if (parts.length !== 4 || parts[0] !== 'pbkdf2') return false;
-  const iterations = Number(parts[1]);
-  const salt = parts[2];
-  const expectedHex = parts[3];
-  if (!Number.isFinite(iterations) || iterations < 1000 || !salt || !expectedHex) return false;
-
-  const subtle = typeof globalThis !== 'undefined' ? globalThis.crypto?.subtle : undefined;
-  if (!subtle) return false;
-
-  const enc = new TextEncoder();
-  const keyMaterial = await subtle.importKey('raw', enc.encode(plain), 'PBKDF2', false, ['deriveBits']);
-  const bits = await subtle.deriveBits(
-    {
-      name: 'PBKDF2',
-      salt: enc.encode(salt),
-      iterations,
-      hash: 'SHA-256'
-    },
-    keyMaterial,
-    256
-  );
-  const derivedHex = Array.from(new Uint8Array(bits))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
-  return timingSafeHexEqual(derivedHex, expectedHex);
-}
-
-/**
- * Verifies Admin credentials via Web Crypto PBKDF2-SHA256 when static hosting
- * serves the SPA without an Express /api backend.
- */
-export async function verifyStaticAdminCredentials(
-  username: string,
-  password: string
-): Promise<{ success: boolean; user?: User; token?: string; error?: string }> {
-  const cleanUser = username.trim().toLowerCase();
-  const cleanPass = password.trim();
-  if (!cleanUser || !cleanPass) {
-    return { success: false, error: 'Username and password are required.' };
+export async function getCurrentIdToken(): Promise<string> {
+  if (!auth.currentUser) return '';
+  try {
+    return await auth.currentUser.getIdToken();
+  } catch {
+    return '';
   }
-
-  if (cleanUser !== STATIC_ADMIN_USERNAME) {
-    return { success: false, error: 'Invalid admin username or password.' };
-  }
-
-  const ok = await verifyPbkdf2Password(cleanPass, STATIC_ADMIN_PBKDF2);
-  if (!ok) {
-    return { success: false, error: 'Invalid admin username or password.' };
-  }
-
-  const now = new Date().toISOString();
-  const adminUser: User = {
-    id: 'usr-wamamaye',
-    username: STATIC_ADMIN_USERNAME,
-    email: 'atlasstoreltd@gmail.com',
-    fullName: 'Mwizerwa Lambert (Admin)',
-    role: 'admin',
-    phone: '+250 784 712 373',
-    isActive: true,
-    createdAt: now
-  };
-
-  const sessionToken = `cloud-session-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
-  return { success: true, user: adminUser, token: sessionToken };
 }

@@ -1,4 +1,14 @@
-// Firebase Firestore has been disconnected; analytics use the backend API.
+import {
+  collection,
+  doc,
+  setDoc,
+  getDocs,
+  getDoc,
+  query,
+  limit,
+  increment
+} from 'firebase/firestore';
+import { db, logFirestoreWarning, OperationType } from '../firebase.ts';
 
 export interface PageViewPayload {
   visitor_id: string;
@@ -31,9 +41,6 @@ export interface VisitorAnalyticsSummary {
   seven_day_trend: { date: string; views: number; visitors: number }[];
 }
 
-/**
- * Gets or initializes persistent visitor ID for the device
- */
 export function getVisitorId(): string {
   if (typeof window === 'undefined') return 'server_visitor';
   try {
@@ -48,9 +55,6 @@ export function getVisitorId(): string {
   }
 }
 
-/**
- * Gets or initializes session ID (resets when browser tab closes)
- */
 export function getSessionId(): string {
   if (typeof window === 'undefined') return 'server_session';
   try {
@@ -65,90 +69,162 @@ export function getSessionId(): string {
   }
 }
 
-/**
- * Detect client device type
- */
 export function getDeviceType(): 'mobile' | 'desktop' | 'tablet' {
   if (typeof window === 'undefined') return 'desktop';
   const ua = navigator.userAgent;
-  if (/(tablet|ipad|playbook|silk)|(android(?!.*mobi))/i.test(ua)) {
-    return 'tablet';
-  }
+  if (/(tablet|ipad|playbook|silk)|(android(?!.*mobi))/i.test(ua)) return 'tablet';
   if (/Mobile|Android|iP(hone|od)|IEMobile|BlackBerry|Kindle|Silk-Accelerated|(hpw|web)OS|Opera M(obi|ini)/.test(ua)) {
     return 'mobile';
   }
   return 'desktop';
 }
 
-/**
- * Track page view in both backend and Firebase Firestore
- */
 export async function trackPageView(pageUrl?: string, pageTitle?: string): Promise<void> {
   if (typeof window === 'undefined') return;
-
   const visitorId = getVisitorId();
   const sessionId = getSessionId();
   const url = pageUrl || window.location.pathname || '/';
   const title = pageTitle || document.title || 'Atlas Store Kigali';
   const device = getDeviceType();
-  const referrer = document.referrer ? new URL(document.referrer, window.location.origin).hostname : 'direct';
-  const timestamp = new Date().toISOString();
-
-  // 1. Send to Backend API
+  let referrer = 'direct';
   try {
-    fetch('/api/analytics/track-visit', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        visitor_id: visitorId,
-        session_id: sessionId,
-        page_url: url,
-        page_title: title,
-        device_type: device,
-        referrer
-      })
-    }).catch(() => {});
+    referrer = document.referrer ? new URL(document.referrer, window.location.origin).hostname : 'direct';
   } catch {
-    // Ignore network errors
+    referrer = 'direct';
   }
+  const now = new Date().toISOString();
+  const dateStr = now.split('T')[0];
+  const viewId = `view-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
-  // Backend API tracks page views; Firestore has been disconnected.
+  try {
+    await setDoc(doc(db, 'page_views', viewId), {
+      id: viewId,
+      visitor_id: visitorId,
+      session_id: sessionId,
+      page_url: url,
+      page_title: title,
+      device_type: device,
+      referrer,
+      date_str: dateStr,
+      created_at: now
+    });
+    await setDoc(
+      doc(db, 'visitor_stats', 'global'),
+      {
+        total_views: increment(1),
+        last_active_at: now,
+        updated_at: now
+      },
+      { merge: true }
+    );
+  } catch (err) {
+    logFirestoreWarning(err, OperationType.WRITE, 'page_views');
+  }
 }
 
-/**
- * Fetch Visitor Analytics Summary for Admin Dashboard
- */
 export async function fetchVisitorAnalyticsSummary(): Promise<VisitorAnalyticsSummary | null> {
   try {
-    const res = await fetch('/api/analytics/visitors-summary');
-    if (res.ok) {
-      return await res.json();
-    }
-  } catch {
-    // Fall back to Firestore visitor tracking analytics
-  }
+    const [statSnap, viewsSnap] = await Promise.all([
+      getDoc(doc(db, 'visitor_stats', 'global')),
+      getDocs(query(collection(db, 'page_views'), limit(300)))
+    ]);
 
-  return null;
+    const views = viewsSnap.docs
+      .map((d) => d.data() as any)
+      .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    const activeCutoff = Date.now() - 10 * 60 * 1000;
+
+    const uniqueAll = new Set(views.map((v) => v.visitor_id));
+    const todayViews = views.filter((v) => String(v.created_at || '').startsWith(todayStr));
+    const uniqueToday = new Set(todayViews.map((v) => v.visitor_id));
+    const activeSet = new Set(
+      views.filter((v) => new Date(v.created_at || 0).getTime() >= activeCutoff).map((v) => v.visitor_id)
+    );
+
+    const hourlyMap = new Map<string, { views: number; visitors: Set<string> }>();
+    for (const v of todayViews) {
+      const hour = String(new Date(v.created_at || 0).getHours()).padStart(2, '0') + ':00';
+      const entry = hourlyMap.get(hour) || { views: 0, visitors: new Set<string>() };
+      entry.views++;
+      entry.visitors.add(v.visitor_id);
+      hourlyMap.set(hour, entry);
+    }
+
+    const pageMap = new Map<string, { page_title: string; views: number; visitors: Set<string> }>();
+    for (const v of views) {
+      const key = v.page_url || '/';
+      const entry = pageMap.get(key) || { page_title: v.page_title || key, views: 0, visitors: new Set<string>() };
+      entry.views++;
+      entry.visitors.add(v.visitor_id);
+      pageMap.set(key, entry);
+    }
+
+    const trendMap = new Map<string, { views: number; visitors: Set<string> }>();
+    for (let i = 6; i >= 0; i--) {
+      const d = new Date(Date.now() - i * 86400000).toISOString().split('T')[0];
+      trendMap.set(d, { views: 0, visitors: new Set<string>() });
+    }
+    for (const v of views) {
+      const d = String(v.created_at || '').split('T')[0];
+      const entry = trendMap.get(d);
+      if (entry) {
+        entry.views++;
+        entry.visitors.add(v.visitor_id);
+      }
+    }
+
+    const storedTotal = statSnap.exists() ? Number(statSnap.data()?.total_views) || 0 : 0;
+
+    return {
+      total_views: Math.max(storedTotal, views.length),
+      unique_visitors: uniqueAll.size,
+      today_views: todayViews.length,
+      today_visitors: uniqueToday.size,
+      active_now: activeSet.size,
+      hourly_today: Array.from(hourlyMap.entries())
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([hour, s]) => ({ hour, views: s.views, visitors: s.visitors.size })),
+      top_pages: Array.from(pageMap.entries())
+        .map(([page_url, s]) => ({
+          page_url,
+          page_title: s.page_title,
+          views: s.views,
+          visitors: s.visitors.size
+        }))
+        .sort((a, b) => b.views - a.views)
+        .slice(0, 8),
+      recent_views: views.slice(0, 25).map((v, idx) => ({
+        id: v.id || `view-${idx}`,
+        visitor_id: v.visitor_id || '',
+        session_id: v.session_id || '',
+        page_url: v.page_url || '/',
+        page_title: v.page_title || '',
+        device_type: v.device_type || 'desktop',
+        referrer: v.referrer || 'direct',
+        created_at: v.created_at || ''
+      })),
+      seven_day_trend: Array.from(trendMap.entries()).map(([date, s]) => ({
+        date,
+        views: s.views,
+        visitors: s.visitors.size
+      }))
+    };
+  } catch (err) {
+    logFirestoreWarning(err, OperationType.LIST, 'page_views');
+    return null;
+  }
 }
 
-/**
- * Plays an audible notification chime via Web Audio API
- * Generates an instant high-fidelity 2-tone chime (587Hz -> 880Hz) without needing external audio files
- */
 export function playCartAlertChime(): void {
   if (typeof window === 'undefined') return;
   try {
     const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
     if (!AudioContextClass) return;
     const ctx = new AudioContextClass();
-
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
-    }
-
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     const now = ctx.currentTime;
-
-    // Tone 1: High crisp D5 (587.33 Hz)
     const osc1 = ctx.createOscillator();
     const gain1 = ctx.createGain();
     osc1.type = 'sine';
@@ -159,8 +235,6 @@ export function playCartAlertChime(): void {
     gain1.connect(ctx.destination);
     osc1.start(now);
     osc1.stop(now + 0.25);
-
-    // Tone 2: Bright harmonic A5 (880 Hz)
     const osc2 = ctx.createOscillator();
     const gain2 = ctx.createGain();
     osc2.type = 'triangle';
@@ -171,14 +245,11 @@ export function playCartAlertChime(): void {
     gain2.connect(ctx.destination);
     osc2.start(now + 0.12);
     osc2.stop(now + 0.5);
-  } catch (e) {
-    console.debug('Web Audio chime notice:', e);
+  } catch {
+    // Ignore audio context errors
   }
 }
 
-/**
- * Generates a pre-formatted WhatsApp link for notifying the Admin (0784712373)
- */
 export function generateWhatsAppCartAlertUrl(
   productName: string,
   price: number,
@@ -188,12 +259,9 @@ export function generateWhatsAppCartAlertUrl(
   whatsappNumber?: string
 ): string {
   const rawPhone = (whatsappNumber || '250784712373').replace(/[^0-9]/g, '');
-  const adminPhone = rawPhone.startsWith('250')
-    ? rawPhone
-    : `250${rawPhone.replace(/^0/, '')}`;
+  const adminPhone = rawPhone.startsWith('250') ? rawPhone : `250${rawPhone.replace(/^0/, '')}`;
   const total = totalAmount || price * quantity;
   const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
   const message = [
     `🛒 *ATLAS STORE LTD — CART NOTIFICATION* 🛒`,
     ``,
@@ -208,26 +276,18 @@ export function generateWhatsAppCartAlertUrl(
     ``,
     `📞 *Contacts:* 0784712373 / 0787392648`
   ].filter(Boolean).join('\n');
-
   return `https://wa.me/${adminPhone}?text=${encodeURIComponent(message)}`;
 }
 
-/**
- * Plays a crisp 3-tone alert chime when a new client order arrives
- */
 export function playOrderAlertChime(): void {
   if (typeof window === 'undefined') return;
   try {
     const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
     if (!AudioContextClass) return;
     const ctx = new AudioContextClass();
-    if (ctx.state === 'suspended') {
-      ctx.resume().catch(() => {});
-    }
-
+    if (ctx.state === 'suspended') ctx.resume().catch(() => {});
     const now = ctx.currentTime;
-    const notes = [523.25, 659.25, 783.99]; // C5 -> E5 -> G5
-    notes.forEach((freq, idx) => {
+    [523.25, 659.25, 783.99].forEach((freq, idx) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       const start = now + idx * 0.11;
@@ -260,10 +320,7 @@ export function triggerWebBrowserNotification(title: string, body: string): void
   if (typeof window === 'undefined' || !('Notification' in window)) return;
   if (Notification.permission !== 'granted') return;
   try {
-    new Notification(title, {
-      body,
-      tag: 'atlas-store-order-alert'
-    });
+    new Notification(title, { body, tag: 'atlas-store-order-alert' });
   } catch {
     // Ignore browser notification errors in restricted iframes
   }
@@ -306,10 +363,7 @@ export function generateWhatsAppOrderAlertUrl(
     `🕒 *Time:* ${time}`,
     ``,
     `Please confirm and dispatch from Cartier Mateus Showroom.`
-  ]
-    .filter(Boolean)
-    .join('\n');
-
+  ].filter(Boolean).join('\n');
   return `https://wa.me/${adminPhone}?text=${encodeURIComponent(message)}`;
 }
 
@@ -333,7 +387,6 @@ export function generateWhatsAppCustomerTrackingUrl(details: {
     cancelled: 'Cancelled'
   };
   const stageText = stageLabels[details.trackingStage] || details.trackingStage;
-
   const message = [
     `Hello ${details.customerName}, thank you for ordering from *Atlas Store Ltd (Chez Lambert)*!`,
     ``,
@@ -344,10 +397,6 @@ export function generateWhatsAppCustomerTrackingUrl(details: {
     details.trackingNotes ? `📝 *Update Note:* ${details.trackingNotes}` : '',
     ``,
     `Need help? Call or WhatsApp us on 0784712373 / 0787392648.`
-  ]
-    .filter(Boolean)
-    .join('\n');
-
+  ].filter(Boolean).join('\n');
   return `https://wa.me/${clientPhone}?text=${encodeURIComponent(message)}`;
 }
-
