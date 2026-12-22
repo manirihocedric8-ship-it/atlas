@@ -378,53 +378,85 @@ export async function signOutCurrentUser(): Promise<void> {
 
 export interface ServerAdminAuthStatus {
   configured: boolean;
-  source: 'env' | 'claimed' | 'none';
+  source: 'env' | 'claimed' | 'none' | 'unavailable';
+}
+
+function isJsonResponse(res: Response): boolean {
+  const ct = (res.headers.get('content-type') || '').toLowerCase();
+  return ct.includes('application/json');
 }
 
 export async function getServerAdminAuthStatus(): Promise<ServerAdminAuthStatus> {
   try {
     const res = await fetch('/api/admin/auth-status', { cache: 'no-store' });
-    if (!res.ok) return { configured: true, source: 'env' };
+    if (!res.ok || !isJsonResponse(res)) {
+      return { configured: false, source: 'unavailable' };
+    }
     const data = await res.json();
+    if (typeof data?.configured !== 'boolean') {
+      return { configured: false, source: 'unavailable' };
+    }
     return {
-      configured: Boolean(data?.configured),
-      source: data?.source || (data?.configured ? 'env' : 'none')
+      configured: data.configured,
+      source: data.source === 'env' || data.source === 'claimed' || data.source === 'none'
+        ? data.source
+        : data.configured
+        ? 'env'
+        : 'none'
     };
   } catch {
-    return { configured: true, source: 'env' };
+    return { configured: false, source: 'unavailable' };
   }
 }
 
 export async function setupServerAdminCredentials(
   username: string,
   password: string
-): Promise<AuthResult> {
+): Promise<AuthResult & { apiUnavailable?: boolean }> {
   try {
     const res = await fetch('/api/admin/setup', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username: username.trim().toLowerCase(), password })
     });
+    if (!isJsonResponse(res)) {
+      return {
+        success: false,
+        apiUnavailable: true,
+        error: 'Server admin setup is not available on this host. Please sign in with Email & Password instead.'
+      };
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data?.success || !data?.token || !data?.user) {
       return { success: false, error: data?.error || 'Could not save admin credentials.' };
     }
     return { success: true, user: data.user, token: data.token };
   } catch {
-    return { success: false, error: 'Network error while saving admin credentials.' };
+    return {
+      success: false,
+      apiUnavailable: true,
+      error: 'Could not reach the admin server. Please try again or sign in with Email & Password.'
+    };
   }
 }
 
 export async function loginWithServerAdminCredentials(
   username: string,
   password: string
-): Promise<AuthResult & { needsSetup?: boolean }> {
+): Promise<AuthResult & { needsSetup?: boolean; apiUnavailable?: boolean }> {
   try {
     const res = await fetch('/api/admin/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username: username.trim().toLowerCase(), password })
     });
+    if (!isJsonResponse(res) || res.status === 404 || res.status === 502 || res.status === 503) {
+      return {
+        success: false,
+        apiUnavailable: true,
+        error: 'Admin username/password login requires the backend server (not active on this host). Please sign in with Email & Password instead.'
+      };
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok || !data?.success || !data?.token || !data?.user) {
       return {
@@ -435,7 +467,11 @@ export async function loginWithServerAdminCredentials(
     }
     return { success: true, user: data.user, token: data.token };
   } catch {
-    return { success: false, error: 'Network error while verifying credentials.' };
+    return {
+      success: false,
+      apiUnavailable: true,
+      error: 'Could not reach the admin server. Please try again or sign in with Email & Password.'
+    };
   }
 }
 

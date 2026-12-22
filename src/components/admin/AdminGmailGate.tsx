@@ -5,9 +5,11 @@ import {
   Lock,
   ArrowLeft,
   AlertCircle,
+  CheckCircle2,
   LogOut,
   ExternalLink,
   User as UserIcon,
+  Mail,
   Eye,
   EyeOff,
   KeyRound
@@ -22,13 +24,17 @@ import {
   getServerAdminAuthStatus,
   setupServerAdminCredentials,
   loginWithServerAdminCredentials,
+  sendUserPasswordReset,
   OAuthProviderKey,
-  OAuthProviderStatus
+  OAuthProviderStatus,
+  ServerAdminAuthStatus
 } from '../../services/authService.ts';
 
 interface AdminGmailGateProps {
   onBackToStore: () => void;
 }
+
+type LoginTab = 'username' | 'email';
 
 const GoogleIcon = () => (
   <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
@@ -52,11 +58,14 @@ const GoogleIcon = () => (
 );
 
 export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore }) => {
-  const { currentUser, loginStaff, logoutStaff } = useApp();
+  const { currentUser, loginStaff, loginWithCredentials, logoutStaff } = useApp();
 
   const [inIframe] = useState<boolean>(() => isRunningInIframe());
-  const [adminConfigured, setAdminConfigured] = useState<boolean | null>(null);
+  const [authStatus, setAuthStatus] = useState<ServerAdminAuthStatus | null>(null);
+  const [tab, setTab] = useState<LoginTab>('username');
+
   const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -65,6 +74,7 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
   const [oauthUrls, setOauthUrls] = useState<Partial<Record<OAuthProviderKey, string>>>({});
   const [activeProvider, setActiveProvider] = useState<OAuthProviderKey | null>(null);
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
 
   const loadProviderState = useCallback(async () => {
     const status = await checkOAuthProviders();
@@ -79,7 +89,11 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
   useEffect(() => {
     let active = true;
     getServerAdminAuthStatus().then((status) => {
-      if (active) setAdminConfigured(status.configured);
+      if (!active) return;
+      setAuthStatus(status);
+      if (status.source === 'unavailable') {
+        setTab('email');
+      }
     });
     loadProviderState();
     return () => {
@@ -113,10 +127,13 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
   }, []);
 
   const isUnauthorizedSignedInUser = Boolean(currentUser && !isAdminAuthorized(currentUser));
+  const isFirstRunSetup = authStatus?.source === 'none';
+  const serverApiUnavailable = authStatus?.source === 'unavailable';
 
-  const handleAdminFormSubmit = async (e: React.FormEvent) => {
+  const handleUsernameFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setInfo('');
 
     const cleanUser = username.trim().toLowerCase();
     if (!cleanUser || !password) {
@@ -125,15 +142,17 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
     }
 
     setSubmitting(true);
-    const res =
-      adminConfigured === false
-        ? await setupServerAdminCredentials(cleanUser, password)
-        : await loginWithServerAdminCredentials(cleanUser, password);
+    const res = isFirstRunSetup
+      ? await setupServerAdminCredentials(cleanUser, password)
+      : await loginWithServerAdminCredentials(cleanUser, password);
     setSubmitting(false);
 
     if (!res.success || !res.user || !res.token) {
-      if ('needsSetup' in res && res.needsSetup) {
-        setAdminConfigured(false);
+      if (res.apiUnavailable) {
+        setAuthStatus({ configured: false, source: 'unavailable' });
+        setTab('email');
+      } else if ('needsSetup' in res && res.needsSetup) {
+        setAuthStatus({ configured: false, source: 'none' });
       }
       setError(res.error || 'Invalid username or password.');
       return;
@@ -143,8 +162,53 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
     loginStaff(res.user, res.token);
   };
 
+  const handleEmailFormSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError('');
+    setInfo('');
+
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@') || !password) {
+      setError('Please enter your authorized admin email address and password.');
+      return;
+    }
+
+    setSubmitting(true);
+    const res = await loginWithCredentials(cleanEmail, password);
+    setSubmitting(false);
+
+    if (!res.success || !res.user) {
+      setError(res.error || 'Invalid email or password.');
+      return;
+    }
+
+    setPassword('');
+    if (!isAdminAuthorized(res.user)) {
+      setError('Access denied. This account is not authorized to access the Admin Dashboard.');
+    }
+  };
+
+  const handleForgotPassword = async () => {
+    setError('');
+    setInfo('');
+    const cleanEmail = email.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setError('Enter your registered admin email address first.');
+      return;
+    }
+    setSubmitting(true);
+    const res = await sendUserPasswordReset(cleanEmail, { redirectToAdmin: true });
+    setSubmitting(false);
+    if (res.success) {
+      setInfo(`Password reset link sent to ${cleanEmail}. Check your inbox.`);
+    } else {
+      setError(res.error || 'Could not send password reset email.');
+    }
+  };
+
   const handleOAuthSignIn = async (provider: OAuthProviderKey) => {
     setError('');
+    setInfo('');
     setActiveProvider(provider);
     const res = await signInWithGoogle({ redirectToAdmin: true });
     if (!res.success) {
@@ -161,6 +225,7 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
 
   const handleSignOut = async () => {
     setError('');
+    setInfo('');
     setPassword('');
     await logoutStaff();
   };
@@ -272,14 +337,60 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
                 <ShieldCheck className="w-7 h-7" />
               </div>
               <h2 className="text-xl font-extrabold text-white">
-                {adminConfigured === false ? 'Set Up Admin Login' : 'Atlas Store Admin Login'}
+                {tab === 'username' && isFirstRunSetup
+                  ? 'Set Up Admin Login'
+                  : 'Atlas Store Admin Login'}
               </h2>
               <p className="text-xs text-slate-400 leading-relaxed">
-                {adminConfigured === false
-                  ? 'First-time setup: choose your admin username and password. It will be hashed and locked on the server.'
-                  : 'Sign in with your admin username and password to manage Atlas Store.'}
+                {tab === 'username'
+                  ? isFirstRunSetup
+                    ? 'First-time setup: create your admin username and password now to unlock the dashboard.'
+                    : 'Sign in with your admin username and password to manage Atlas Store.'
+                  : 'Sign in with your authorized Supabase email and password to manage Atlas Store.'}
               </p>
             </div>
+
+            {!serverApiUnavailable && authStatus !== null && (
+              <div className="flex rounded-xl bg-[#080E1A] p-1 border border-[#1E2E48] text-xs">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab('username');
+                    setError('');
+                    setInfo('');
+                  }}
+                  className={`flex-1 py-1.5 rounded-lg font-bold transition-colors cursor-pointer ${
+                    tab === 'username'
+                      ? 'bg-[#FF5000] text-white'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {isFirstRunSetup ? 'Set Up Admin' : 'Username Login'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab('email');
+                    setError('');
+                    setInfo('');
+                  }}
+                  className={`flex-1 py-1.5 rounded-lg font-bold transition-colors cursor-pointer ${
+                    tab === 'email'
+                      ? 'bg-[#FF5000] text-white'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  Email Login
+                </button>
+              </div>
+            )}
+
+            {info && (
+              <div className="p-3 rounded-xl bg-emerald-950/80 border border-emerald-700 text-emerald-200 text-xs flex items-start gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+                <span>{info}</span>
+              </div>
+            )}
 
             {error && (
               <div className="p-3 rounded-xl bg-rose-950/80 border border-rose-800 text-rose-200 text-xs flex items-start gap-2">
@@ -288,72 +399,141 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
               </div>
             )}
 
-            <form onSubmit={handleAdminFormSubmit} className="space-y-4 text-xs">
-              <div>
-                <label htmlFor="admin-username" className="block text-slate-300 font-semibold mb-1.5">
-                  Admin Username
-                </label>
-                <div className="relative">
-                  <UserIcon className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
-                  <input
-                    id="admin-username"
-                    type="text"
-                    required
-                    autoComplete="username"
-                    value={username}
-                    onChange={(e) => setUsername(e.target.value)}
-                    placeholder="wamamaye"
-                    className="w-full pl-9 pr-3 py-2.5 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
-                  />
+            {tab === 'username' && !serverApiUnavailable ? (
+              <form onSubmit={handleUsernameFormSubmit} className="space-y-4 text-xs">
+                <div>
+                  <label htmlFor="admin-username" className="block text-slate-300 font-semibold mb-1.5">
+                    Admin Username
+                  </label>
+                  <div className="relative">
+                    <UserIcon className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                    <input
+                      id="admin-username"
+                      type="text"
+                      required
+                      autoComplete="username"
+                      value={username}
+                      onChange={(e) => setUsername(e.target.value)}
+                      placeholder="wamamaye"
+                      className="w-full pl-9 pr-3 py-2.5 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
+                    />
+                  </div>
                 </div>
-              </div>
 
-              <div>
-                <label htmlFor="admin-password" className="block text-slate-300 font-semibold mb-1.5">
-                  {adminConfigured === false ? 'Create Admin Password' : 'Password'}
-                </label>
-                <div className="relative">
-                  <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
-                  <input
-                    id="admin-password"
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    autoComplete={adminConfigured === false ? 'new-password' : 'current-password'}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder={adminConfigured === false ? 'Choose a password' : 'Enter password'}
-                    className="w-full pl-9 pr-10 py-2.5 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    className="absolute right-3 top-2.5 text-slate-500 hover:text-white cursor-pointer"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
+                <div>
+                  <label htmlFor="admin-password" className="block text-slate-300 font-semibold mb-1.5">
+                    {isFirstRunSetup ? 'Create Admin Password' : 'Password'}
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                    <input
+                      id="admin-password"
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      autoComplete={isFirstRunSetup ? 'new-password' : 'current-password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={isFirstRunSetup ? 'Choose a password' : 'Enter password'}
+                      className="w-full pl-9 pr-10 py-2.5 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute right-3 top-2.5 text-slate-500 hover:text-white cursor-pointer"
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
-              </div>
 
-              <button
-                type="submit"
-                disabled={submitting || adminConfigured === null}
-                className="w-full py-3 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-extrabold text-xs transition-colors flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
-              >
-                <KeyRound className="w-4 h-4" />
-                <span>
-                  {submitting
-                    ? adminConfigured === false
-                      ? 'Saving Admin Account...'
-                      : 'Signing In...'
-                    : adminConfigured === null
-                    ? 'Checking...'
-                    : adminConfigured === false
-                    ? 'Save & Open Admin Panel'
-                    : 'Sign In to Admin Panel'}
-                </span>
-              </button>
-            </form>
+                <button
+                  type="submit"
+                  disabled={submitting || authStatus === null}
+                  className="w-full py-3 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-extrabold text-xs transition-colors flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
+                >
+                  <KeyRound className="w-4 h-4" />
+                  <span>
+                    {submitting
+                      ? isFirstRunSetup
+                        ? 'Saving Admin Account...'
+                        : 'Signing In...'
+                      : authStatus === null
+                      ? 'Checking...'
+                      : isFirstRunSetup
+                      ? 'Save & Open Admin Panel'
+                      : 'Sign In to Admin Panel'}
+                  </span>
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleEmailFormSubmit} className="space-y-4 text-xs">
+                <div>
+                  <label htmlFor="admin-email" className="block text-slate-300 font-semibold mb-1.5">
+                    Admin Email
+                  </label>
+                  <div className="relative">
+                    <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                    <input
+                      id="admin-email"
+                      type="email"
+                      required
+                      autoComplete="email"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="atlasstoreltd@gmail.com"
+                      className="w-full pl-9 pr-3 py-2.5 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label htmlFor="admin-email-password" className="text-slate-300 font-semibold">
+                      Password
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleForgotPassword}
+                      disabled={submitting}
+                      className="text-[11px] text-[#FF5000] hover:underline cursor-pointer"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                    <input
+                      id="admin-email-password"
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      autoComplete="current-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Enter password"
+                      className="w-full pl-9 pr-10 py-2.5 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute right-3 top-2.5 text-slate-500 hover:text-white cursor-pointer"
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="w-full py-3 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-extrabold text-xs transition-colors flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
+                >
+                  <KeyRound className="w-4 h-4" />
+                  <span>{submitting ? 'Signing In...' : 'Sign In to Admin Panel'}</span>
+                </button>
+              </form>
+            )}
 
             {hasEnabledOAuth && (
               <div className="space-y-3 pt-1">
