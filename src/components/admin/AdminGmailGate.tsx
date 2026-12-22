@@ -17,7 +17,6 @@ import {
   isAdminAuthorized,
   isRunningInIframe,
   signInWithGoogle,
-  signInWithGitHub,
   checkOAuthProviders,
   getOAuthAuthorizationUrl,
   getServerAdminAuthStatus,
@@ -52,12 +51,6 @@ const GoogleIcon = () => (
   </svg>
 );
 
-const GitHubIcon = () => (
-  <svg className="w-4 h-4 shrink-0 fill-current" viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12Z" />
-  </svg>
-);
-
 export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore }) => {
   const { currentUser, loginStaff, logoutStaff } = useApp();
 
@@ -77,17 +70,9 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
     const status = await checkOAuthProviders();
     setProviders(status);
 
-    if (inIframe) {
-      const nextUrls: Partial<Record<OAuthProviderKey, string>> = {};
-      await Promise.all(
-        (['google', 'github'] as OAuthProviderKey[]).map(async (p) => {
-          if (status[p]) {
-            const url = await getOAuthAuthorizationUrl(p, { redirectToAdmin: true });
-            if (url) nextUrls[p] = url;
-          }
-        })
-      );
-      setOauthUrls(nextUrls);
+    if (inIframe && status.google) {
+      const url = await getOAuthAuthorizationUrl('google', { redirectToAdmin: true });
+      setOauthUrls(url ? { google: url } : {});
     }
   }, [inIframe]);
 
@@ -161,20 +146,13 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
   const handleOAuthSignIn = async (provider: OAuthProviderKey) => {
     setError('');
     setActiveProvider(provider);
-    const res =
-      provider === 'github'
-        ? await signInWithGitHub({ redirectToAdmin: true })
-        : await signInWithGoogle({ redirectToAdmin: true });
+    const res = await signInWithGoogle({ redirectToAdmin: true });
     if (!res.success) {
       setActiveProvider(null);
       if (res.isIframeBlocked && res.oauthUrl) {
         setOauthUrls((prev) => ({ ...prev, [provider]: res.oauthUrl }));
       } else if (res.isSupabaseConsoleInstructionNeeded) {
-        setProviders((prev) => ({
-          google: prev?.google ?? false,
-          github: prev?.github ?? false,
-          [provider]: false
-        }));
+        setProviders({ google: false });
       } else if (res.error) {
         setError(res.error);
       }
@@ -225,7 +203,7 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
     );
   };
 
-  const hasEnabledOAuth = Boolean(providers?.google || providers?.github);
+  const hasEnabledOAuth = Boolean(providers?.google);
 
   return (
     <div className="min-h-screen bg-[#070D18] text-slate-100 flex items-center justify-center p-4">
@@ -395,15 +373,6 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
                       'Connecting to Google...',
                       'w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-bold text-xs transition-colors flex items-center justify-center gap-2.5 shadow-sm cursor-pointer disabled:opacity-60',
                       <GoogleIcon />
-                    )}
-
-                  {providers?.github &&
-                    renderProviderButton(
-                      'github',
-                      'Continue with GitHub',
-                      'Connecting to GitHub...',
-                      'w-full py-2.5 px-4 rounded-xl bg-[#24292F] hover:bg-[#1B1F24] border border-[#3B434D] text-white font-bold text-xs transition-colors flex items-center justify-center gap-2.5 shadow-sm cursor-pointer disabled:opacity-60',
-                      <GitHubIcon />
                     )}
                 </div>
               </div>

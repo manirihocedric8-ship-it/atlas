@@ -224,11 +224,10 @@ export async function registerUserWithEmail(
   };
 }
 
-export type OAuthProviderKey = 'google' | 'github';
+export type OAuthProviderKey = 'google';
 
 export interface OAuthProviderStatus {
   google: boolean;
-  github: boolean;
 }
 
 export async function checkOAuthProviders(): Promise<OAuthProviderStatus> {
@@ -238,14 +237,13 @@ export async function checkOAuthProviders(): Promise<OAuthProviderStatus> {
       headers: { apikey: SUPABASE_ANON_KEY },
       cache: 'no-store'
     });
-    if (!res.ok) return { google: false, github: false };
+    if (!res.ok) return { google: false };
     const settings = await res.json();
     return {
-      google: settings?.external?.google === true,
-      github: settings?.external?.github === true
+      google: settings?.external?.google === true
     };
   } catch {
-    return { google: false, github: false };
+    return { google: false };
   }
 }
 
@@ -268,7 +266,7 @@ export async function getOAuthAuthorizationUrl(
     provider,
     options: {
       ...(redirectTo ? { redirectTo } : {}),
-      ...(provider === 'google' ? { queryParams: { prompt: 'select_account' } } : {}),
+      queryParams: { prompt: 'select_account' },
       skipBrowserRedirect: true
     }
   });
@@ -280,7 +278,7 @@ async function signInWithOAuthProvider(
   provider: OAuthProviderKey,
   options?: { redirectToAdmin?: boolean }
 ): Promise<AuthResult> {
-  const label = provider === 'github' ? 'GitHub' : 'Google (Gmail)';
+  const label = 'Google (Gmail)';
   // Always fail closed so the browser is never redirected to Supabase's raw 400 JSON error page.
   const status = await checkOAuthProviders();
   if (!status[provider]) {
@@ -297,7 +295,7 @@ async function signInWithOAuthProvider(
     provider,
     options: {
       ...(redirectTo ? { redirectTo } : {}),
-      ...(provider === 'google' ? { queryParams: { prompt: 'select_account' } } : {}),
+      queryParams: { prompt: 'select_account' },
       skipBrowserRedirect: true
     }
   });
@@ -317,7 +315,7 @@ async function signInWithOAuthProvider(
     };
   }
 
-  // GitHub & Google block framing (X-Frame-Options: DENY), which causes "refused to connect."
+  // Google blocks framing (X-Frame-Options: DENY), which causes "refused to connect."
   // Return the URL so the UI opens it in a new top-level tab via an <a> link instead.
   if (isRunningInIframe()) {
     return {
@@ -338,12 +336,6 @@ export async function signInWithGoogle(
   options?: { redirectToAdmin?: boolean }
 ): Promise<AuthResult> {
   return signInWithOAuthProvider('google', options);
-}
-
-export async function signInWithGitHub(
-  options?: { redirectToAdmin?: boolean }
-): Promise<AuthResult> {
-  return signInWithOAuthProvider('github', options);
 }
 
 export async function sendUserPasswordReset(
