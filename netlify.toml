@@ -13,61 +13,73 @@
   from = "/api/health"
   to = "/.netlify/functions/health"
   status = 200
+  force = true
 
 [[redirects]]
   from = "/api/admin/auth-status"
   to = "/.netlify/functions/admin-auth-status"
   status = 200
+  force = true
 
 [[redirects]]
   from = "/api/admin/setup"
   to = "/.netlify/functions/admin-setup"
   status = 200
+  force = true
 
 [[redirects]]
   from = "/api/admin/login"
   to = "/.netlify/functions/admin-login"
   status = 200
+  force = true
 
 [[redirects]]
   from = "/api/admin/session"
   to = "/.netlify/functions/admin-session"
   status = 200
+  force = true
 
 [[redirects]]
   from = "/api/admin/logout"
   to = "/.netlify/functions/admin-logout"
   status = 200
+  force = true
 
 [[redirects]]
   from = "/api/maps/reverse-geocode"
   to = "/.netlify/functions/maps-reverse-geocode"
   status = 200
+  force = true
 
 [[redirects]]
   from = "/api/maps/geocode"
   to = "/.netlify/functions/maps-geocode"
   status = 200
+  force = true
 
 [[redirects]]
   from = "/api/payments/momo/capabilities"
   to = "/.netlify/functions/momo-capabilities"
   status = 200
+  force = true
 
 [[redirects]]
   from = "/api/payments/momo/initiate"
   to = "/.netlify/functions/momo-initiate"
   status = 200
+  force = true
 
 [[redirects]]
   from = "/api/payments/momo/status/*"
   to = "/.netlify/functions/momo-status?reference=:splat"
   status = 200
+  force = true
 
 [[redirects]]
   from = "/api/payments/momo/webhook"
   to = "/.netlify/functions/momo-webhook"
   status = 200
+  force = true
 
 [[redirects]]
   from = "/*"

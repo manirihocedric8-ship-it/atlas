@@ -1,1 +1,13 @@
+/api/health /.netlify/functions/health 200!
+/api/admin/auth-status /.netlify/functions/admin-auth-status 200!
+/api/admin/setup /.netlify/functions/admin-setup 200!
+/api/admin/login /.netlify/functions/admin-login 200!
+/api/admin/session /.netlify/functions/admin-session 200!
+/api/admin/logout /.netlify/functions/admin-logout 200!
+/api/maps/reverse-geocode /.netlify/functions/maps-reverse-geocode 200!
+/api/maps/geocode /.netlify/functions/maps-geocode 200!
+/api/payments/momo/capabilities /.netlify/functions/momo-capabilities 200!
+/api/payments/momo/initiate /.netlify/functions/momo-initiate 200!
+/api/payments/momo/status/* /.netlify/functions/momo-status?reference=:splat 200!
+/api/payments/momo/webhook /.netlify/functions/momo-webhook 200!
 /* /index.html 200

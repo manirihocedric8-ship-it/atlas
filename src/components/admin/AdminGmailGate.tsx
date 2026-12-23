@@ -76,7 +76,7 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
 
     if (!res.success || !res.user || !res.token) {
       if (res.apiUnavailable) {
-        setAuthStatus({ configured: false, source: 'unavailable' });
+        setAuthStatus({ configured: false, source: 'unavailable', reason: res.reason });
       } else if ('needsSetup' in res && res.needsSetup) {
         setAuthStatus({ configured: false, source: 'none' });
       }
@@ -182,8 +182,17 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
 
             {apiUnavailable ? (
               <div className="space-y-3">
-                <div className="p-4 rounded-xl bg-amber-950/50 border border-amber-700/70 text-amber-100 text-xs leading-relaxed">
-                  Could not connect to the admin login function (<span className="font-mono">/api/admin/*</span>). Please retry in a moment.
+                <div className="p-4 rounded-xl bg-amber-950/50 border border-amber-700/70 text-amber-100 text-xs leading-relaxed space-y-1.5">
+                  <p>
+                    {authStatus?.reason === 'html_fallback' || authStatus?.reason === 'not_found'
+                      ? 'This link is serving the site without the Netlify admin login functions active yet.'
+                      : 'Could not connect to the admin login function (/api/admin/*). Please retry in a moment.'}
+                  </p>
+                  {(authStatus?.reason === 'html_fallback' || authStatus?.reason === 'not_found') && (
+                    <p className="text-amber-200/80">
+                      Deploy the latest code (including <span className="font-mono">netlify/functions</span> and <span className="font-mono">_redirects</span>) to Netlify, or open the live dev preview.
+                    </p>
+                  )}
                 </div>
                 <button
                   type="button"

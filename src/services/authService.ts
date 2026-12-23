@@ -20,6 +20,7 @@ export interface AuthResult {
 export interface ServerAdminAuthStatus {
   configured: boolean;
   source: 'env' | 'claimed' | 'none' | 'unavailable';
+  reason?: 'html_fallback' | 'not_found' | 'network' | 'server_error';
 }
 
 export function isAdminAuthorized(user: User | null | undefined): boolean {
@@ -43,26 +44,82 @@ function wait(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-export async function getServerAdminAuthStatus(retries = 2): Promise<ServerAdminAuthStatus> {
-  const delays = [350, 900];
-  for (let attempt = 0; attempt <= retries; attempt++) {
+async function fetchAdminEndpoint(
+  endpointName: 'auth-status' | 'setup' | 'login' | 'session' | 'logout',
+  init?: RequestInit
+): Promise<{ res: Response | null; reason?: ServerAdminAuthStatus['reason'] }> {
+  const candidates = [
+    `/api/admin/${endpointName}`,
+    `/.netlify/functions/admin-${endpointName}`
+  ];
+  let lastReason: ServerAdminAuthStatus['reason'] = 'network';
+
+  for (const url of candidates) {
     try {
-      const res = await fetch('/api/admin/auth-status', { cache: 'no-store' });
-      const retryable = res.status === 502 || res.status === 503 || res.status === 504;
-      if (retryable && attempt < retries) {
-        await wait(delays[attempt] ?? 900);
+      const res = await fetch(url, {
+        ...init,
+        credentials: 'same-origin',
+        cache: 'no-store'
+      });
+      if (isJsonResponse(res)) {
+        return { res };
+      }
+      if (res.status === 404) {
+        lastReason = 'not_found';
         continue;
       }
-      if (!res.ok || !isJsonResponse(res)) {
-        if (attempt < retries && res.status >= 500) {
-          await wait(delays[attempt] ?? 900);
-          continue;
-        }
-        return { configured: false, source: 'unavailable' };
+      if ((res.headers.get('content-type') || '').toLowerCase().includes('text/html')) {
+        lastReason = 'html_fallback';
+        continue;
       }
+      lastReason = res.status >= 500 ? 'server_error' : 'network';
+      return { res, reason: lastReason };
+    } catch {
+      lastReason = 'network';
+    }
+  }
+
+  return { res: null, reason: lastReason };
+}
+
+export async function getServerAdminAuthStatus(retries = 3): Promise<ServerAdminAuthStatus> {
+  const delays = [300, 800, 1500];
+  let lastReason: ServerAdminAuthStatus['reason'] = 'network';
+
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const { res, reason } = await fetchAdminEndpoint('auth-status');
+    if (reason) lastReason = reason;
+
+    if (!res) {
+      if (attempt < retries) {
+        await wait(delays[attempt] ?? 1500);
+        continue;
+      }
+      return { configured: false, source: 'unavailable', reason: lastReason };
+    }
+
+    const retryable = res.status === 502 || res.status === 503 || res.status === 504;
+    if (retryable && attempt < retries) {
+      await wait(delays[attempt] ?? 1500);
+      continue;
+    }
+
+    if (!res.ok || !isJsonResponse(res)) {
+      if (attempt < retries && res.status >= 500) {
+        await wait(delays[attempt] ?? 1500);
+        continue;
+      }
+      return {
+        configured: false,
+        source: 'unavailable',
+        reason: res.status === 404 ? 'not_found' : res.status >= 500 ? 'server_error' : lastReason
+      };
+    }
+
+    try {
       const data = await res.json();
       if (typeof data?.configured !== 'boolean') {
-        return { configured: false, source: 'unavailable' };
+        return { configured: false, source: 'unavailable', reason: 'server_error' };
       }
       return {
         configured: data.configured,
@@ -74,105 +131,82 @@ export async function getServerAdminAuthStatus(retries = 2): Promise<ServerAdmin
             : 'none'
       };
     } catch {
-      if (attempt < retries) {
-        await wait(delays[attempt] ?? 900);
-        continue;
-      }
-      return { configured: false, source: 'unavailable' };
+      return { configured: false, source: 'unavailable', reason: 'server_error' };
     }
   }
-  return { configured: false, source: 'unavailable' };
+  return { configured: false, source: 'unavailable', reason: lastReason };
 }
 
 export async function setupServerAdminCredentials(
   username: string,
   password: string
-): Promise<AuthResult & { apiUnavailable?: boolean }> {
-  try {
-    const res = await fetch('/api/admin/setup', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: username.trim().toLowerCase(), password })
-    });
-    if (!isJsonResponse(res)) {
-      return {
-        success: false,
-        apiUnavailable: true,
-        error: 'The admin login function is not reachable right now. Please retry in a moment.'
-      };
-    }
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data?.success || !data?.token || !data?.user) {
-      return { success: false, error: data?.error || 'Could not save admin credentials.' };
-    }
-    return { success: true, user: data.user, token: data.token };
-  } catch {
+): Promise<AuthResult & { apiUnavailable?: boolean; reason?: ServerAdminAuthStatus['reason'] }> {
+  const { res, reason } = await fetchAdminEndpoint('setup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: username.trim().toLowerCase(), password })
+  });
+  if (!res || !isJsonResponse(res)) {
     return {
       success: false,
       apiUnavailable: true,
-      error: 'Could not reach the admin login function. Please retry in a moment.'
+      reason: reason || 'network',
+      error: 'The admin login function is not reachable on this host right now.'
     };
   }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.success || !data?.token || !data?.user) {
+    return { success: false, error: data?.error || 'Could not save admin credentials.' };
+  }
+  return { success: true, user: data.user, token: data.token };
 }
 
 export async function loginWithServerAdminCredentials(
   username: string,
   password: string
-): Promise<AuthResult & { needsSetup?: boolean; apiUnavailable?: boolean }> {
-  try {
-    const res = await fetch('/api/admin/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ username: username.trim().toLowerCase(), password })
-    });
-    if (!isJsonResponse(res) || res.status === 404 || res.status === 502 || res.status === 503) {
-      return {
-        success: false,
-        apiUnavailable: true,
-        error: 'The admin login function is not reachable right now. Please retry in a moment.'
-      };
-    }
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || !data?.success || !data?.token || !data?.user) {
-      return {
-        success: false,
-        needsSetup: Boolean(data?.needsSetup),
-        error: data?.error || 'Invalid username or password.'
-      };
-    }
-    return { success: true, user: data.user, token: data.token };
-  } catch {
+): Promise<AuthResult & { needsSetup?: boolean; apiUnavailable?: boolean; reason?: ServerAdminAuthStatus['reason'] }> {
+  const { res, reason } = await fetchAdminEndpoint('login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username: username.trim().toLowerCase(), password })
+  });
+  if (!res || !isJsonResponse(res) || res.status === 404 || res.status === 502 || res.status === 503) {
     return {
       success: false,
       apiUnavailable: true,
-      error: 'Could not reach the admin login function. Please retry in a moment.'
+      reason: reason || (res?.status === 404 ? 'not_found' : 'server_error'),
+      error: 'The admin login function is not reachable on this host right now.'
     };
   }
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.success || !data?.token || !data?.user) {
+    return {
+      success: false,
+      needsSetup: Boolean(data?.needsSetup),
+      error: data?.error || 'Invalid username or password.'
+    };
+  }
+  return { success: true, user: data.user, token: data.token };
 }
 
 export async function verifyServerAdminSession(
   token: string
 ): Promise<{ authenticated: boolean; user?: User }> {
   if (!token) return { authenticated: false };
-  try {
-    const res = await fetch('/api/admin/session', {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: 'no-store'
-    });
-    if (!res.ok || !isJsonResponse(res)) return { authenticated: false };
-    const data = await res.json();
-    if (data?.authenticated && data?.user) {
-      return { authenticated: true, user: data.user as User };
-    }
-    return { authenticated: false };
-  } catch {
-    return { authenticated: false };
+  const { res } = await fetchAdminEndpoint('session', {
+    headers: { Authorization: `Bearer ${token}` }
+  });
+  if (!res || !res.ok || !isJsonResponse(res)) return { authenticated: false };
+  const data = await res.json().catch(() => null);
+  if (data?.authenticated && data?.user) {
+    return { authenticated: true, user: data.user as User };
   }
+  return { authenticated: false };
 }
 
 export async function logoutServerAdminSession(token: string): Promise<void> {
   try {
-    await fetch('/api/admin/logout', {
+    await fetchAdminEndpoint('logout', {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` }
     });
