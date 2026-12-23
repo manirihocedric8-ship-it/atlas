@@ -5,14 +5,15 @@ import {
   Lock,
   ArrowLeft,
   AlertCircle,
-  CheckCircle2,
   LogOut,
   ExternalLink,
   User as UserIcon,
-  Mail,
   Eye,
   EyeOff,
-  KeyRound
+  KeyRound,
+  Copy,
+  Check,
+  RefreshCw
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import {
@@ -24,20 +25,22 @@ import {
   getServerAdminAuthStatus,
   setupServerAdminCredentials,
   loginWithServerAdminCredentials,
-  sendUserPasswordReset,
   OAuthProviderKey,
   OAuthProviderStatus,
-  ServerAdminAuthStatus
+  ServerAdminAuthStatus,
+  SUPABASE_AUTH_PROVIDERS_URL,
+  SUPABASE_AUTH_URL_CONFIG_URL,
+  SUPABASE_OAUTH_CALLBACK_URL
 } from '../../services/authService.ts';
 
 interface AdminGmailGateProps {
   onBackToStore: () => void;
 }
 
-type LoginTab = 'username' | 'email';
+type LoginTab = 'username' | 'gmail';
 
 const GoogleIcon = () => (
-  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+  <svg className="w-5 h-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
     <path
       fill="#4285F4"
       d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
@@ -58,23 +61,23 @@ const GoogleIcon = () => (
 );
 
 export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore }) => {
-  const { currentUser, loginStaff, loginWithCredentials, logoutStaff } = useApp();
+  const { currentUser, loginStaff, logoutStaff } = useApp();
 
   const [inIframe] = useState<boolean>(() => isRunningInIframe());
   const [authStatus, setAuthStatus] = useState<ServerAdminAuthStatus | null>(null);
   const [tab, setTab] = useState<LoginTab>('username');
 
   const [username, setUsername] = useState('');
-  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   const [providers, setProviders] = useState<OAuthProviderStatus | null>(null);
   const [oauthUrls, setOauthUrls] = useState<Partial<Record<OAuthProviderKey, string>>>({});
-  const [activeProvider, setActiveProvider] = useState<OAuthProviderKey | null>(null);
+  const [checkingGoogle, setCheckingGoogle] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [copiedCallback, setCopiedCallback] = useState(false);
   const [error, setError] = useState('');
-  const [info, setInfo] = useState('');
 
   const loadProviderState = useCallback(async () => {
     const status = await checkOAuthProviders();
@@ -84,7 +87,14 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
       const url = await getOAuthAuthorizationUrl('google', { redirectToAdmin: true });
       setOauthUrls(url ? { google: url } : {});
     }
+    return status;
   }, [inIframe]);
+
+  const verifyGoogleProvider = useCallback(async () => {
+    setCheckingGoogle(true);
+    await loadProviderState();
+    setCheckingGoogle(false);
+  }, [loadProviderState]);
 
   useEffect(() => {
     let active = true;
@@ -92,7 +102,7 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
       if (!active) return;
       setAuthStatus(status);
       if (status.source === 'unavailable') {
-        setTab('email');
+        setTab('gmail');
       }
     });
     loadProviderState();
@@ -133,7 +143,6 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
   const handleUsernameFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
-    setInfo('');
 
     const cleanUser = username.trim().toLowerCase();
     if (!cleanUser || !password) {
@@ -150,7 +159,7 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
     if (!res.success || !res.user || !res.token) {
       if (res.apiUnavailable) {
         setAuthStatus({ configured: false, source: 'unavailable' });
-        setTab('email');
+        setTab('gmail');
       } else if ('needsSetup' in res && res.needsSetup) {
         setAuthStatus({ configured: false, source: 'none' });
       }
@@ -162,59 +171,14 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
     loginStaff(res.user, res.token);
   };
 
-  const handleEmailFormSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleGmailSignIn = async () => {
     setError('');
-    setInfo('');
-
-    const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail || !cleanEmail.includes('@') || !password) {
-      setError('Please enter your authorized admin email address and password.');
-      return;
-    }
-
-    setSubmitting(true);
-    const res = await loginWithCredentials(cleanEmail, password);
-    setSubmitting(false);
-
-    if (!res.success || !res.user) {
-      setError(res.error || 'Invalid email or password.');
-      return;
-    }
-
-    setPassword('');
-    if (!isAdminAuthorized(res.user)) {
-      setError('Access denied. This account is not authorized to access the Admin Dashboard.');
-    }
-  };
-
-  const handleForgotPassword = async () => {
-    setError('');
-    setInfo('');
-    const cleanEmail = email.trim().toLowerCase();
-    if (!cleanEmail || !cleanEmail.includes('@')) {
-      setError('Enter your registered admin email address first.');
-      return;
-    }
-    setSubmitting(true);
-    const res = await sendUserPasswordReset(cleanEmail, { redirectToAdmin: true });
-    setSubmitting(false);
-    if (res.success) {
-      setInfo(`Password reset link sent to ${cleanEmail}. Check your inbox.`);
-    } else {
-      setError(res.error || 'Could not send password reset email.');
-    }
-  };
-
-  const handleOAuthSignIn = async (provider: OAuthProviderKey) => {
-    setError('');
-    setInfo('');
-    setActiveProvider(provider);
+    setGoogleLoading(true);
     const res = await signInWithGoogle({ redirectToAdmin: true });
     if (!res.success) {
-      setActiveProvider(null);
+      setGoogleLoading(false);
       if (res.isIframeBlocked && res.oauthUrl) {
-        setOauthUrls((prev) => ({ ...prev, [provider]: res.oauthUrl }));
+        setOauthUrls({ google: res.oauthUrl });
       } else if (res.isSupabaseConsoleInstructionNeeded) {
         setProviders({ google: false });
       } else if (res.error) {
@@ -223,22 +187,27 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
     }
   };
 
+  const handleCopyCallback = async () => {
+    try {
+      await navigator.clipboard.writeText(SUPABASE_OAUTH_CALLBACK_URL);
+      setCopiedCallback(true);
+      setTimeout(() => setCopiedCallback(false), 2000);
+    } catch {
+      // Clipboard blocked in iframe — user can still select manually
+    }
+  };
+
   const handleSignOut = async () => {
     setError('');
-    setInfo('');
     setPassword('');
     await logoutStaff();
   };
 
-  const renderProviderButton = (
-    provider: OAuthProviderKey,
-    label: string,
-    connectingLabel: string,
-    className: string,
-    icon: React.ReactNode
-  ) => {
-    const enabled = Boolean(providers?.[provider]);
-    const preparedUrl = oauthUrls[provider];
+  const renderGmailButton = () => {
+    const enabled = Boolean(providers?.google);
+    const preparedUrl = oauthUrls.google;
+    const className =
+      'w-full py-3 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-bold text-sm transition-colors flex items-center justify-center gap-3 shadow-md cursor-pointer disabled:opacity-60';
 
     if (inIframe && enabled && preparedUrl) {
       return (
@@ -248,8 +217,8 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
           rel="noopener noreferrer"
           className={className}
         >
-          {icon}
-          <span>{label}</span>
+          <GoogleIcon />
+          <span>Continue with Gmail (Google)</span>
           <ExternalLink className="w-3.5 h-3.5 opacity-60" />
         </a>
       );
@@ -258,17 +227,21 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
     return (
       <button
         type="button"
-        onClick={() => handleOAuthSignIn(provider)}
-        disabled={activeProvider !== null || submitting}
+        onClick={handleGmailSignIn}
+        disabled={googleLoading || checkingGoogle || providers === null}
         className={className}
       >
-        {icon}
-        <span>{activeProvider === provider ? connectingLabel : label}</span>
+        <GoogleIcon />
+        <span>
+          {googleLoading
+            ? 'Connecting to Gmail...'
+            : providers === null
+            ? 'Checking Gmail Sign-In...'
+            : 'Continue with Gmail (Google)'}
+        </span>
       </button>
     );
   };
-
-  const hasEnabledOAuth = Boolean(providers?.google);
 
   return (
     <div className="min-h-screen bg-[#070D18] text-slate-100 flex items-center justify-center p-4">
@@ -346,7 +319,7 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
                   ? isFirstRunSetup
                     ? 'First-time setup: create your admin username and password now to unlock the dashboard.'
                     : 'Sign in with your admin username and password to manage Atlas Store.'
-                  : 'Sign in with your authorized Supabase email and password to manage Atlas Store.'}
+                  : 'Sign in with your authorized Gmail (Google) account to manage Atlas Store.'}
               </p>
             </div>
 
@@ -357,7 +330,6 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
                   onClick={() => {
                     setTab('username');
                     setError('');
-                    setInfo('');
                   }}
                   className={`flex-1 py-1.5 rounded-lg font-bold transition-colors cursor-pointer ${
                     tab === 'username'
@@ -370,25 +342,17 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
                 <button
                   type="button"
                   onClick={() => {
-                    setTab('email');
+                    setTab('gmail');
                     setError('');
-                    setInfo('');
                   }}
                   className={`flex-1 py-1.5 rounded-lg font-bold transition-colors cursor-pointer ${
-                    tab === 'email'
+                    tab === 'gmail'
                       ? 'bg-[#FF5000] text-white'
                       : 'text-slate-400 hover:text-white'
                   }`}
                 >
-                  Email Login
+                  Gmail Login
                 </button>
-              </div>
-            )}
-
-            {info && (
-              <div className="p-3 rounded-xl bg-emerald-950/80 border border-emerald-700 text-emerald-200 text-xs flex items-start gap-2">
-                <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-                <span>{info}</span>
               </div>
             )}
 
@@ -467,94 +431,81 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
                 </button>
               </form>
             ) : (
-              <form onSubmit={handleEmailFormSubmit} className="space-y-4 text-xs">
-                <div>
-                  <label htmlFor="admin-email" className="block text-slate-300 font-semibold mb-1.5">
-                    Admin Email
-                  </label>
-                  <div className="relative">
-                    <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
-                    <input
-                      id="admin-email"
-                      type="email"
-                      required
-                      autoComplete="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="atlasstoreltd@gmail.com"
-                      className="w-full pl-9 pr-3 py-2.5 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
-                    />
-                  </div>
-                </div>
+              <div className="space-y-4">
+                {renderGmailButton()}
 
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label htmlFor="admin-email-password" className="text-slate-300 font-semibold">
-                      Password
-                    </label>
+                {inIframe && providers?.google && (
+                  <p className="text-center text-[11px] text-slate-400 leading-relaxed">
+                    Gmail sign-in opens in a new browser tab because Google blocks embedded preview frames.
+                  </p>
+                )}
+
+                {providers?.google === false && (
+                  <div className="p-4 rounded-xl bg-amber-950/50 border border-amber-700/70 text-amber-100 text-[11px] space-y-2.5 leading-relaxed">
+                    <div className="font-bold text-amber-300 text-xs">
+                      Turn on Google (Gmail) Sign-In in Supabase
+                    </div>
+                    <ol className="list-decimal list-inside space-y-1.5 text-amber-100/90">
+                      <li>
+                        Open{' '}
+                        <a
+                          href={SUPABASE_AUTH_PROVIDERS_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-bold text-amber-300 underline inline-flex items-center gap-0.5"
+                        >
+                          Supabase Providers
+                          <ExternalLink className="w-3 h-3" />
+                        </a>{' '}
+                        and toggle <strong>Google</strong> ON.
+                      </li>
+                      <li>
+                        Paste your Google Cloud OAuth <strong>Client ID</strong> &amp;{' '}
+                        <strong>Client Secret</strong>, and add this Callback URL in Google Cloud:
+                        <div className="mt-1 flex items-center gap-1.5 bg-[#080E1A] border border-amber-800/70 rounded-lg px-2 py-1.5">
+                          <code className="font-mono text-[10px] text-amber-200 truncate flex-1">
+                            {SUPABASE_OAUTH_CALLBACK_URL}
+                          </code>
+                          <button
+                            type="button"
+                            onClick={handleCopyCallback}
+                            className="shrink-0 text-amber-300 hover:text-white cursor-pointer"
+                            aria-label="Copy callback URL"
+                          >
+                            {copiedCallback ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                          </button>
+                        </div>
+                      </li>
+                      <li>
+                        Add <span className="font-mono">https://atlastore.netlify.app/</span> and{' '}
+                        <span className="font-mono">https://atlastore.netlify.app/?view=admin</span> in{' '}
+                        <a
+                          href={SUPABASE_AUTH_URL_CONFIG_URL}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-bold text-amber-300 underline inline-flex items-center gap-0.5"
+                        >
+                          URL Configuration
+                          <ExternalLink className="w-3 h-3" />
+                        </a>
+                        .
+                      </li>
+                    </ol>
                     <button
                       type="button"
-                      onClick={handleForgotPassword}
-                      disabled={submitting}
-                      className="text-[11px] text-[#FF5000] hover:underline cursor-pointer"
+                      onClick={verifyGoogleProvider}
+                      disabled={checkingGoogle}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-600/60 text-amber-200 font-bold text-[11px] cursor-pointer disabled:opacity-60"
                     >
-                      Forgot password?
+                      <RefreshCw className={`w-3 h-3 ${checkingGoogle ? 'animate-spin' : ''}`} />
+                      <span>{checkingGoogle ? 'Checking...' : 'I enabled it — Re-check now'}</span>
                     </button>
                   </div>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
-                    <input
-                      id="admin-email-password"
-                      type={showPassword ? 'text' : 'password'}
-                      required
-                      autoComplete="current-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="Enter password"
-                      className="w-full pl-9 pr-10 py-2.5 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowPassword((prev) => !prev)}
-                      className="absolute right-3 top-2.5 text-slate-500 hover:text-white cursor-pointer"
-                      aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    >
-                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                </div>
+                )}
 
-                <button
-                  type="submit"
-                  disabled={submitting}
-                  className="w-full py-3 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-extrabold text-xs transition-colors flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
-                >
-                  <KeyRound className="w-4 h-4" />
-                  <span>{submitting ? 'Signing In...' : 'Sign In to Admin Panel'}</span>
-                </button>
-              </form>
-            )}
-
-            {hasEnabledOAuth && (
-              <div className="space-y-3 pt-1">
-                <div className="relative flex items-center">
-                  <div className="flex-grow border-t border-[#1E2E48]" />
-                  <span className="px-3 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                    Or Continue With
-                  </span>
-                  <div className="flex-grow border-t border-[#1E2E48]" />
-                </div>
-
-                <div className="space-y-2">
-                  {providers?.google &&
-                    renderProviderButton(
-                      'google',
-                      'Continue with Google (Gmail)',
-                      'Connecting to Google...',
-                      'w-full py-2.5 px-4 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-bold text-xs transition-colors flex items-center justify-center gap-2.5 shadow-sm cursor-pointer disabled:opacity-60',
-                      <GoogleIcon />
-                    )}
-                </div>
+                <p className="text-center text-[11px] text-slate-500">
+                  Only authorized admin Gmail accounts can access the Atlas Store dashboard.
+                </p>
               </div>
             )}
           </div>
