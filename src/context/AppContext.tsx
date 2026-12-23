@@ -47,7 +47,6 @@ import {
   listenToAuthState,
   syncSupabaseUserProfile,
   signInUserWithEmail,
-  signInWithGoogle,
   signOutCurrentUser,
   logoutServerAdminSession
 } from '../services/authService.ts';
@@ -83,7 +82,6 @@ interface AppContextType {
   clearPasswordRecovery: () => void;
   loginStaff: (user: User, token: string) => void;
   loginWithCredentials: (username: string, password: string) => Promise<{ success: boolean; user?: User; token?: string; error?: string }>;
-  loginWithGmail: (email: string, fullName?: string) => Promise<{ success: boolean; user?: User; token?: string; error?: string }>;
   logoutStaff: () => Promise<void>;
   switchStaffRole: (role: Role) => Promise<{ success: boolean; error?: string }>;
   isCartOpen: boolean;
@@ -308,17 +306,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     },
     [loginStaff]
   );
-
-  const loginWithGmail = useCallback(async () => {
-    const res = await signInWithGoogle();
-    if (!res.success) {
-      return { success: false, error: res.error || 'Google sign-in failed.' };
-    }
-    if (res.user && res.token) {
-      loginStaff(res.user, res.token);
-    }
-    return { success: true, user: res.user, token: res.token };
-  }, [loginStaff]);
 
   // Load initial data directly from Supabase (lightweight product metadata first!)
   const refreshData = useCallback(async () => {
@@ -870,7 +857,6 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         clearPasswordRecovery,
         loginStaff,
         loginWithCredentials,
-        loginWithGmail,
         logoutStaff,
         switchStaffRole,
         isCartOpen,

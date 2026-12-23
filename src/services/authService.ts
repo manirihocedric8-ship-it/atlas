@@ -1,16 +1,6 @@
 import { User as SupabaseAuthUser } from '@supabase/supabase-js';
-import {
-  supabase,
-  SUPABASE_URL,
-  SUPABASE_ANON_KEY,
-  SUPABASE_PROJECT_ID
-} from '../lib/supabase.ts';
+import { supabase } from '../lib/supabase.ts';
 import { User, Role } from '../types/index.ts';
-
-export const SUPABASE_AUTH_PROVIDERS_URL = `https://supabase.com/dashboard/project/${SUPABASE_PROJECT_ID}/auth/providers`;
-export const SUPABASE_AUTH_URL_CONFIG_URL = `https://supabase.com/dashboard/project/${SUPABASE_PROJECT_ID}/auth/url-configuration`;
-export const SUPABASE_OAUTH_CALLBACK_URL = `${SUPABASE_URL}/auth/v1/callback`;
-export const SUPABASE_GOOGLE_CALLBACK_URL = SUPABASE_OAUTH_CALLBACK_URL;
 
 export const BOOTSTRAP_ADMIN_EMAILS = new Set([
   'atlasstoreltd@gmail.com',
@@ -23,19 +13,6 @@ export interface AuthResult {
   user?: User;
   token?: string;
   error?: string;
-  oauthUrl?: string;
-  isIframeBlocked?: boolean;
-  isSupabaseConsoleInstructionNeeded?: boolean;
-  isUnauthorizedDomain?: boolean;
-}
-
-export function isRunningInIframe(): boolean {
-  if (typeof window === 'undefined') return false;
-  try {
-    return window.self !== window.top;
-  } catch {
-    return true;
-  }
 }
 
 export function isAdminAuthorized(user: User | null | undefined): boolean {
@@ -224,119 +201,6 @@ export async function registerUserWithEmail(
   };
 }
 
-export type OAuthProviderKey = 'google';
-
-export interface OAuthProviderStatus {
-  google: boolean;
-}
-
-export async function checkOAuthProviders(): Promise<OAuthProviderStatus> {
-  try {
-    const res = await fetch(`${SUPABASE_URL}/auth/v1/settings`, {
-      method: 'GET',
-      headers: { apikey: SUPABASE_ANON_KEY },
-      cache: 'no-store'
-    });
-    if (!res.ok) return { google: false };
-    const settings = await res.json();
-    return {
-      google: settings?.external?.google === true
-    };
-  } catch {
-    return { google: false };
-  }
-}
-
-export async function checkGoogleAuthEnabled(): Promise<boolean> {
-  const status = await checkOAuthProviders();
-  return status.google;
-}
-
-function buildOAuthRedirectUrl(redirectToAdmin?: boolean): string | undefined {
-  if (typeof window === 'undefined') return undefined;
-  return redirectToAdmin ? `${window.location.origin}/?view=admin` : `${window.location.origin}/`;
-}
-
-export async function getOAuthAuthorizationUrl(
-  provider: OAuthProviderKey,
-  options?: { redirectToAdmin?: boolean }
-): Promise<string | null> {
-  const redirectTo = buildOAuthRedirectUrl(options?.redirectToAdmin);
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider,
-    options: {
-      ...(redirectTo ? { redirectTo } : {}),
-      queryParams: { prompt: 'select_account' },
-      skipBrowserRedirect: true
-    }
-  });
-  if (error || !data?.url) return null;
-  return data.url;
-}
-
-async function signInWithOAuthProvider(
-  provider: OAuthProviderKey,
-  options?: { redirectToAdmin?: boolean }
-): Promise<AuthResult> {
-  const label = 'Google (Gmail)';
-  // Always fail closed so the browser is never redirected to Supabase's raw 400 JSON error page.
-  const status = await checkOAuthProviders();
-  if (!status[provider]) {
-    return {
-      success: false,
-      isSupabaseConsoleInstructionNeeded: true,
-      error: `${label} sign-in is not enabled in your Supabase project yet.`
-    };
-  }
-
-  const redirectTo = buildOAuthRedirectUrl(options?.redirectToAdmin);
-
-  const { data, error } = await supabase.auth.signInWithOAuth({
-    provider,
-    options: {
-      ...(redirectTo ? { redirectTo } : {}),
-      queryParams: { prompt: 'select_account' },
-      skipBrowserRedirect: true
-    }
-  });
-
-  if (error || !data?.url) {
-    const lower = String(error?.message || '').toLowerCase();
-    const needsSetup =
-      lower.includes('not enabled') ||
-      lower.includes('unsupported provider') ||
-      lower.includes('provider is disabled');
-    return {
-      success: false,
-      isSupabaseConsoleInstructionNeeded: needsSetup,
-      error: needsSetup
-        ? `${label} sign-in is not enabled in your Supabase project yet.`
-        : error?.message || `Could not start ${label} sign-in. Please try again.`
-    };
-  }
-
-  // Google blocks framing (X-Frame-Options: DENY), which causes "refused to connect."
-  // Return the URL so the UI opens it in a new top-level tab via an <a> link instead.
-  if (isRunningInIframe()) {
-    return {
-      success: false,
-      isIframeBlocked: true,
-      oauthUrl: data.url
-    };
-  }
-
-  if (typeof window !== 'undefined') {
-    window.location.assign(data.url);
-  }
-
-  return { success: true };
-}
-
-export async function signInWithGoogle(
-  options?: { redirectToAdmin?: boolean }
-): Promise<AuthResult> {
-  return signInWithOAuthProvider('google', options);
-}
 
 export async function sendUserPasswordReset(
   email: string,
