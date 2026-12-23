@@ -8,7 +8,8 @@ import {
   LogOut,
   AlertCircle,
   Eye,
-  EyeOff
+  EyeOff,
+  RefreshCw
 } from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
 import {
@@ -16,7 +17,7 @@ import {
   getServerAdminAuthStatus,
   setupServerAdminCredentials,
   loginWithServerAdminCredentials,
-  ServerAdminAuthStatus
+  type ServerAdminAuthStatus
 } from '../services/authService.ts';
 
 interface StaffLoginModalProps {
@@ -39,6 +40,15 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+
+  const checkAuthStatus = async () => {
+    setRetrying(true);
+    setError('');
+    const status = await getServerAdminAuthStatus();
+    setAuthStatus(status);
+    setRetrying(false);
+  };
 
   useEffect(() => {
     if (!isStaffModalOpen) return;
@@ -54,7 +64,7 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
   if (!isStaffModalOpen) return null;
 
   const isFirstRunSetup = authStatus?.source === 'none';
-  const serverApiUnavailable = authStatus?.source === 'unavailable';
+  const apiUnavailable = authStatus?.source === 'unavailable';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,7 +109,6 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs overflow-y-auto">
       <div className="relative w-full max-w-md bg-[#0D1524] border border-[#233554] rounded-2xl shadow-2xl overflow-hidden p-6 text-white space-y-5 my-8">
-        {/* Modal Top Bar */}
         <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-lg bg-[#FF5000]/20 border border-[#FF5000]/40 text-[#FF5000] flex items-center justify-center">
@@ -107,7 +116,7 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
             </div>
             <div>
               <h3 className="font-extrabold text-base leading-tight">
-                {!serverApiUnavailable && isFirstRunSetup ? 'Set Up Admin Login' : 'Admin Sign-In'}
+                {!apiUnavailable && isFirstRunSetup ? 'Set Up Admin Login' : 'Admin Sign-In'}
               </h3>
               <p className="text-[11px] text-slate-400">Username &amp; password</p>
             </div>
@@ -169,9 +178,20 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
               </div>
             )}
 
-            {serverApiUnavailable ? (
-              <div className="p-4 rounded-xl bg-amber-950/50 border border-amber-700/70 text-amber-100 text-xs leading-relaxed">
-                Admin username and password sign-in requires the Node backend server (<span className="font-mono">/api/admin/*</span>). Please open the app where the server is running.
+            {apiUnavailable ? (
+              <div className="space-y-3">
+                <div className="p-4 rounded-xl bg-amber-950/50 border border-amber-700/70 text-amber-100 text-xs leading-relaxed">
+                  Could not connect to the admin login function (<span className="font-mono">/api/admin/*</span>). Please retry in a moment.
+                </div>
+                <button
+                  type="button"
+                  onClick={checkAuthStatus}
+                  disabled={retrying}
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                >
+                  <RefreshCw className={`w-4 h-4 ${retrying ? 'animate-spin' : ''}`} />
+                  <span>{retrying ? 'Checking Connection...' : 'Retry Connection'}</span>
+                </button>
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
@@ -207,7 +227,7 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
                       autoComplete={isFirstRunSetup ? 'new-password' : 'current-password'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder={isFirstRunSetup ? 'Choose a password' : 'Enter password'}
+                      placeholder={isFirstRunSetup ? 'Choose your admin password' : 'Enter password'}
                       className="w-full pl-9 pr-10 py-2.5 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
                     />
                     <button

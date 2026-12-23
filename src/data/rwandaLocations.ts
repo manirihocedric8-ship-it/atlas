@@ -1,4 +1,4 @@
-import { BusinessSettings } from '../types/index.ts';
+import type { BusinessSettings } from '../types/index.ts';
 
 export interface Coordinates {
   lat: number;

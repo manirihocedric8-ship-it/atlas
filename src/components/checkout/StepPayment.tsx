@@ -62,7 +62,10 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
   useEffect(() => {
     let active = true;
     fetch('/api/payments/momo/capabilities')
-      .then((r) => (r.ok ? r.json() : null))
+      .then((r) => {
+        const ct = (r.headers.get('content-type') || '').toLowerCase();
+        return r.ok && ct.includes('application/json') ? r.json() : null;
+      })
       .then((data) => {
         if (!active || !data) return;
         setGatewayConfigured(Boolean(data.gatewayConfigured));
@@ -83,7 +86,8 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
     const interval = window.setInterval(async () => {
       try {
         const res = await fetch(`/api/payments/momo/status/${encodeURIComponent(form.gatewayReference!)}`);
-        if (!res.ok) return;
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (!res.ok || !ct.includes('application/json')) return;
         const data = await res.json();
         if (data.status === 'SUCCESSFUL') {
           onChange({ gatewayStatus: 'SUCCESSFUL' });
@@ -134,6 +138,12 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
           items: cart.map((c) => ({ product_id: c.product.id, quantity: c.quantity }))
         })
       });
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (!ct.includes('application/json')) {
+        setGatewayError('Live Mobile Money gateway is available on Netlify production. Please pay manually below or select Cash on Delivery.');
+        onChange({ mobilePayMode: 'manual' });
+        return;
+      }
       const data = await res.json();
       if (!res.ok) {
         setGatewayError(data.error || 'Failed to push Mobile Money payment prompt.');

@@ -46,9 +46,9 @@ import { uploadImageToSupabaseStorage } from '../services/supabaseStorage.ts';
 import {
   listenToAuthState,
   syncSupabaseUserProfile,
-  signInUserWithEmail,
-  signOutCurrentUser,
-  logoutServerAdminSession
+  loginWithServerAdminCredentials,
+  logoutServerAdminSession,
+  signOutCurrentUser
 } from '../services/authService.ts';
 import {
   trackPageView,
@@ -220,9 +220,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setIsPasswordRecovery(false);
   }, []);
 
-  const serverAdminTokenRef = React.useRef<string | null>(null);
+  const adminSessionTokenRef = React.useRef<string | null>(null);
 
-  // Listen to Supabase Authentication state & persist real JWT sessions across refreshes
+  // Listen to Supabase Authentication state (never clobbers an active in-memory admin session)
   useEffect(() => {
     const unsubscribe = listenToAuthState(async (authUser, accessToken, event) => {
       if (event === 'PASSWORD_RECOVERY') {
@@ -230,7 +230,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       }
 
       if (!authUser || !accessToken) {
-        if (serverAdminTokenRef.current) {
+        if (adminSessionTokenRef.current) {
           setIsAuthLoading(false);
           return;
         }
@@ -241,7 +241,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
       }
 
       try {
-        serverAdminTokenRef.current = null;
+        adminSessionTokenRef.current = null;
         const profile = await syncSupabaseUserProfile(authUser);
         setCurrentUser(profile);
         setAuthToken(accessToken);
@@ -257,19 +257,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const loginStaff = useCallback((user: User, token: string) => {
     if (user.email?.endsWith('@atlas-store.local')) {
-      serverAdminTokenRef.current = token || null;
+      adminSessionTokenRef.current = token || null;
     } else {
-      serverAdminTokenRef.current = null;
+      adminSessionTokenRef.current = null;
     }
     setCurrentUser(user);
     setAuthToken(token || null);
   }, []);
 
   const logoutStaff = useCallback(async () => {
-    const activeServerToken = serverAdminTokenRef.current;
-    serverAdminTokenRef.current = null;
-    if (activeServerToken) {
-      await logoutServerAdminSession(activeServerToken);
+    const activeToken = adminSessionTokenRef.current;
+    adminSessionTokenRef.current = null;
+    if (activeToken) {
+      await logoutServerAdminSession(activeToken);
     }
     try {
       await signOutCurrentUser();
@@ -290,16 +290,16 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const loginWithCredentials = useCallback(
     async (
-      emailOrUsername: string,
+      usernameInput: string,
       password: string
     ): Promise<{ success: boolean; user?: User; token?: string; error?: string }> => {
-      const clean = emailOrUsername.trim();
+      const clean = usernameInput.trim();
       if (!clean || !password) {
-        return { success: false, error: 'Email and password are required.' };
+        return { success: false, error: 'Username and password are required.' };
       }
-      const res = await signInUserWithEmail(clean, password);
+      const res = await loginWithServerAdminCredentials(clean, password);
       if (!res.success || !res.user || !res.token) {
-        return { success: false, error: res.error || 'Invalid email or password.' };
+        return { success: false, error: res.error || 'Invalid username or password.' };
       }
       loginStaff(res.user, res.token);
       return { success: true, user: res.user, token: res.token };

@@ -170,6 +170,10 @@ export const DeliveryMapPicker: React.FC<DeliveryMapPickerProps> = ({
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ lat: roundedLat, lng: roundedLng })
         });
+        const ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (!ct.includes('application/json')) {
+          throw new Error('Geocoding function unavailable');
+        }
         const data = await res.json();
         if (!res.ok || data.apiError || data.fallbackToManual) {
           setGeocodeFailedBanner(Boolean(data.apiError || data.fallbackToManual));

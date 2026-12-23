@@ -9,7 +9,8 @@ import {
   User as UserIcon,
   Eye,
   EyeOff,
-  KeyRound
+  KeyRound,
+  RefreshCw
 } from 'lucide-react';
 import { useApp } from '../../context/AppContext.tsx';
 import {
@@ -17,7 +18,7 @@ import {
   getServerAdminAuthStatus,
   setupServerAdminCredentials,
   loginWithServerAdminCredentials,
-  ServerAdminAuthStatus
+  type ServerAdminAuthStatus
 } from '../../services/authService.ts';
 
 interface AdminGmailGateProps {
@@ -32,7 +33,16 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const [error, setError] = useState('');
+
+  const checkAuthStatus = async () => {
+    setRetrying(true);
+    setError('');
+    const status = await getServerAdminAuthStatus();
+    setAuthStatus(status);
+    setRetrying(false);
+  };
 
   useEffect(() => {
     let active = true;
@@ -46,9 +56,9 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
 
   const isUnauthorizedSignedInUser = Boolean(currentUser && !isAdminAuthorized(currentUser));
   const isFirstRunSetup = authStatus?.source === 'none';
-  const serverApiUnavailable = authStatus?.source === 'unavailable';
+  const apiUnavailable = authStatus?.source === 'unavailable';
 
-  const handleUsernameFormSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
 
@@ -103,7 +113,6 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
           </span>
         </div>
 
-        {/* Access Denied Screen for Unauthorized Accounts */}
         {isUnauthorizedSignedInUser && currentUser ? (
           <div className="space-y-5">
             <div className="text-center space-y-2.5">
@@ -151,15 +160,15 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
                 <ShieldCheck className="w-7 h-7" />
               </div>
               <h2 className="text-xl font-extrabold text-white">
-                {!serverApiUnavailable && isFirstRunSetup
+                {!apiUnavailable && isFirstRunSetup
                   ? 'Set Up Admin Login'
                   : 'Atlas Store Admin Login'}
               </h2>
               <p className="text-xs text-slate-400 leading-relaxed">
-                {serverApiUnavailable
-                  ? 'The admin login server is not reachable on this host right now.'
+                {apiUnavailable
+                  ? 'The admin login function is not reachable right now.'
                   : isFirstRunSetup
-                  ? 'First-time setup: create your admin username and password now to unlock the dashboard.'
+                  ? 'First-time setup: enter your admin username and password once to lock and unlock the dashboard.'
                   : 'Sign in with your admin username and password to manage Atlas Store.'}
               </p>
             </div>
@@ -171,12 +180,23 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
               </div>
             )}
 
-            {serverApiUnavailable ? (
-              <div className="p-4 rounded-xl bg-amber-950/50 border border-amber-700/70 text-amber-100 text-xs leading-relaxed">
-                Admin username and password sign-in requires the Node backend server (<span className="font-mono">/api/admin/*</span>). Please open the app where the server is running.
+            {apiUnavailable ? (
+              <div className="space-y-3">
+                <div className="p-4 rounded-xl bg-amber-950/50 border border-amber-700/70 text-amber-100 text-xs leading-relaxed">
+                  Could not connect to the admin login function (<span className="font-mono">/api/admin/*</span>). Please retry in a moment.
+                </div>
+                <button
+                  type="button"
+                  onClick={checkAuthStatus}
+                  disabled={retrying}
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                >
+                  <RefreshCw className={`w-4 h-4 ${retrying ? 'animate-spin' : ''}`} />
+                  <span>{retrying ? 'Checking Connection...' : 'Retry Connection'}</span>
+                </button>
               </div>
             ) : (
-              <form onSubmit={handleUsernameFormSubmit} className="space-y-4 text-xs">
+              <form onSubmit={handleSubmit} className="space-y-4 text-xs">
                 <div>
                   <label htmlFor="admin-username" className="block text-slate-300 font-semibold mb-1.5">
                     Admin Username
@@ -209,7 +229,7 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
                       autoComplete={isFirstRunSetup ? 'new-password' : 'current-password'}
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      placeholder={isFirstRunSetup ? 'Choose a password' : 'Enter password'}
+                      placeholder={isFirstRunSetup ? 'Choose your admin password' : 'Enter password'}
                       className="w-full pl-9 pr-10 py-2.5 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
                     />
                     <button
@@ -232,7 +252,7 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
                   <span>
                     {submitting
                       ? isFirstRunSetup
-                        ? 'Saving Admin Account...'
+                        ? 'Saving Admin Login...'
                         : 'Signing In...'
                       : authStatus === null
                       ? 'Checking...'

@@ -1,11 +1,13 @@
-import { User as SupabaseAuthUser } from '@supabase/supabase-js';
+import type { User as SupabaseAuthUser } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase.ts';
-import { User, Role } from '../types/index.ts';
+import type { User, Role } from '../types/index.ts';
 
-export const BOOTSTRAP_ADMIN_EMAILS = new Set([
-  'atlasstoreltd@gmail.com',
-  'lambertmwizerwa95@gmail.com',
-  'xedrixhuzo@gmail.com'
+const VALID_ROLES = new Set<Role>([
+  'admin',
+  'manager',
+  'salesperson',
+  'stockkeeper',
+  'customer'
 ]);
 
 export interface AuthResult {
@@ -15,234 +17,21 @@ export interface AuthResult {
   error?: string;
 }
 
+export interface ServerAdminAuthStatus {
+  configured: boolean;
+  source: 'env' | 'claimed' | 'none' | 'unavailable';
+}
+
 export function isAdminAuthorized(user: User | null | undefined): boolean {
   return Boolean(user && user.role === 'admin' && user.isActive !== false);
 }
 
-export function formatAuthError(error: any): {
-  message: string;
-  isConsoleNotice: boolean;
-  isUnauthorizedDomain: boolean;
-} {
-  const rawMsg = String(error?.message || error || 'Authentication failed.');
-  const lower = rawMsg.toLowerCase();
-  if (lower.includes('invalid login credentials')) {
-    return {
-      message: 'Invalid email or password. Please check your credentials and try again.',
-      isConsoleNotice: false,
-      isUnauthorizedDomain: false
-    };
-  }
-  if (lower.includes('email not confirmed')) {
-    return {
-      message: 'Please confirm your email address from your inbox before signing in.',
-      isConsoleNotice: false,
-      isUnauthorizedDomain: false
-    };
-  }
-  if (lower.includes('already registered')) {
-    return {
-      message: 'An account with this email already exists. Please sign in instead.',
-      isConsoleNotice: false,
-      isUnauthorizedDomain: false
-    };
-  }
-  if (lower.includes('too many requests') || lower.includes('rate limit')) {
-    return {
-      message: 'Too many attempts. Please wait a moment and try again.',
-      isConsoleNotice: false,
-      isUnauthorizedDomain: false
-    };
-  }
-  if (lower.includes('same_password') || lower.includes('different from the old password')) {
-    return {
-      message: 'New password must be different from your current password.',
-      isConsoleNotice: false,
-      isUnauthorizedDomain: false
-    };
-  }
-  return {
-    message: rawMsg,
-    isConsoleNotice: false,
-    isUnauthorizedDomain: false
-  };
-}
-
-function resolveDefaultRole(email: string, existingRole?: Role): Role {
-  if (existingRole) return existingRole;
-  if (BOOTSTRAP_ADMIN_EMAILS.has(email.trim().toLowerCase())) {
-    return 'admin';
-  }
-  return 'customer';
-}
-
-export async function syncSupabaseUserProfile(
-  authUser: SupabaseAuthUser,
-  overrides?: { fullName?: string; phone?: string }
-): Promise<User> {
-  const email = (authUser.email || '').trim().toLowerCase();
-  const now = new Date().toISOString();
-
-  let existing: any = null;
-  try {
-    const { data } = await supabase
-      .from('users')
-      .select('id,username,email,full_name,role,phone,is_active,created_at,last_login,store_id')
-      .eq('email', email)
-      .maybeSingle();
-    existing = data;
-  } catch {
-    // RLS may restrict reads before policy setup; proceed safely
-  }
-
-  const isActive = existing?.is_active === undefined ? true : Boolean(Number(existing.is_active));
-  const role: Role = isActive
-    ? resolveDefaultRole(email, existing?.role as Role | undefined)
-    : 'customer';
-  const fullName =
-    overrides?.fullName ||
-    existing?.full_name ||
-    authUser.user_metadata?.full_name ||
-    authUser.user_metadata?.name ||
-    email.split('@')[0] ||
-    'User';
-  const phone = overrides?.phone || existing?.phone || authUser.phone || '';
-
-  const profile: User = {
-    id: existing?.id || authUser.id,
-    username: existing?.username || email.split('@')[0] || authUser.id.slice(0, 8),
-    email,
-    fullName,
-    role,
-    phone,
-    isActive,
-    created_at: existing?.created_at || now,
-    store_id: existing?.store_id || undefined
-  };
-
-  if (!existing && email) {
-    // Never elevate role from the client during self-registration upsert
-    try {
-      await supabase.from('users').upsert(
-        {
-          id: profile.id,
-          username: profile.username,
-          email: profile.email,
-          full_name: profile.fullName,
-          role: 'customer',
-          phone: profile.phone,
-          is_active: 1,
-          created_at: now,
-          last_login: now
-        },
-        { onConflict: 'id' }
-      );
-    } catch {
-      // Ignore if RLS prevents client-side profile creation
-    }
-  }
-
-  return profile;
-}
-
-export async function signInUserWithEmail(email: string, password: string): Promise<AuthResult> {
-  const cleanEmail = email.trim().toLowerCase();
-  if (!cleanEmail || !cleanEmail.includes('@') || !password) {
-    return { success: false, error: 'Please enter a valid email address and password.' };
-  }
-
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email: cleanEmail,
-    password
-  });
-
-  if (error || !data?.user || !data.session?.access_token) {
-    const formatted = formatAuthError(error);
-    return { success: false, error: formatted.message };
-  }
-
-  const profile = await syncSupabaseUserProfile(data.user);
-  return {
-    success: true,
-    user: profile,
-    token: data.session.access_token
-  };
-}
-
-export async function registerUserWithEmail(
-  fullName: string,
-  email: string,
-  password: string,
-  phone?: string,
-  _role?: Role
-): Promise<AuthResult> {
-  const cleanEmail = email.trim().toLowerCase();
-  const { data, error } = await supabase.auth.signUp({
-    email: cleanEmail,
-    password,
-    options: {
-      data: { full_name: fullName.trim(), phone: phone?.trim() || '' }
-    }
-  });
-
-  if (error || !data?.user) {
-    const formatted = formatAuthError(error);
-    return { success: false, error: formatted.message };
-  }
-
-  const profile = await syncSupabaseUserProfile(data.user, {
-    fullName: fullName.trim(),
-    phone: phone?.trim() || ''
-  });
-  return {
-    success: true,
-    user: profile,
-    token: data.session?.access_token || ''
-  };
-}
-
-
-export async function sendUserPasswordReset(
-  email: string,
-  options?: { redirectToAdmin?: boolean }
-): Promise<{ success: boolean; error?: string }> {
-  const cleanEmail = email.trim().toLowerCase();
-  if (!cleanEmail || !cleanEmail.includes('@')) {
-    return { success: false, error: 'Please enter a valid email address.' };
-  }
-
-  const redirectTo =
-    typeof window !== 'undefined'
-      ? options?.redirectToAdmin
-        ? `${window.location.origin}/#admin`
-        : `${window.location.origin}/`
-      : undefined;
-
-  const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
-    redirectTo
-  });
-  if (error) return { success: false, error: formatAuthError(error).message };
-  return { success: true };
-}
-
-export async function updateUserPassword(
-  newPassword: string
-): Promise<{ success: boolean; error?: string }> {
-  if (!newPassword || newPassword.length < 8) {
-    return { success: false, error: 'New password must be at least 8 characters long.' };
-  }
-  const { error } = await supabase.auth.updateUser({ password: newPassword });
-  if (error) return { success: false, error: formatAuthError(error).message };
-  return { success: true };
-}
-
-export async function signOutCurrentUser(): Promise<void> {
-  await supabase.auth.signOut();
-}
-
-export interface ServerAdminAuthStatus {
-  configured: boolean;
-  source: 'env' | 'claimed' | 'none' | 'unavailable';
+export function isStaffAuthorized(user: User | null | undefined): boolean {
+  return Boolean(
+    user &&
+      user.isActive !== false &&
+      ['admin', 'manager', 'salesperson', 'stockkeeper'].includes(user.role)
+  );
 }
 
 function isJsonResponse(res: Response): boolean {
@@ -250,27 +39,49 @@ function isJsonResponse(res: Response): boolean {
   return ct.includes('application/json');
 }
 
-export async function getServerAdminAuthStatus(): Promise<ServerAdminAuthStatus> {
-  try {
-    const res = await fetch('/api/admin/auth-status', { cache: 'no-store' });
-    if (!res.ok || !isJsonResponse(res)) {
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+export async function getServerAdminAuthStatus(retries = 2): Promise<ServerAdminAuthStatus> {
+  const delays = [350, 900];
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const res = await fetch('/api/admin/auth-status', { cache: 'no-store' });
+      const retryable = res.status === 502 || res.status === 503 || res.status === 504;
+      if (retryable && attempt < retries) {
+        await wait(delays[attempt] ?? 900);
+        continue;
+      }
+      if (!res.ok || !isJsonResponse(res)) {
+        if (attempt < retries && res.status >= 500) {
+          await wait(delays[attempt] ?? 900);
+          continue;
+        }
+        return { configured: false, source: 'unavailable' };
+      }
+      const data = await res.json();
+      if (typeof data?.configured !== 'boolean') {
+        return { configured: false, source: 'unavailable' };
+      }
+      return {
+        configured: data.configured,
+        source:
+          data.source === 'env' || data.source === 'claimed' || data.source === 'none'
+            ? data.source
+            : data.configured
+            ? 'env'
+            : 'none'
+      };
+    } catch {
+      if (attempt < retries) {
+        await wait(delays[attempt] ?? 900);
+        continue;
+      }
       return { configured: false, source: 'unavailable' };
     }
-    const data = await res.json();
-    if (typeof data?.configured !== 'boolean') {
-      return { configured: false, source: 'unavailable' };
-    }
-    return {
-      configured: data.configured,
-      source: data.source === 'env' || data.source === 'claimed' || data.source === 'none'
-        ? data.source
-        : data.configured
-        ? 'env'
-        : 'none'
-    };
-  } catch {
-    return { configured: false, source: 'unavailable' };
   }
+  return { configured: false, source: 'unavailable' };
 }
 
 export async function setupServerAdminCredentials(
@@ -287,7 +98,7 @@ export async function setupServerAdminCredentials(
       return {
         success: false,
         apiUnavailable: true,
-        error: 'Server admin setup is not available on this host. Please sign in with Email & Password instead.'
+        error: 'The admin login function is not reachable right now. Please retry in a moment.'
       };
     }
     const data = await res.json().catch(() => ({}));
@@ -299,7 +110,7 @@ export async function setupServerAdminCredentials(
     return {
       success: false,
       apiUnavailable: true,
-      error: 'Could not reach the admin server. Please try again or sign in with Email & Password.'
+      error: 'Could not reach the admin login function. Please retry in a moment.'
     };
   }
 }
@@ -318,7 +129,7 @@ export async function loginWithServerAdminCredentials(
       return {
         success: false,
         apiUnavailable: true,
-        error: 'Admin username/password login requires the backend server (not active on this host). Please sign in with Email & Password instead.'
+        error: 'The admin login function is not reachable right now. Please retry in a moment.'
       };
     }
     const data = await res.json().catch(() => ({}));
@@ -334,8 +145,28 @@ export async function loginWithServerAdminCredentials(
     return {
       success: false,
       apiUnavailable: true,
-      error: 'Could not reach the admin server. Please try again or sign in with Email & Password.'
+      error: 'Could not reach the admin login function. Please retry in a moment.'
     };
+  }
+}
+
+export async function verifyServerAdminSession(
+  token: string
+): Promise<{ authenticated: boolean; user?: User }> {
+  if (!token) return { authenticated: false };
+  try {
+    const res = await fetch('/api/admin/session', {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store'
+    });
+    if (!res.ok || !isJsonResponse(res)) return { authenticated: false };
+    const data = await res.json();
+    if (data?.authenticated && data?.user) {
+      return { authenticated: true, user: data.user as User };
+    }
+    return { authenticated: false };
+  } catch {
+    return { authenticated: false };
   }
 }
 
@@ -346,8 +177,52 @@ export async function logoutServerAdminSession(token: string): Promise<void> {
       headers: { Authorization: `Bearer ${token}` }
     });
   } catch {
-    // Clear local memory regardless of network errors
+    // Clear in-memory state even if network request fails
   }
+}
+
+function normalizeRole(raw: unknown): Role | undefined {
+  const value = String(raw || '').trim().toLowerCase() as Role;
+  if (value === ('staff' as unknown as Role)) return 'salesperson';
+  return VALID_ROLES.has(value) ? value : undefined;
+}
+
+export async function syncSupabaseUserProfile(authUser: SupabaseAuthUser): Promise<User> {
+  const email = (authUser.email || '').trim().toLowerCase();
+  const now = new Date().toISOString();
+  let existing: any = null;
+  try {
+    const { data } = await supabase
+      .from('users')
+      .select('id,username,email,full_name,role,phone,is_active,created_at,last_login,store_id')
+      .eq('id', authUser.id)
+      .maybeSingle();
+    existing = data || null;
+  } catch {
+    // ignore
+  }
+  const isActive =
+    existing?.is_active === undefined || existing?.is_active === null
+      ? true
+      : existing.is_active !== false && Number(existing.is_active) !== 0;
+  const role: Role = isActive
+    ? normalizeRole(existing?.role) || normalizeRole(authUser.app_metadata?.role) || 'customer'
+    : 'customer';
+  return {
+    id: existing?.id || authUser.id,
+    username: existing?.username || email.split('@')[0] || authUser.id.slice(0, 8),
+    email,
+    fullName: existing?.full_name || authUser.user_metadata?.full_name || email.split('@')[0] || 'User',
+    role,
+    phone: existing?.phone || authUser.phone || '',
+    isActive,
+    created_at: existing?.created_at || now,
+    store_id: existing?.store_id || undefined
+  };
+}
+
+export async function signOutCurrentUser(): Promise<void> {
+  await supabase.auth.signOut();
 }
 
 export function listenToAuthState(
