@@ -180,7 +180,7 @@ const MainAppContent: React.FC = () => {
   }, [activeParentId, categoryTree, selectedCategory]);
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-[#F8FAFC] text-slate-800 flex flex-col font-sans selection:bg-orange-500 selection:text-white">
+    <div className="min-h-screen w-full overflow-x-clip bg-[#F8FAFC] text-slate-800 flex flex-col font-sans selection:bg-orange-500 selection:text-white">
       {mapsQuotaExceeded && (
         <div
           role="alert"
@@ -232,7 +232,7 @@ const MainAppContent: React.FC = () => {
                     <Sparkles className={`w-3.5 h-3.5 ${theme.heroIcon}`} />
                     <span>{language === 'en' && settings.catalog_badge ? settings.catalog_badge : t.catalogBadge}</span>
                   </div>
-                  <h2 className="text-xl sm:text-3xl font-extrabold text-slate-900 tracking-tight break-words">
+                  <h2 className="text-[22px] sm:text-3xl font-extrabold text-slate-900 tracking-tight break-words">
                     {selectedCategory === 'all'
                       ? (language === 'en' && settings.catalog_title ? settings.catalog_title : t.allAppliancesTitle)
                       : categories.find((c) => c.id === selectedCategory)?.name || t.filteredProductsTitle}
@@ -241,13 +241,13 @@ const MainAppContent: React.FC = () => {
 
                 {/* Sort dropdown */}
                 <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
-                  <div className="flex items-center gap-2 bg-slate-50 px-3 py-2 rounded-xl border border-slate-200 shadow-2xs">
+                  <div className="flex items-center gap-2 bg-slate-50 px-3 py-2.5 sm:py-2 rounded-xl border border-slate-200 shadow-2xs min-h-[42px] sm:min-h-0">
                     <ArrowUpDown className="w-4 h-4 text-slate-500 shrink-0" />
-                    <span className="text-xs text-slate-500 font-medium">{t.sortLabel}</span>
+                    <span className="text-[13px] sm:text-xs text-slate-500 font-medium">{t.sortLabel}</span>
                     <select
                       value={sortBy}
                       onChange={(e) => setSortBy(e.target.value)}
-                      className="text-xs font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer"
+                      className="text-[14px] sm:text-xs font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer"
                     >
                       <option value="featured">{t.sortFeatured}</option>
                       <option value="price_asc">{t.sortPriceAsc}</option>
@@ -270,7 +270,7 @@ const MainAppContent: React.FC = () => {
                     setSearchQuery('');
                     setOpenCategoryMenuId(null);
                   }}
-                  className={`px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs font-black rounded-full transition-all cursor-pointer ${
+                  className={`px-3.5 sm:px-4 py-2 min-h-[38px] sm:min-h-0 text-[13px] sm:text-xs font-black rounded-full transition-all cursor-pointer ${
                     selectedCategory === 'all'
                       ? theme.pillActive
                       : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
@@ -300,7 +300,7 @@ const MainAppContent: React.FC = () => {
                             setOpenCategoryMenuId(null);
                           }
                         }}
-                        className={`inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 text-[11px] sm:text-xs font-black rounded-full transition-all cursor-pointer ${
+                        className={`inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 min-h-[38px] sm:min-h-0 text-[13px] sm:text-xs font-black rounded-full transition-all cursor-pointer ${
                           isActive
                             ? theme.pillActive
                             : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
@@ -319,7 +319,7 @@ const MainAppContent: React.FC = () => {
                       {hasSubs && isOpen && (
                         <div
                           role="menu"
-                          className="absolute left-0 top-full mt-2 z-30 min-w-[220px] max-w-[calc(100vw-2rem)] rounded-xl bg-white border border-slate-200 shadow-lg py-1.5"
+                          className="absolute left-0 top-full mt-2 z-30 min-w-[210px] max-w-[calc(100vw-1.5rem)] rounded-xl bg-white border border-slate-200 shadow-lg py-1.5"
                         >
                           <button
                             type="button"
@@ -329,7 +329,7 @@ const MainAppContent: React.FC = () => {
                               setSearchQuery('');
                               setOpenCategoryMenuId(null);
                             }}
-                            className={`w-full px-3.5 py-2 text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                            className={`w-full px-3.5 py-2.5 sm:py-2 min-h-[42px] sm:min-h-0 text-left text-[14px] sm:text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                               isMainSelected
                                 ? 'bg-orange-50 text-orange-700 font-extrabold'
                                 : 'text-slate-800 hover:bg-slate-50 font-bold'
@@ -357,7 +357,7 @@ const MainAppContent: React.FC = () => {
                                   setSearchQuery('');
                                   setOpenCategoryMenuId(null);
                                 }}
-                                className={`w-full px-3.5 py-2 text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                                className={`w-full px-3.5 py-2.5 sm:py-2 min-h-[42px] sm:min-h-0 text-left text-[14px] sm:text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                                   isThisSubActive
                                     ? 'bg-orange-50 text-orange-700 font-extrabold'
                                     : 'text-slate-700 hover:bg-slate-50 font-medium'
@@ -411,7 +411,7 @@ const MainAppContent: React.FC = () => {
 
               {/* Product Grid */}
               {isLoading && products.length === 0 ? (
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-4.5">
+                <div className="grid grid-cols-1 min-[350px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4.5">
                   {Array.from({ length: 10 }).map((_, idx) => (
                     <div
                       key={idx}
@@ -453,7 +453,7 @@ const MainAppContent: React.FC = () => {
                 </div>
               ) : (
                 <div className="space-y-6">
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-2.5 sm:gap-4.5">
+                  <div className="grid grid-cols-1 min-[350px]:grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 sm:gap-4.5">
                     {filteredProducts.slice(0, visibleCount).map((product) => (
                       <ProductCard
                         key={product.id}
@@ -467,7 +467,7 @@ const MainAppContent: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setVisibleCount((prev) => prev + 24)}
-                        className="px-6 py-2.5 rounded-xl bg-slate-900 hover:bg-[#FF5000] text-white text-xs sm:text-sm font-bold shadow-sm transition-colors cursor-pointer"
+                        className="px-6 py-3 min-h-[46px] sm:min-h-0 sm:py-2.5 rounded-xl bg-slate-900 hover:bg-[#FF5000] text-white text-[14px] sm:text-sm font-bold shadow-sm transition-colors cursor-pointer"
                       >
                         Load More Products ({filteredProducts.length - visibleCount} remaining)
                       </button>

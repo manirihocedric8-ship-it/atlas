@@ -468,8 +468,30 @@ export const ClientOrderTrackerTab: React.FC<ClientOrderTrackerTabProps> = ({
                       </div>
                     )}
                     {ord.transaction_id && (
-                      <div className="text-[11px] font-mono text-amber-300">
-                        Manual MoMo Tx ID: <strong>{ord.transaction_id}</strong>
+                      <div className="text-[11px] text-amber-300 break-words space-y-1">
+                        <div>
+                          Manual MoMo Paid By: <strong>{ord.transaction_id}</strong>
+                        </div>
+                        {ord.payment_message && (
+                          <div className="text-slate-300 bg-slate-900/70 border border-slate-700 rounded p-1.5 break-words">
+                            Msg: {ord.payment_message}
+                          </div>
+                        )}
+                        {ord.payment_screenshot_url && (
+                          <a
+                            href={ord.payment_screenshot_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-2 text-sky-300 hover:underline"
+                          >
+                            <img
+                              src={ord.payment_screenshot_url}
+                              alt="Payment screenshot"
+                              className="w-10 h-10 rounded object-cover border border-slate-700"
+                            />
+                            <span>View screenshot</span>
+                          </a>
+                        )}
                       </div>
                     )}
                     {String(ord.status || '').toUpperCase() === 'PENDING_VERIFICATION' && (
@@ -488,7 +510,7 @@ export const ClientOrderTrackerTab: React.FC<ClientOrderTrackerTabProps> = ({
                           onClick={() => handleQuickVerifyMomo(ord, 'reject')}
                           className="px-2.5 py-1 rounded-lg bg-rose-900 hover:bg-rose-800 text-rose-100 font-bold text-[11px] cursor-pointer"
                         >
-                          Reject Tx
+                          Reject
                         </button>
                       </div>
                     )}

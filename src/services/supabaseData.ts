@@ -181,7 +181,18 @@ function normalizeOrderRow(row: any, items?: OrderItem[]): Order {
     payment_method: row.payment_method || 'momo',
     payment_mode: row.payment_mode || 'manual',
     payment_phone: row.payment_phone || undefined,
-    transaction_id: row.transaction_id || undefined,
+    transaction_id:
+      row.transaction_id ||
+      (typeof row.notes === 'string' ? row.notes.match(/(?:^|\|\s*)Paid by:\s*([^|]+)/i)?.[1]?.trim() : undefined) ||
+      undefined,
+    payment_message:
+      row.payment_message ||
+      (typeof row.notes === 'string' ? row.notes.match(/(?:^|\|\s*)Payment Msg:\s*([^|]+)/i)?.[1]?.trim() : undefined) ||
+      undefined,
+    payment_screenshot_url:
+      row.payment_screenshot_url ||
+      (typeof row.notes === 'string' ? row.notes.match(/(?:^|\|\s*)Proof Screenshot:\s*(https?:\/\/[^|\s]+)/i)?.[1]?.trim() : undefined) ||
+      undefined,
     payment_reference: row.payment_reference || null,
     payment_status: row.payment_status || 'pending',
     order_status: row.order_status || 'pending',
@@ -798,6 +809,8 @@ export interface CreateOrderPayload {
   payment_mode?: 'gateway' | 'manual' | 'cod' | 'whatsapp' | 'whatsapp_quote';
   payment_phone?: string;
   transaction_id?: string;
+  payment_message?: string;
+  payment_screenshot_data_url?: string;
   payment_reference?: string | null;
   delivery_date?: string | null;
   discount_amount?: number;
@@ -921,6 +934,30 @@ export async function createOrderInSupabase(
     total_price: r.lineTotal
   }));
 
+  let uploadedScreenshotUrl = '';
+  let previewScreenshotUrl = '';
+  if (resolvedPaymentMode === 'manual' && payload.payment_screenshot_data_url) {
+    previewScreenshotUrl = payload.payment_screenshot_data_url;
+    try {
+      const maybeUrl = await uploadDataUrlIfNeeded(
+        payload.payment_screenshot_data_url,
+        'uploads',
+        `payment-${orderNumber}`
+      );
+      if (/^https?:\/\//i.test(maybeUrl)) {
+        uploadedScreenshotUrl = maybeUrl;
+        previewScreenshotUrl = maybeUrl;
+      }
+    } catch {
+      // Keep local preview on receipt even if storage bucket upload fails
+    }
+  }
+  const cleanPaymentMessage = (payload.payment_message || '')
+    .replace(/\s+/g, ' ')
+    .replace(/\|/g, '/')
+    .trim()
+    .slice(0, 500);
+
   const newOrderRow = stripUndefined({
     id: orderId,
     order_number: orderNumber,
@@ -941,7 +978,9 @@ export async function createOrderInSupabase(
     amount_paid: isPos ? totalAmount : 0,
     notes: [
       payload.notes || '',
-      resolvedPaymentMode === 'manual' && payload.transaction_id ? `MoMo TxID: ${payload.transaction_id}` : '',
+      resolvedPaymentMode === 'manual' && payload.transaction_id ? `Paid by: ${payload.transaction_id}` : '',
+      resolvedPaymentMode === 'manual' && cleanPaymentMessage ? `Payment Msg: ${cleanPaymentMessage}` : '',
+      resolvedPaymentMode === 'manual' && uploadedScreenshotUrl ? `Proof Screenshot: ${uploadedScreenshotUrl}` : '',
       resolvedLat && resolvedLng ? `Maps: ${buildGoogleMapsPinLink(resolvedLat, resolvedLng)}` : '',
       resolvedSector ? `Sector: ${resolvedSector}` : ''
     ]
@@ -990,6 +1029,8 @@ export async function createOrderInSupabase(
       payment_mode: resolvedPaymentMode,
       payment_phone: payload.payment_phone || normalizedPhone,
       transaction_id: payload.transaction_id || undefined,
+      payment_message: cleanPaymentMessage || undefined,
+      payment_screenshot_url: previewScreenshotUrl || undefined,
       tracking_stage: isPos ? 'delivered' : 'order_placed',
       tracking_updated_at: now
     },

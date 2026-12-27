@@ -48,35 +48,35 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onViewDetails
       </div>
 
       {/* 2. Product Information Area (Clean Atlas Store style: Title & Price only on Home Page) */}
-      <div className="p-2.5 sm:p-3.5 flex-1 flex flex-col justify-between min-w-0">
+      <div className="p-3 sm:p-3.5 flex-1 flex flex-col justify-between min-w-0 gap-2 sm:gap-0">
         <div className="min-w-0">
-          {/* Brand Header */}
-          <div className="flex items-center justify-between gap-1 text-[10px] sm:text-[11px] text-slate-400 uppercase font-semibold mb-1 min-w-0">
-            <span className="text-[#FF5000] truncate">{product.brand}</span>
-            <span className="font-mono text-[9px] sm:text-[10px] text-slate-400 truncate shrink-0 max-w-[45%]">{product.sku}</span>
+          {/* Brand & SKU Header */}
+          <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] text-slate-500 sm:text-slate-400 uppercase font-semibold mb-1.5 sm:mb-1 min-w-0">
+            <span className="text-[#FF5000] break-words">{product.brand}</span>
+            <span className="font-mono text-[11px] sm:text-[10px] text-slate-500 sm:text-slate-400 break-all">{product.sku}</span>
           </div>
 
           {/* Wholesale Store Badge if uploaded by wholesale partner */}
           {product.store_name && (
-            <div className="text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded w-fit mb-1.5">
+            <div className="text-[11px] sm:text-[10px] font-bold text-amber-800 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded w-fit mb-1.5">
               {product.store_name}
             </div>
           )}
 
           {/* Product Name */}
-          <h3 className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-[#FF5000] transition-colors line-clamp-2 leading-snug mb-1.5">
+          <h3 className="text-[14px] sm:text-sm font-bold text-slate-900 group-hover:text-[#FF5000] transition-colors line-clamp-2 leading-snug mb-1.5">
             {product.name}
           </h3>
         </div>
 
         {/* 3. Price Only on Home Page (Cart & WhatsApp actions appear inside the small Product Detail modal view) */}
-        <div className="pt-2 border-t border-slate-100 flex items-baseline justify-between gap-1.5 min-w-0">
+        <div className="pt-2 border-t border-slate-100 flex flex-wrap items-baseline justify-between gap-1.5 min-w-0">
           <div className="min-w-0">
-            <div className="text-sm sm:text-lg font-black text-[#FF5000] font-mono tabular-nums leading-tight truncate">
+            <div className="text-[17px] sm:text-lg font-black text-[#FF5000] font-mono tabular-nums leading-tight break-words">
               {formatRWF(product.selling_price)}
             </div>
           </div>
-          <span className="text-[10px] font-semibold text-slate-400 group-hover:text-[#FF5000] transition-colors shrink-0">
+          <span className="text-[12px] sm:text-[10px] font-semibold text-slate-500 sm:text-slate-400 group-hover:text-[#FF5000] transition-colors shrink-0">
             {t.viewLabel}
           </span>
         </div>

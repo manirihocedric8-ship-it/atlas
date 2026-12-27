@@ -180,7 +180,7 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
             <span>Kigali Delivery Calculator, Payments &amp; Verification Queue</span>
           </h3>
           <p className="text-xs text-slate-400 mt-0.5">
-            Verify manual MoMo Transaction IDs, confirm Cash on Delivery, price Outside-Kigali WhatsApp quotes, and configure Kigali zones/vehicles/dates.
+            Verify manual MoMo payer names, confirm Cash on Delivery, price Outside-Kigali WhatsApp quotes, and configure Kigali zones/vehicles/dates.
           </p>
         </div>
 
@@ -206,7 +206,7 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
             </h4>
           </div>
           {pendingVerificationOrders.length === 0 ? (
-            <p className="text-[11px] text-slate-400">No pending manual MoMo Transaction IDs to verify.</p>
+            <p className="text-[11px] text-slate-400">No pending manual MoMo payments to verify.</p>
           ) : (
             <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
               {pendingVerificationOrders.map((ord) => (
@@ -218,9 +218,31 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
                   <div className="text-[11px] text-slate-300">
                     {ord.full_name || ord.customer_name} · {ord.phone || ord.customer_phone}
                   </div>
-                  <div className="p-2 rounded bg-amber-950/60 border border-amber-700/60 text-amber-200 font-mono text-[11px]">
-                    Tx ID: <strong>{ord.transaction_id || 'Missing'}</strong>
-                    {ord.payment_phone ? ` (From ${ord.payment_phone})` : ''}
+                  <div className="p-2 rounded bg-amber-950/60 border border-amber-700/60 text-amber-200 text-[11px] break-words space-y-1.5">
+                    <div>
+                      Paid by: <strong>{ord.transaction_id || 'Missing'}</strong>
+                      {ord.payment_phone ? ` (From ${ord.payment_phone})` : ''}
+                    </div>
+                    {ord.payment_message && (
+                      <div className="p-1.5 rounded bg-black/30 text-amber-100 text-[10.5px] leading-snug break-words">
+                        Msg: {ord.payment_message}
+                      </div>
+                    )}
+                    {ord.payment_screenshot_url && (
+                      <a
+                        href={ord.payment_screenshot_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-2 text-[10.5px] font-semibold text-sky-300 hover:underline"
+                      >
+                        <img
+                          src={ord.payment_screenshot_url}
+                          alt="Payment proof"
+                          className="w-10 h-10 rounded object-cover border border-amber-700/60"
+                        />
+                        <span>View screenshot</span>
+                      </a>
+                    )}
                   </div>
                   <div className="flex gap-2">
                     <button

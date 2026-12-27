@@ -33,6 +33,9 @@ export interface CheckoutFormState {
   useSamePhoneForMomo: boolean;
   momoPhone: string;
   transactionId: string;
+  paymentMessage: string;
+  paymentScreenshotDataUrl: string;
+  paymentScreenshotName: string;
   gatewayReference: string | null;
   gatewayStatus: 'IDLE' | 'PENDING' | 'SUCCESSFUL' | 'FAILED';
 
@@ -70,6 +73,9 @@ export function createInitialCheckoutState(defaults?: {
     useSamePhoneForMomo: true,
     momoPhone: defaultPhone,
     transactionId: '',
+    paymentMessage: '',
+    paymentScreenshotDataUrl: '',
+    paymentScreenshotName: '',
     gatewayReference: null,
     gatewayStatus: 'IDLE',
 

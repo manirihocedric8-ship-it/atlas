@@ -239,9 +239,31 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                   {Number(order.heavy_fee) > 0 ? ` (incl. Heavy/Tier ${formatRWF(Number(order.heavy_fee))})` : ''}
                 </div>
                 {order.transaction_id && (
-                  <div className="text-[11px] font-mono text-amber-300">
-                    Manual MoMo Tx ID: <strong>{order.transaction_id}</strong>
-                    {order.payment_phone ? ` (Phone: ${order.payment_phone})` : ''}
+                  <div className="text-[11px] text-amber-300 break-words space-y-1">
+                    <div>
+                      Manual MoMo Paid By: <strong>{order.transaction_id}</strong>
+                      {order.payment_phone ? ` (Phone: ${order.payment_phone})` : ''}
+                    </div>
+                    {order.payment_message && (
+                      <div className="text-slate-300 bg-slate-900/70 border border-slate-700 rounded p-1.5 break-words">
+                        Msg: {order.payment_message}
+                      </div>
+                    )}
+                    {order.payment_screenshot_url && (
+                      <a
+                        href={order.payment_screenshot_url}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-2 text-sky-300 hover:underline"
+                      >
+                        <img
+                          src={order.payment_screenshot_url}
+                          alt="Payment screenshot"
+                          className="w-12 h-12 rounded object-cover border border-slate-700"
+                        />
+                        <span>View payment screenshot</span>
+                      </a>
+                    )}
                   </div>
                 )}
               </div>
@@ -265,7 +287,7 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                       className="px-3 py-1.5 rounded-lg bg-rose-900 hover:bg-rose-800 text-rose-100 font-bold flex items-center gap-1.5 cursor-pointer"
                     >
                       <XCircle className="w-3.5 h-3.5" />
-                      <span>Reject Tx</span>
+                      <span>Reject</span>
                     </button>
                   </>
                 )}

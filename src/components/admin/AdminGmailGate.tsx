@@ -159,12 +159,12 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
               <div className="w-14 h-14 rounded-2xl bg-[#FF5000]/15 border border-[#FF5000]/30 text-[#FF5000] flex items-center justify-center mx-auto">
                 <ShieldCheck className="w-7 h-7" />
               </div>
-              <h2 className="text-xl font-extrabold text-white">
+              <h2 className="text-[22px] sm:text-xl font-extrabold text-white">
                 {!apiUnavailable && isFirstRunSetup
                   ? 'Set Up Admin Login'
                   : 'Atlas Store Admin Login'}
               </h2>
-              <p className="text-xs text-slate-400 leading-relaxed">
+              <p className="text-[14px] sm:text-xs text-slate-400 leading-relaxed">
                 {apiUnavailable
                   ? 'The admin login function is not reachable right now.'
                   : isFirstRunSetup
@@ -205,13 +205,13 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
                 </button>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+              <form onSubmit={handleSubmit} className="space-y-4 text-[14px] sm:text-xs">
                 <div>
                   <label htmlFor="admin-username" className="block text-slate-300 font-semibold mb-1.5">
                     Admin Username
                   </label>
                   <div className="relative">
-                    <UserIcon className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                    <UserIcon className="w-4 h-4 text-slate-500 absolute left-3 top-3 sm:top-2.5" />
                     <input
                       id="admin-username"
                       type="text"
@@ -220,7 +220,7 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
                       placeholder="wamamaye"
-                      className="w-full pl-9 pr-3 py-2.5 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
+                      className="w-full min-h-[44px] sm:min-h-0 pl-9 pr-3 py-2.5 bg-[#080E1A] border border-[#233554] rounded-xl text-base sm:text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
                     />
                   </div>
                 </div>
@@ -230,7 +230,7 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
                     {isFirstRunSetup ? 'Create Admin Password' : 'Password'}
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                    <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-3 sm:top-2.5" />
                     <input
                       id="admin-password"
                       type={showPassword ? 'text' : 'password'}
@@ -239,12 +239,12 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder={isFirstRunSetup ? 'Choose your admin password' : 'Enter password'}
-                      className="w-full pl-9 pr-10 py-2.5 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
+                      className="w-full min-h-[44px] sm:min-h-0 pl-9 pr-11 sm:pr-10 py-2.5 bg-[#080E1A] border border-[#233554] rounded-xl text-base sm:text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
-                      className="absolute right-3 top-2.5 text-slate-500 hover:text-white cursor-pointer"
+                      className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 p-1.5 sm:p-0 text-slate-500 hover:text-white cursor-pointer"
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -255,7 +255,7 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
                 <button
                   type="submit"
                   disabled={submitting || authStatus === null}
-                  className="w-full py-3 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-extrabold text-xs transition-colors flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
+                  className="w-full min-h-[48px] sm:min-h-0 py-3.5 sm:py-3 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-extrabold text-[15px] sm:text-xs transition-colors flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
                 >
                   <KeyRound className="w-4 h-4" />
                   <span>

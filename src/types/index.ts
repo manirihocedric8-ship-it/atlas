@@ -218,6 +218,8 @@ export interface Order {
   payment_mode?: 'gateway' | 'manual' | 'cod' | 'whatsapp_quote' | string;
   payment_phone?: string | null;
   transaction_id?: string | null;
+  payment_message?: string | null;
+  payment_screenshot_url?: string | null;
   payment_reference?: string | null;
   payment_status: 'pending' | 'partial' | 'paid' | 'refunded';
   order_status: 'pending' | 'processing' | 'completed' | 'cancelled' | 'returned';

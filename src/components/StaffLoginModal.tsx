@@ -107,8 +107,8 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-xs overflow-y-auto">
-      <div className="relative w-full max-w-md bg-[#0D1524] border border-[#233554] rounded-2xl shadow-2xl overflow-hidden p-6 text-white space-y-5 my-8">
+    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-xs overflow-y-auto">
+      <div className="relative w-full max-w-md bg-[#0D1524] border border-[#233554] rounded-2xl shadow-2xl overflow-hidden p-5 sm:p-6 text-white space-y-5 my-4 sm:my-8">
         <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-lg bg-[#FF5000]/20 border border-[#FF5000]/40 text-[#FF5000] flex items-center justify-center">
@@ -203,13 +203,13 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
                 </button>
               </div>
             ) : (
-              <form onSubmit={handleSubmit} className="space-y-3.5 text-xs">
+              <form onSubmit={handleSubmit} className="space-y-4 sm:space-y-3.5 text-[14px] sm:text-xs">
                 <div>
-                  <label htmlFor="modal-admin-username" className="block text-slate-300 font-semibold mb-1">
+                  <label htmlFor="modal-admin-username" className="block text-slate-300 font-semibold mb-1.5 sm:mb-1">
                     Username
                   </label>
                   <div className="relative">
-                    <User className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                    <User className="w-4 h-4 text-slate-500 absolute left-3 top-3 sm:top-2.5" />
                     <input
                       id="modal-admin-username"
                       type="text"
@@ -218,17 +218,17 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
                       placeholder="wamamaye"
-                      className="w-full pl-9 pr-3 py-2.5 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
+                      className="w-full min-h-[44px] sm:min-h-0 pl-9 pr-3 py-2.5 bg-[#080E1A] border border-[#233554] rounded-xl text-base sm:text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label htmlFor="modal-admin-password" className="block text-slate-300 font-semibold mb-1">
+                  <label htmlFor="modal-admin-password" className="block text-slate-300 font-semibold mb-1.5 sm:mb-1">
                     {isFirstRunSetup ? 'Create Password' : 'Password'}
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-2.5" />
+                    <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-3 sm:top-2.5" />
                     <input
                       id="modal-admin-password"
                       type={showPassword ? 'text' : 'password'}
@@ -237,13 +237,13 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder={isFirstRunSetup ? 'Choose your admin password' : 'Enter password'}
-                      className="w-full pl-9 pr-10 py-2.5 bg-[#080E1A] border border-[#233554] rounded-xl text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
+                      className="w-full min-h-[44px] sm:min-h-0 pl-9 pr-11 sm:pr-10 py-2.5 bg-[#080E1A] border border-[#233554] rounded-xl text-base sm:text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword(!showPassword)}
                       aria-label={showPassword ? 'Hide password' : 'Show password'}
-                      className="absolute right-3 top-2.5 text-slate-500 hover:text-white cursor-pointer"
+                      className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 p-1.5 sm:p-0 text-slate-500 hover:text-white cursor-pointer"
                     >
                       {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                     </button>
@@ -253,7 +253,7 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
                 <button
                   type="submit"
                   disabled={loading || authStatus === null}
-                  className="w-full py-2.5 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-extrabold text-xs transition-all flex items-center justify-center gap-2 mt-2 cursor-pointer shadow-sm disabled:opacity-50"
+                  className="w-full min-h-[48px] sm:min-h-0 py-3 sm:py-2.5 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-extrabold text-[15px] sm:text-xs transition-all flex items-center justify-center gap-2 mt-2 cursor-pointer shadow-sm disabled:opacity-50"
                 >
                   <KeyRound className="w-4 h-4" />
                   <span>

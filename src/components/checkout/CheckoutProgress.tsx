@@ -25,17 +25,17 @@ export const CheckoutProgress: React.FC<CheckoutProgressProps> = ({
   onSelectStep
 }) => {
   return (
-    <div className="px-4 sm:px-6 py-3 bg-white border-b border-slate-200">
-      <div className="flex items-center justify-between mb-2">
-        <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+    <div className="px-3.5 sm:px-6 py-3 bg-white border-b border-slate-200">
+      <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
+        <span className="text-[12px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500">
           3-Step Checkout · Kigali Delivery
         </span>
-        <span className="text-[11px] font-mono font-bold text-orange-700 bg-orange-50 border border-orange-200 px-2 py-0.5 rounded-md">
-          Currency: RWF (FRW)
+        <span className="text-[12px] sm:text-[11px] font-mono font-bold text-orange-700 bg-orange-50 border border-orange-200 px-2 py-0.5 rounded-md shrink-0">
+          RWF (FRW)
         </span>
       </div>
 
-      <div className="grid grid-cols-3 gap-2">
+      <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
         {STEPS.map((s) => {
           const Icon = s.icon;
           const isActive = currentStep === s.step;
@@ -48,7 +48,7 @@ export const CheckoutProgress: React.FC<CheckoutProgressProps> = ({
               type="button"
               disabled={!isClickable && !isActive}
               onClick={() => isClickable && onSelectStep(s.step)}
-              className={`flex items-center gap-2 p-2 rounded-xl border text-left transition-all ${
+              className={`flex flex-col sm:flex-row items-center sm:items-center justify-center sm:justify-start gap-1 sm:gap-2 p-2 rounded-xl border text-center sm:text-left transition-all min-w-0 ${
                 isActive
                   ? 'border-orange-500 bg-orange-50 text-orange-900 shadow-2xs'
                   : isCompleted
@@ -69,11 +69,11 @@ export const CheckoutProgress: React.FC<CheckoutProgressProps> = ({
               >
                 {isCompleted ? <Check className="w-3.5 h-3.5" /> : <Icon className="w-3.5 h-3.5" />}
               </div>
-              <div className="min-w-0">
+              <div className="min-w-0 w-full">
                 <div className="text-[10px] font-extrabold uppercase tracking-tight leading-none">
                   Step {s.step}
                 </div>
-                <div className="text-[11px] font-bold truncate mt-0.5">{s.shortLabel}</div>
+                <div className="text-[12px] sm:text-[11px] font-bold truncate mt-0.5">{s.shortLabel}</div>
               </div>
             </button>
           );

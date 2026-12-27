@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useRef } from 'react';
+import React, { useEffect, useMemo, useState, useRef } from 'react';
 import {
   X,
   Trash2,
@@ -67,9 +67,29 @@ export const CartDrawer: React.FC = () => {
   const [promoError, setPromoError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
+  const scrollBodyRef = useRef<HTMLDivElement | null>(null);
   const idempotencyKeyRef = useRef<string>(
     `idem-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
   );
+
+  // Lock background page scroll while cart/checkout drawer is open on mobile
+  useEffect(() => {
+    if (!isCartOpen) return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+    };
+  }, [isCartOpen]);
+
+  // Reset scroll to top when switching between cart and checkout steps
+  useEffect(() => {
+    if (!isCartOpen) return;
+    scrollBodyRef.current?.scrollTo({ top: 0, behavior: 'auto' });
+  }, [isCartOpen, viewMode, checkoutStep]);
 
   if (!isCartOpen) return null;
 
@@ -145,17 +165,9 @@ export const CartDrawer: React.FC = () => {
       return;
     }
 
-    const chosenPaymentMethod = isOutsideWhatsappSave
-      ? 'cash'
-      : form.paymentChoice === 'cod'
-      ? 'cash'
-      : form.paymentChoice;
+    const chosenPaymentMethod = isOutsideWhatsappSave ? 'cash' : 'momo';
 
-    const chosenPaymentMode = isOutsideWhatsappSave
-      ? 'whatsapp_quote'
-      : form.paymentChoice === 'cod'
-      ? 'cod'
-      : form.mobilePayMode;
+    const chosenPaymentMode = isOutsideWhatsappSave ? 'whatsapp_quote' : form.mobilePayMode;
 
     const effectiveMomoPhone = form.useSamePhoneForMomo ? form.phone : form.momoPhone;
     if (chosenPaymentMode === 'manual') {
@@ -164,8 +176,8 @@ export const CartDrawer: React.FC = () => {
         goToStep(2);
         return;
       }
-      if (form.transactionId.trim().length < 4) {
-        setErrorMsg('Please enter your Mobile Money Transaction ID in Step 2.');
+      if (form.transactionId.trim().length < 2) {
+        setErrorMsg('Please enter the name of the person who paid in Step 2.');
         goToStep(2);
         return;
       }
@@ -205,6 +217,8 @@ export const CartDrawer: React.FC = () => {
         payment_mode: chosenPaymentMode,
         payment_phone: chosenPaymentMode === 'manual' ? validateRwandanMobile(effectiveMomoPhone).local : undefined,
         transaction_id: chosenPaymentMode === 'manual' ? form.transactionId.trim() : undefined,
+        payment_message: chosenPaymentMode === 'manual' ? form.paymentMessage.trim() || undefined : undefined,
+        payment_screenshot_data_url: chosenPaymentMode === 'manual' ? form.paymentScreenshotDataUrl || undefined : undefined,
         payment_reference: chosenPaymentMode === 'gateway' ? form.gatewayReference || undefined : undefined,
         delivery_date: form.deliveryDate || undefined,
         discount_amount: discountAmount,
@@ -235,6 +249,17 @@ export const CartDrawer: React.FC = () => {
       setCompletedOrder(createdOrder);
       triggerNewOrderAlert(createdOrder);
       clearCart();
+      setForm((prev) => ({
+        ...prev,
+        paymentChoice: 'momo',
+        mobilePayMode: 'manual',
+        transactionId: '',
+        paymentMessage: '',
+        paymentScreenshotDataUrl: '',
+        paymentScreenshotName: '',
+        gatewayReference: null,
+        gatewayStatus: 'IDLE'
+      }));
       idempotencyKeyRef.current = `idem-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       setIsCartOpen(false);
       setViewMode('cart');
@@ -249,40 +274,40 @@ export const CartDrawer: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 overflow-hidden">
+    <div className="fixed inset-0 z-50 overflow-hidden h-[100dvh] max-h-[100dvh]">
       {/* Backdrop */}
       <div
         onClick={() => setIsCartOpen(false)}
         className="absolute inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
       />
 
-      <div className="fixed inset-y-0 right-0 max-w-full flex pl-0 sm:pl-10">
+      <div className="fixed inset-y-0 right-0 w-full sm:w-auto max-w-full h-[100dvh] max-h-[100dvh] flex justify-end pl-0 sm:pl-10">
         <div
-          className={`w-screen ${
-            viewMode === 'checkout' ? 'max-w-xl' : 'max-w-md'
+          className={`w-full sm:w-screen h-full max-h-[100dvh] min-h-0 overflow-hidden ${
+            viewMode === 'checkout' ? 'sm:max-w-xl' : 'sm:max-w-md'
           } bg-white border-l border-slate-200 text-slate-900 flex flex-col shadow-2xl transition-all duration-200`}
         >
           {/* Drawer Header */}
-          <div className="px-4 sm:px-6 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
-            <div className="flex items-center gap-2.5">
+          <div className="shrink-0 px-4 sm:px-6 py-3.5 border-b border-slate-200 flex items-center justify-between gap-2 bg-slate-50">
+            <div className="flex items-center gap-2.5 min-w-0">
               {viewMode === 'checkout' && (
                 <button
                   type="button"
                   onClick={() => setViewMode('cart')}
-                  className="p-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-slate-900 cursor-pointer"
+                  className="w-10 h-10 sm:w-auto sm:h-auto sm:p-1.5 flex items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-slate-900 cursor-pointer shrink-0"
                   title="Back to Shopping Cart"
                 >
                   <ArrowLeft className="w-4 h-4" />
                 </button>
               )}
-              <div className="w-8 h-8 rounded-lg bg-orange-600 text-white flex items-center justify-center font-bold">
+              <div className="w-9 h-9 sm:w-8 sm:h-8 rounded-lg bg-orange-600 text-white flex items-center justify-center font-bold shrink-0">
                 <ShoppingBag className="w-4 h-4 text-white" />
               </div>
-              <div>
-                <h2 className="text-sm font-extrabold text-slate-900">
+              <div className="min-w-0">
+                <h2 className="text-[16px] sm:text-sm font-extrabold text-slate-900 truncate">
                   {viewMode === 'cart' ? `${t.cart} (${cart.length})` : 'Atlas Store Checkout'}
                 </h2>
-                <div className="text-[11px] text-slate-500">
+                <div className="text-[13px] sm:text-[11px] text-slate-500 truncate">
                   {viewMode === 'cart'
                     ? t.sameDayDispatch
                     : `Step ${checkoutStep} of 3 · All prices in FRW (RWF)`}
@@ -290,8 +315,10 @@ export const CartDrawer: React.FC = () => {
               </div>
             </div>
             <button
+              type="button"
               onClick={() => setIsCartOpen(false)}
-              className="p-2 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
+              aria-label="Close cart"
+              className="w-10 h-10 sm:w-auto sm:h-auto sm:p-2 flex items-center justify-center rounded-full text-slate-500 sm:text-slate-400 hover:text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer shrink-0"
             >
               <X className="w-5 h-5" />
             </button>
@@ -307,9 +334,14 @@ export const CartDrawer: React.FC = () => {
           )}
 
           {/* Drawer Body */}
-          <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-4">
+          <div
+            ref={scrollBodyRef}
+            className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y px-4 sm:px-6 pt-4 space-y-4 ${
+              viewMode === 'checkout' ? 'pb-[max(2rem,env(safe-area-inset-bottom))]' : 'pb-4'
+            }`}
+          >
             {errorMsg && (
-              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-[13.5px] sm:text-xs flex items-start gap-2">
                 <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-600" />
                 <span>{errorMsg}</span>
               </div>
@@ -335,9 +367,9 @@ export const CartDrawer: React.FC = () => {
                 {cart.map((item) => (
                   <div
                     key={item.product.id}
-                    className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-3.5 hover:border-slate-300 transition-colors"
+                    className="p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-3 hover:border-slate-300 transition-colors min-w-0"
                   >
-                    <div className="w-16 h-16 rounded-lg bg-white border border-slate-200 overflow-hidden shrink-0 p-1 flex items-center justify-center">
+                    <div className="w-16 h-16 sm:w-16 sm:h-16 rounded-lg bg-white border border-slate-200 overflow-hidden shrink-0 p-1 flex items-center justify-center">
                       <img
                         src={item.product.image_url}
                         alt={item.product.name}
@@ -345,43 +377,49 @@ export const CartDrawer: React.FC = () => {
                       />
                     </div>
                     <div className="flex-1 min-w-0">
-                      <div className="text-[10px] text-slate-400 uppercase font-mono font-medium">
+                      <div className="text-[12px] sm:text-[10px] text-slate-500 sm:text-slate-400 uppercase font-mono font-medium break-all">
                         {item.product.sku}
                       </div>
-                      <h4 className="text-xs font-bold text-slate-900 truncate leading-snug">
+                      <h4 className="text-[14px] sm:text-xs font-bold text-slate-900 line-clamp-2 sm:truncate leading-snug">
                         {item.product.name}
                       </h4>
-                      <div className="text-xs font-mono font-extrabold text-orange-600 mt-1">
+                      <div className="text-[15px] sm:text-xs font-mono font-extrabold text-orange-600 mt-1">
                         {formatRWF(item.product.selling_price)}
                       </div>
                     </div>
 
                     {/* Quantity Stepper & Delete */}
                     <div className="flex flex-col items-end gap-2 shrink-0">
-                      <div className="flex items-center border border-slate-300 rounded-lg bg-white text-xs shadow-2xs">
+                      <div className="flex items-center border border-slate-300 rounded-lg bg-white text-[14px] sm:text-xs shadow-2xs overflow-hidden">
                         <button
+                          type="button"
                           onClick={() => updateCartQuantity(item.product.id, item.quantity - 1)}
-                          className="px-2 py-0.5 text-slate-500 hover:text-slate-900 font-bold cursor-pointer"
+                          className="w-8 h-8 sm:w-auto sm:h-auto sm:px-2 sm:py-0.5 flex items-center justify-center text-slate-600 hover:text-slate-900 font-bold cursor-pointer"
+                          aria-label="Decrease item quantity"
                         >
-                          -
+                          −
                         </button>
                         <span className="px-2 font-mono font-bold text-slate-900">
                           {item.quantity}
                         </span>
                         <button
+                          type="button"
                           onClick={() => updateCartQuantity(item.product.id, item.quantity + 1)}
-                          className="px-2 py-0.5 text-slate-500 hover:text-slate-900 font-bold cursor-pointer"
+                          className="w-8 h-8 sm:w-auto sm:h-auto sm:px-2 sm:py-0.5 flex items-center justify-center text-slate-600 hover:text-slate-900 font-bold cursor-pointer"
                           disabled={item.quantity >= item.product.stock_quantity}
+                          aria-label="Increase item quantity"
                         >
                           +
                         </button>
                       </div>
                       <button
+                        type="button"
                         onClick={() => removeFromCart(item.product.id)}
-                        className="text-slate-400 hover:text-rose-600 transition-colors p-0.5 cursor-pointer"
+                        className="text-slate-400 hover:text-rose-600 transition-colors p-1.5 sm:p-0.5 cursor-pointer"
                         title="Remove item"
+                        aria-label="Remove item"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <Trash2 className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
                       </button>
                     </div>
                   </div>
@@ -395,30 +433,31 @@ export const CartDrawer: React.FC = () => {
                       value={promoCodeInput}
                       onChange={(e) => setPromoCodeInput(e.target.value)}
                       placeholder={t.promoPlaceholder}
-                      className="flex-1 px-3 py-2 bg-white border border-slate-300 rounded-xl text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500"
+                      className="flex-1 min-w-0 px-3 py-2.5 sm:py-2 bg-white border border-slate-300 rounded-xl text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500"
                     />
                     <button
                       type="button"
                       onClick={handleApplyPromo}
-                      className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-xs font-bold rounded-xl text-white transition-colors cursor-pointer"
+                      className="px-4 min-h-[44px] sm:min-h-0 py-2 bg-slate-900 hover:bg-slate-800 text-[14px] sm:text-xs font-bold rounded-xl text-white transition-colors cursor-pointer shrink-0"
                     >
                       {t.applyBtn}
                     </button>
                   </div>
                   {appliedPromo && (
-                    <div className="text-xs text-emerald-700 mt-1.5 flex items-center justify-between bg-emerald-50 p-2 rounded-lg border border-emerald-200">
-                      <span className="font-medium">
+                    <div className="text-[13px] sm:text-xs text-emerald-700 mt-1.5 flex items-center justify-between gap-2 bg-emerald-50 p-2.5 sm:p-2 rounded-lg border border-emerald-200">
+                      <span className="font-medium break-words min-w-0">
                         {t.discountLabel}: <strong>{appliedPromo.code}</strong> ({appliedPromo.percent}%)
                       </span>
                       <button
+                        type="button"
                         onClick={() => setAppliedPromo(null)}
-                        className="text-slate-500 hover:text-slate-800 text-[11px] underline"
+                        className="text-slate-500 hover:text-slate-800 text-[13px] sm:text-[11px] underline shrink-0"
                       >
                         {t.removeBtn}
                       </button>
                     </div>
                   )}
-                  {promoError && <p className="text-xs text-rose-600 mt-1">{promoError}</p>}
+                  {promoError && <p className="text-[13px] sm:text-xs text-rose-600 mt-1">{promoError}</p>}
                 </div>
               </div>
             ) : checkoutStep === 1 ? (
@@ -460,14 +499,14 @@ export const CartDrawer: React.FC = () => {
 
           {/* Drawer Footer (Cart mode only; Checkout steps render their own navigation & totals) */}
           {cart.length > 0 && viewMode === 'cart' && (
-            <div className="p-4 sm:p-6 border-t border-slate-200 bg-slate-50 space-y-3.5">
-              <div className="space-y-1.5 text-xs">
-                <div className="flex justify-between text-slate-600">
+            <div className="shrink-0 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6 border-t border-slate-200 bg-slate-50 space-y-3.5">
+              <div className="space-y-1.5 text-[14px] sm:text-xs">
+                <div className="flex justify-between gap-2 text-slate-600">
                   <span>{t.subtotal}</span>
                   <span className="font-mono font-semibold tabular-nums">{formatRWF(cartTotal)}</span>
                 </div>
                 {appliedPromo && (
-                  <div className="flex justify-between text-emerald-700">
+                  <div className="flex justify-between gap-2 text-emerald-700">
                     <span>
                       {t.discountLabel} ({appliedPromo.percent}%)
                     </span>
@@ -476,7 +515,7 @@ export const CartDrawer: React.FC = () => {
                     </span>
                   </div>
                 )}
-                <div className="flex justify-between text-base font-extrabold text-slate-900 pt-2 border-t border-slate-200">
+                <div className="flex flex-wrap justify-between gap-2 text-[17px] sm:text-base font-extrabold text-slate-900 pt-2 border-t border-slate-200">
                   <span>Products Total</span>
                   <span className="font-mono tabular-nums text-orange-600 font-black">
                     {formatRWF(Math.max(0, cartTotal - discountAmount))}
@@ -490,7 +529,7 @@ export const CartDrawer: React.FC = () => {
                   setViewMode('checkout');
                   setErrorMsg('');
                 }}
-                className="w-full py-3.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 shadow-md cursor-pointer"
+                className="w-full min-h-[48px] sm:min-h-0 py-3.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-[15px] sm:text-xs transition-colors flex items-center justify-center gap-2 shadow-md cursor-pointer"
               >
                 <span>{t.proceedCheckout}</span>
                 <ArrowRight className="w-4 h-4" />

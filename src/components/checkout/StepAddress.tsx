@@ -118,16 +118,16 @@ export const StepAddress: React.FC<StepAddressProps> = ({
   });
 
   return (
-    <div className="space-y-4 text-xs">
+    <div className="space-y-4 text-[14px] sm:text-xs">
       {/* Sub-Header + Kigali Policy Banner */}
-      <div className="rounded-xl bg-slate-50 border border-slate-200 p-3 flex items-start justify-between gap-3">
-        <div>
-          <h3 className="text-sm font-extrabold text-slate-900">Step 1: Shipping Address</h3>
-          <p className="text-[11px] text-slate-600 mt-0.5">
+      <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5 sm:p-3 flex flex-wrap items-start justify-between gap-2.5">
+        <div className="min-w-0">
+          <h3 className="text-[16px] sm:text-sm font-extrabold text-slate-900">Step 1: Shipping Address</h3>
+          <p className="text-[13px] sm:text-[11px] text-slate-600 mt-0.5">
             Automatic delivery pricing applies inside Kigali (Nyarugenge, Gasabo, Kicukiro).
           </p>
         </div>
-        <span className="text-[10px] font-bold uppercase px-2 py-1 rounded-md bg-emerald-100 text-emerald-800 shrink-0">
+        <span className="text-[11px] sm:text-[10px] font-bold uppercase px-2 py-1 rounded-md bg-emerald-100 text-emerald-800 shrink-0">
           Kigali Only
         </span>
       </div>
@@ -137,26 +137,26 @@ export const StepAddress: React.FC<StepAddressProps> = ({
         <button
           type="button"
           onClick={() => onChange({ addressTab: 'manual' })}
-          className={`py-2 px-3 rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+          className={`min-h-[44px] sm:min-h-0 py-2 px-2.5 sm:px-3 rounded-lg font-bold text-[13px] sm:text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
             form.addressTab === 'manual'
               ? 'bg-white text-orange-700 shadow-xs border border-orange-200'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          <Keyboard className="w-3.5 h-3.5" />
-          <span>Type Address Manually</span>
+          <Keyboard className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" />
+          <span className="leading-tight">Type Address</span>
         </button>
         <button
           type="button"
           onClick={() => onChange({ addressTab: 'map' })}
-          className={`py-2 px-3 rounded-lg font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
+          className={`min-h-[44px] sm:min-h-0 py-2 px-2.5 sm:px-3 rounded-lg font-bold text-[13px] sm:text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
             form.addressTab === 'map'
               ? 'bg-white text-orange-700 shadow-xs border border-orange-200'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
-          <MapPin className="w-3.5 h-3.5" />
-          <span>Pick on Map</span>
+          <MapPin className="w-4 h-4 sm:w-3.5 sm:h-3.5 shrink-0" />
+          <span className="leading-tight">Pick on Map</span>
         </button>
       </div>
 
@@ -171,7 +171,7 @@ export const StepAddress: React.FC<StepAddressProps> = ({
             value={form.fullName}
             onChange={(e) => onChange({ fullName: e.target.value })}
             placeholder="e.g. Jean Claude Habimana"
-            className="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500"
+            className="w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500"
           />
         </div>
 
@@ -190,7 +190,7 @@ export const StepAddress: React.FC<StepAddressProps> = ({
               });
             }}
             placeholder="078... / 079... / 072... / 073... or +250..."
-            className={`w-full px-3 py-2.5 bg-white border rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none ${
+            className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 bg-white border rounded-xl text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none ${
               form.phone && !phoneCheck.valid
                 ? 'border-rose-400 focus:border-rose-500'
                 : 'border-slate-300 focus:border-orange-500'
@@ -198,17 +198,17 @@ export const StepAddress: React.FC<StepAddressProps> = ({
           />
           {form.phone ? (
             phoneCheck.valid ? (
-              <div className="mt-1 text-[10px] text-emerald-700 font-semibold flex items-center gap-1">
-                <CheckCircle2 className="w-3 h-3" />
-                <span>
+              <div className="mt-1 text-[12px] sm:text-[10px] text-emerald-700 font-semibold flex items-center gap-1">
+                <CheckCircle2 className="w-3.5 h-3.5 sm:w-3 sm:h-3 shrink-0" />
+                <span className="break-words">
                   Valid {phoneCheck.network} Rwanda number ({phoneCheck.e164})
                 </span>
               </div>
             ) : (
-              <p className="mt-1 text-[10px] text-rose-600 font-semibold">{phoneCheck.error}</p>
+              <p className="mt-1 text-[12px] sm:text-[10px] text-rose-600 font-semibold">{phoneCheck.error}</p>
             )
           ) : (
-            <p className="mt-1 text-[10px] text-slate-500">
+            <p className="mt-1 text-[12px] sm:text-[10px] text-slate-500">
               Accepts 078, 079, 072, 073 or +2507...
             </p>
           )}
@@ -228,7 +228,7 @@ export const StepAddress: React.FC<StepAddressProps> = ({
                 value={form.street}
                 onChange={(e) => onChange({ street: e.target.value })}
                 placeholder="e.g. KN 4 Ave, House 18"
-                className="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500"
+                className="w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500"
               />
             </div>
 
@@ -241,7 +241,7 @@ export const StepAddress: React.FC<StepAddressProps> = ({
                 value={form.landmark}
                 onChange={(e) => onChange({ landmark: e.target.value })}
                 placeholder="e.g. Near Kigali Heights / Simba"
-                className="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500"
+                className="w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500"
               />
             </div>
           </div>
@@ -258,7 +258,7 @@ export const StepAddress: React.FC<StepAddressProps> = ({
                 readOnly
                 disabled
                 aria-label="City (Locked to Kigali)"
-                className="w-full px-3 py-2.5 bg-slate-100 border border-slate-300 rounded-xl text-slate-600 font-bold cursor-not-allowed"
+                className="w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 bg-slate-100 border border-slate-300 rounded-xl text-base sm:text-xs text-slate-600 font-bold cursor-not-allowed"
               />
             </div>
 
@@ -269,7 +269,7 @@ export const StepAddress: React.FC<StepAddressProps> = ({
               <select
                 value={form.district}
                 onChange={(e) => handleDistrictChange(e.target.value)}
-                className="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 font-semibold focus:outline-none focus:border-orange-500 cursor-pointer"
+                className="w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-xs text-slate-900 font-semibold focus:outline-none focus:border-orange-500 cursor-pointer"
               >
                 {DISTRICT_OPTIONS.map((d) => (
                   <option key={d} value={d}>
@@ -287,7 +287,7 @@ export const StepAddress: React.FC<StepAddressProps> = ({
               <select
                 value={form.sector}
                 onChange={(e) => handleSectorChange(e.target.value)}
-                className="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-slate-900 font-semibold focus:outline-none focus:border-orange-500 cursor-pointer"
+                className="w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-xs text-slate-900 font-semibold focus:outline-none focus:border-orange-500 cursor-pointer"
               >
                 {availableSectors.map((sec) => (
                   <option key={sec} value={sec}>
@@ -320,12 +320,12 @@ export const StepAddress: React.FC<StepAddressProps> = ({
 
           {/* Auto-retrieved / Editable Address Confirmation Fields */}
           <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-2.5">
-            <div className="text-[11px] font-bold text-slate-700">
+            <div className="text-[13px] sm:text-[11px] font-bold text-slate-700">
               Detected Delivery Address {form.hasMapInteraction ? '(Confirm or refine)' : '(Move pin or use GPS to populate)'}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
-                <label className="block text-[11px] text-slate-600 font-semibold mb-1">
+                <label className="block text-[13px] sm:text-[11px] text-slate-600 font-semibold mb-1">
                   Street Address *
                 </label>
                 <input
@@ -333,11 +333,11 @@ export const StepAddress: React.FC<StepAddressProps> = ({
                   value={form.street}
                   onChange={(e) => onChange({ street: e.target.value })}
                   placeholder="Auto-filled from map pin..."
-                  className="w-full px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:border-orange-500"
+                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-base sm:text-xs text-slate-900 focus:outline-none focus:border-orange-500"
                 />
               </div>
               <div>
-                <label className="block text-[11px] text-slate-600 font-semibold mb-1">
+                <label className="block text-[13px] sm:text-[11px] text-slate-600 font-semibold mb-1">
                   Neighborhood / Landmark *
                 </label>
                 <input
@@ -345,13 +345,13 @@ export const StepAddress: React.FC<StepAddressProps> = ({
                   value={form.landmark}
                   onChange={(e) => onChange({ landmark: e.target.value })}
                   placeholder="Auto-filled neighborhood..."
-                  className="w-full px-2.5 py-2 bg-slate-50 border border-slate-300 rounded-lg text-xs text-slate-900 focus:outline-none focus:border-orange-500"
+                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-base sm:text-xs text-slate-900 focus:outline-none focus:border-orange-500"
                 />
               </div>
             </div>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 min-[380px]:grid-cols-3 gap-2">
               <div>
-                <label className="block text-[10px] text-slate-500 font-bold uppercase mb-0.5">
+                <label className="block text-[11px] sm:text-[10px] text-slate-500 font-bold uppercase mb-0.5">
                   City (Locked)
                 </label>
                 <input
@@ -359,22 +359,22 @@ export const StepAddress: React.FC<StepAddressProps> = ({
                   value="Kigali"
                   readOnly
                   disabled
-                  className="w-full px-2.5 py-1.5 bg-slate-100 border border-slate-200 rounded-lg text-[11px] font-bold text-slate-600"
+                  className="w-full px-2.5 py-2 sm:py-1.5 bg-slate-100 border border-slate-200 rounded-lg text-[13px] sm:text-[11px] font-bold text-slate-600"
                 />
               </div>
               <div>
-                <label className="block text-[10px] text-slate-500 font-bold uppercase mb-0.5">
+                <label className="block text-[11px] sm:text-[10px] text-slate-500 font-bold uppercase mb-0.5">
                   District
                 </label>
-                <div className="px-2.5 py-1.5 bg-slate-100 border border-slate-200 rounded-lg text-[11px] font-bold text-slate-800 truncate">
+                <div className="px-2.5 py-2 sm:py-1.5 bg-slate-100 border border-slate-200 rounded-lg text-[13px] sm:text-[11px] font-bold text-slate-800 truncate">
                   {form.district}
                 </div>
               </div>
               <div>
-                <label className="block text-[10px] text-slate-500 font-bold uppercase mb-0.5">
+                <label className="block text-[11px] sm:text-[10px] text-slate-500 font-bold uppercase mb-0.5">
                   Sector
                 </label>
-                <div className="px-2.5 py-1.5 bg-slate-100 border border-slate-200 rounded-lg text-[11px] font-bold text-slate-800 truncate">
+                <div className="px-2.5 py-2 sm:py-1.5 bg-slate-100 border border-slate-200 rounded-lg text-[13px] sm:text-[11px] font-bold text-slate-800 truncate">
                   {form.sector || '—'}
                 </div>
               </div>
@@ -389,10 +389,10 @@ export const StepAddress: React.FC<StepAddressProps> = ({
           <div className="flex items-start gap-2">
             <AlertTriangle className="w-4 h-4 text-emerald-700 shrink-0 mt-0.5" />
             <div>
-              <p className="font-extrabold text-xs text-emerald-900">
+              <p className="font-extrabold text-[13.5px] sm:text-xs text-emerald-900">
                 We deliver only in Kigali with automatic price.
               </p>
-              <p className="text-[11px] text-emerald-800 mt-0.5">
+              <p className="text-[12.5px] sm:text-[11px] text-emerald-800 mt-0.5">
                 For delivery outside Kigali, automatic checkout is disabled. Contact us on WhatsApp ({config.whatsappNumber}) or save your order as a WhatsApp confirmation request.
               </p>
             </div>
@@ -428,10 +428,10 @@ export const StepAddress: React.FC<StepAddressProps> = ({
           type="button"
           disabled={!canAdvance}
           onClick={onNextToPayment}
-          className="w-full py-3 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs flex items-center justify-center gap-2 transition-colors disabled:opacity-45 cursor-pointer shadow-sm"
+          className="w-full min-h-[48px] sm:min-h-0 py-3.5 sm:py-3 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-[15px] sm:text-xs flex items-center justify-center gap-2 transition-colors disabled:opacity-45 cursor-pointer shadow-sm"
         >
           <span>Continue to Step 2: Payment Method</span>
-          <ArrowRight className="w-4 h-4" />
+          <ArrowRight className="w-4 h-4 shrink-0" />
         </button>
       )}
     </div>

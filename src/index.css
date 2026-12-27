@@ -6,12 +6,32 @@
     --font-mono: 'JetBrains Mono', monospace;
   }
   
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    overflow-x: clip;
+    max-width: 100%;
+  }
+
   html,
   body {
     font-family: var(--font-sans);
     background-color: #F8FAFC;
     color: #0F172A;
-    overflow-x: hidden;
+    overflow-x: clip;
+    max-width: 100%;
+  }
+
+  img,
+  svg,
+  video,
+  canvas {
     max-width: 100%;
   }
 }

@@ -25,41 +25,41 @@ export const AboutSection: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                <div className="flex items-center gap-2 text-slate-900 font-bold text-sm">
-                  <ShieldCheck className="w-4 h-4 text-orange-600" />
+                <div className="flex items-center gap-2 text-slate-900 font-bold text-[15px] sm:text-sm">
+                  <ShieldCheck className="w-5 h-5 sm:w-4 sm:h-4 text-orange-600 shrink-0" />
                   <span>100% Genuine Quality</span>
                 </div>
-                <p className="text-xs text-slate-500 leading-relaxed">
+                <p className="text-[14px] sm:text-xs text-slate-600 sm:text-slate-500 leading-relaxed">
                   Direct sourcing from authorized distributors. Every appliance is brand new, tested, and certified for safety.
                 </p>
               </div>
 
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                <div className="flex items-center gap-2 text-slate-900 font-bold text-sm">
-                  <Wrench className="w-4 h-4 text-orange-600" />
+                <div className="flex items-center gap-2 text-slate-900 font-bold text-[15px] sm:text-sm">
+                  <Wrench className="w-5 h-5 sm:w-4 sm:h-4 text-orange-600 shrink-0" />
                   <span>12-Month Local Warranty</span>
                 </div>
-                <p className="text-xs text-slate-500 leading-relaxed">
+                <p className="text-[14px] sm:text-xs text-slate-600 sm:text-slate-500 leading-relaxed">
                   Local technical support and certified repair center in Nyarugenge so you never have to worry about after-sales care.
                 </p>
               </div>
 
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                <div className="flex items-center gap-2 text-slate-900 font-bold text-sm">
-                  <Award className="w-4 h-4 text-orange-600" />
+                <div className="flex items-center gap-2 text-slate-900 font-bold text-[15px] sm:text-sm">
+                  <Award className="w-5 h-5 sm:w-4 sm:h-4 text-orange-600 shrink-0" />
                   <span>Official Invoicing & EBM</span>
                 </div>
-                <p className="text-xs text-slate-500 leading-relaxed">
+                <p className="text-[14px] sm:text-xs text-slate-600 sm:text-slate-500 leading-relaxed">
                   Official RRA-compliant receipts with TIN registration for catering companies, NGOs, hotels, and businesses.
                 </p>
               </div>
 
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-                <div className="flex items-center gap-2 text-slate-900 font-bold text-sm">
-                  <Users className="w-4 h-4 text-orange-600" />
+                <div className="flex items-center gap-2 text-slate-900 font-bold text-[15px] sm:text-sm">
+                  <Users className="w-5 h-5 sm:w-4 sm:h-4 text-orange-600 shrink-0" />
                   <span>5,000+ Happy Customers</span>
                 </div>
-                <p className="text-xs text-slate-500 leading-relaxed">
+                <p className="text-[14px] sm:text-xs text-slate-600 sm:text-slate-500 leading-relaxed">
                   Supplying households and commercial kitchens across Gasabo, Kicukiro, Nyarugenge, and provinces across Rwanda.
                 </p>
               </div>

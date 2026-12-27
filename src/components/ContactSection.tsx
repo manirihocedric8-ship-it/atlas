@@ -220,7 +220,7 @@ export const ContactSection: React.FC = () => {
                 </div>
               )}
 
-              <form onSubmit={handleSubmit} className="space-y-4 text-xs">
+              <form onSubmit={handleSubmit} className="space-y-4 text-[14px] sm:text-xs">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-slate-700 font-medium mb-1">Your Full Name *</label>
@@ -230,7 +230,7 @@ export const ContactSection: React.FC = () => {
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="e.g. Marie Claire Uwera"
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:bg-white transition-colors"
+                      className="w-full min-h-[44px] sm:min-h-0 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:bg-white transition-colors"
                     />
                   </div>
 
@@ -242,7 +242,7 @@ export const ContactSection: React.FC = () => {
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="e.g. marie.uwera@gmail.com"
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:bg-white transition-colors"
+                      className="w-full min-h-[44px] sm:min-h-0 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:bg-white transition-colors"
                     />
                   </div>
                 </div>
@@ -255,7 +255,7 @@ export const ContactSection: React.FC = () => {
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="e.g. 0788 123 456"
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:bg-white transition-colors"
+                      className="w-full min-h-[44px] sm:min-h-0 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:bg-white transition-colors"
                     />
                   </div>
 
@@ -264,7 +264,7 @@ export const ContactSection: React.FC = () => {
                     <select
                       value={subject}
                       onChange={(e) => setSubject(e.target.value)}
-                      className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-900 focus:outline-none focus:border-orange-500 focus:bg-white transition-colors cursor-pointer"
+                      className="w-full min-h-[44px] sm:min-h-0 px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-base sm:text-xs text-slate-900 focus:outline-none focus:border-orange-500 focus:bg-white transition-colors cursor-pointer"
                     >
                       <option value="Product Inquiries & Orders">Product Inquiries & Orders</option>
                       <option value="Corporate / Bulk Quotation">Corporate / Bulk Quotation</option>
@@ -282,14 +282,14 @@ export const ContactSection: React.FC = () => {
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
                     placeholder="Tell us what equipment you need, quantity, and delivery location..."
-                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:bg-white transition-colors resize-none"
+                    className="w-full px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-lg text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 focus:bg-white transition-colors resize-none"
                   />
                 </div>
 
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="w-full py-3 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 shadow-sm cursor-pointer"
+                  className="w-full min-h-[48px] sm:min-h-0 py-3.5 sm:py-3 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-[15px] sm:text-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 shadow-sm cursor-pointer"
                 >
                   <Send className="w-4 h-4" />
                   <span>{isSubmitting ? 'Sending Message...' : 'Submit Inquiry to Atlas Store'}</span>

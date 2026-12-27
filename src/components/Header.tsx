@@ -91,10 +91,10 @@ export const Header: React.FC<HeaderProps> = ({
               className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl object-contain bg-white border border-slate-200 shadow-sm group-hover:scale-105 transition-transform shrink-0"
             />
             <div className="min-w-0 flex-1">
-              <div className={`text-sm sm:text-lg lg:text-xl font-extrabold tracking-tight text-slate-900 ${theme.brandHoverText} transition-colors leading-tight truncate`}>
+              <div className={`text-[15px] sm:text-lg lg:text-xl font-extrabold tracking-tight text-slate-900 ${theme.brandHoverText} transition-colors leading-tight truncate`}>
                 {settings.logo_text || 'ATLAS STORE LTD'}
               </div>
-              <div className={`text-[9px] sm:text-[10px] uppercase font-bold tracking-normal sm:tracking-widest ${theme.brandSubtext} truncate`}>
+              <div className={`text-[10px] uppercase font-bold tracking-normal sm:tracking-widest ${theme.brandSubtext} truncate`}>
                 {settings.logo_subtext || 'CHEZ LAMBERT WAMAMAYE KU KIRANGUZO'}
               </div>
             </div>
@@ -150,7 +150,7 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             {/* Bilingual Switcher: English / Kinyarwanda */}
             <div
-              className="flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-[10px] sm:text-[11px] font-extrabold"
+              className="flex items-center rounded-xl border border-slate-200 bg-slate-100 p-0.5 text-[12px] sm:text-[11px] font-extrabold"
               role="group"
               aria-label="Language Selector"
             >
@@ -158,7 +158,7 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => setLanguage('en')}
-                className={`px-1.5 sm:px-2 py-1 sm:py-1.5 rounded-lg transition-colors cursor-pointer ${
+                className={`px-2 py-1.5 min-h-[34px] sm:min-h-0 rounded-lg transition-colors cursor-pointer ${
                   language === 'en'
                     ? 'bg-white text-slate-900 shadow-2xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -170,7 +170,7 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={() => setLanguage('rw')}
-                className={`px-1.5 sm:px-2 py-1 sm:py-1.5 rounded-lg transition-colors cursor-pointer ${
+                className={`px-2 py-1.5 min-h-[34px] sm:min-h-0 rounded-lg transition-colors cursor-pointer ${
                   language === 'rw'
                     ? 'bg-[#FF5000] text-white shadow-2xs'
                     : 'text-slate-600 hover:text-slate-900'
@@ -240,13 +240,13 @@ export const Header: React.FC<HeaderProps> = ({
             {/* Shopping Cart Button with Live Counter & RWF Amount */}
             <button
               onClick={() => setIsCartOpen(true)}
-              className="flex items-center gap-2 sm:gap-2.5 px-2.5 sm:px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs transition-all shadow-sm cursor-pointer group shrink-0"
+              className="flex items-center justify-center gap-2 sm:gap-2.5 min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 px-2.5 sm:px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs transition-all shadow-sm cursor-pointer group shrink-0"
               title={t.cart}
             >
               <div className="relative">
-                <ShoppingCart className="w-4 h-4 text-orange-400 group-hover:scale-110 transition-transform" />
+                <ShoppingCart className="w-5 h-5 sm:w-4 sm:h-4 text-orange-400 group-hover:scale-110 transition-transform" />
                 {cartCount > 0 && (
-                  <span className="absolute -top-2 -right-2 w-4 h-4 bg-orange-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center shadow-xs">
+                  <span className="absolute -top-2 -right-2 min-w-[18px] h-[18px] px-1 bg-orange-600 text-white text-[10px] font-bold rounded-full flex items-center justify-center shadow-xs">
                     {cartCount}
                   </span>
                 )}
@@ -275,12 +275,13 @@ export const Header: React.FC<HeaderProps> = ({
                 navigateToPage('home');
               }}
               placeholder={t.searchPlaceholder}
-              className="flex-1 px-3.5 py-2 text-xs text-slate-900 placeholder-slate-400 focus:outline-none"
+              className="flex-1 min-w-0 px-3.5 py-2.5 text-base text-slate-900 placeholder-slate-400 focus:outline-none"
             />
             <button
               type="button"
               onClick={goHomeAndScrollToCatalog}
-              className={`px-3.5 py-2 ${theme.searchBtn} text-white text-xs font-semibold`}
+              aria-label={t.searchBtn}
+              className={`px-4 min-h-[44px] flex items-center justify-center ${theme.searchBtn} text-white text-sm font-semibold shrink-0 cursor-pointer`}
             >
               <Search className="w-4 h-4" />
             </button>

@@ -87,10 +87,10 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ order, onClose }) =>
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
-      <div className="relative w-full max-w-xl bg-[#0F172A] border border-[#233554] rounded-2xl shadow-2xl overflow-hidden my-6 print:bg-white print:border-none print:shadow-none print:text-black">
+    <div className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
+      <div className="relative w-full max-w-xl bg-[#0F172A] border border-[#233554] rounded-2xl shadow-2xl overflow-hidden my-3 sm:my-6 print:bg-white print:border-none print:shadow-none print:text-black">
         {/* Header Actions (No-print) */}
-        <div className="no-print px-6 py-4 bg-[#0B1220] border-b border-[#1E2E48] flex items-center justify-between gap-2">
+        <div className="no-print px-4 sm:px-6 py-3.5 sm:py-4 bg-[#0B1220] border-b border-[#1E2E48] flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-emerald-400 text-xs font-semibold">
             <CheckCircle className="w-4 h-4 shrink-0" />
             <span>Order Recorded · {order.order_number}</span>
@@ -113,7 +113,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ order, onClose }) =>
         </div>
 
         {/* Printable Receipt Body */}
-        <div className="p-6 sm:p-8 space-y-5 text-slate-100 print:text-black print:p-0">
+        <div className="p-4 sm:p-8 space-y-5 text-slate-100 print:text-black print:p-0">
           {/* Business Header */}
           <div className="text-center space-y-1 pb-4 border-b border-[#233554] print:border-slate-300">
             <div className="flex justify-center mb-2">
@@ -126,14 +126,14 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ order, onClose }) =>
             <h2 className="text-xl font-bold tracking-tight text-white print:text-black">
               {settings.business_name || 'ATLAS STORE LTD'}
             </h2>
-            <p className="text-[11px] font-semibold text-orange-400 print:text-slate-700">
+            <p className="text-[13px] sm:text-[11px] font-semibold text-orange-400 print:text-slate-700">
               {settings.owner_name || 'Mwizerwa Lambert (Chez Lambert Wamamaye ku Kiranguzo)'}
             </p>
-            <p className="text-xs text-slate-400 print:text-slate-600">
+            <p className="text-[13px] sm:text-xs text-slate-400 print:text-slate-600">
               {settings.address ||
                 'Kigali - Nyarugenge / Cartier Mateus, Honest Alcade Legacy Mateus Building, F1 Room 04'}
             </p>
-            <p className="text-xs text-slate-400 print:text-slate-600 font-mono">
+            <p className="text-[13px] sm:text-xs text-slate-400 print:text-slate-600 font-mono break-words">
               Call / WhatsApp: {settings.phone || '0784712373'} / {settings.secondary_phone || '0787392648'} ·{' '}
               {settings.email || 'atlasstoreltd@gmail.com'}
             </p>
@@ -162,7 +162,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ order, onClose }) =>
           </div>
 
           {/* Customer, Address & Payment Metadata */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-[13.5px] sm:text-xs">
             <div className="space-y-1">
               <span className="text-slate-400 print:text-slate-500 block text-[10px] uppercase font-bold">
                 Customer &amp; Shipping Address
@@ -208,8 +208,22 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ order, onClose }) =>
                 {order.payment_mode ? ` (${order.payment_mode})` : ''}
               </div>
               {order.transaction_id && (
-                <div className="text-[11px] text-amber-300 print:text-slate-700 font-mono">
-                  Tx ID: {order.transaction_id}
+                <div className="text-[12.5px] sm:text-[11px] text-amber-300 print:text-slate-700 break-words">
+                  Paid by: <strong className="font-semibold">{order.transaction_id}</strong>
+                </div>
+              )}
+              {order.payment_message && (
+                <div className="text-[12px] sm:text-[10.5px] text-slate-300 print:text-slate-600 break-words">
+                  Msg: {order.payment_message}
+                </div>
+              )}
+              {order.payment_screenshot_url && (
+                <div className="flex sm:justify-end pt-1">
+                  <img
+                    src={order.payment_screenshot_url}
+                    alt="Payment screenshot"
+                    className="w-16 h-16 rounded-lg object-cover border border-[#233554] print:border-slate-300"
+                  />
                 </div>
               )}
               {order.delivery_vehicle && (
@@ -228,8 +242,8 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ order, onClose }) =>
           </div>
 
           {/* Items Table */}
-          <div className="pt-2">
-            <table className="w-full text-xs text-left">
+          <div className="pt-2 overflow-x-auto">
+            <table className="w-full text-[13px] sm:text-xs text-left min-w-[280px]">
               <thead>
                 <tr className="border-b border-[#233554] print:border-slate-300 text-slate-400 print:text-slate-600 font-medium">
                   <th className="py-2">Item</th>
@@ -244,7 +258,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ order, onClose }) =>
                     <tr key={item.id}>
                       <td className="py-2.5">
                         <div className="font-medium text-white print:text-black">{item.product_name}</div>
-                        <div className="text-[10px] text-slate-400 print:text-slate-500 font-mono">
+                        <div className="text-[11.5px] sm:text-[10px] text-slate-400 print:text-slate-500 font-mono break-all">
                           {item.product_sku}
                         </div>
                       </td>
@@ -286,7 +300,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ order, onClose }) =>
           )}
 
           {/* Financial Breakdown */}
-          <div className="pt-3 border-t border-[#233554] print:border-slate-300 space-y-1.5 text-xs">
+          <div className="pt-3 border-t border-[#233554] print:border-slate-300 space-y-1.5 text-[13.5px] sm:text-xs">
             <div className="flex justify-between text-slate-400 print:text-slate-600">
               <span>Products Subtotal</span>
               <span className="font-mono tabular-nums">{formatRWF(order.subtotal)}</span>
@@ -324,23 +338,23 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ order, onClose }) =>
           </div>
 
           {/* 3 Trust Badges */}
-          <div className="grid grid-cols-3 gap-2 pt-2 text-center text-[10px] font-bold text-slate-300 print:text-slate-700">
-            <div className="p-2 rounded-lg bg-[#16233B] print:bg-slate-100 border border-[#233554] print:border-slate-300 flex flex-col items-center gap-1">
-              <ShieldCheck className="w-4 h-4 text-emerald-400 print:text-emerald-700" />
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-3 gap-2 pt-2 text-center text-[12px] sm:text-[10px] font-bold text-slate-300 print:text-slate-700">
+            <div className="p-2 rounded-lg bg-[#16233B] print:bg-slate-100 border border-[#233554] print:border-slate-300 flex flex-row min-[380px]:flex-col items-center justify-center gap-1.5 min-[380px]:gap-1">
+              <ShieldCheck className="w-4 h-4 text-emerald-400 print:text-emerald-700 shrink-0" />
               <span>Secure Payment</span>
             </div>
-            <div className="p-2 rounded-lg bg-[#16233B] print:bg-slate-100 border border-[#233554] print:border-slate-300 flex flex-col items-center gap-1">
-              <Clock className="w-4 h-4 text-orange-400 print:text-orange-700" />
+            <div className="p-2 rounded-lg bg-[#16233B] print:bg-slate-100 border border-[#233554] print:border-slate-300 flex flex-row min-[380px]:flex-col items-center justify-center gap-1.5 min-[380px]:gap-1">
+              <Clock className="w-4 h-4 text-orange-400 print:text-orange-700 shrink-0" />
               <span>Fast Delivery in Kigali Only</span>
             </div>
-            <div className="p-2 rounded-lg bg-[#16233B] print:bg-slate-100 border border-[#233554] print:border-slate-300 flex flex-col items-center gap-1">
-              <Truck className="w-4 h-4 text-sky-400 print:text-sky-700" />
-              <span>Cash on Delivery Available</span>
+            <div className="p-2 rounded-lg bg-[#16233B] print:bg-slate-100 border border-[#233554] print:border-slate-300 flex flex-row min-[380px]:flex-col items-center justify-center gap-1.5 min-[380px]:gap-1">
+              <Truck className="w-4 h-4 text-sky-400 print:text-sky-700 shrink-0" />
+              <span>MTN MoMo Accepted</span>
             </div>
           </div>
 
           {/* Footer Notice */}
-          <div className="pt-3 border-t border-[#233554] print:border-slate-300 text-center text-[11px] text-slate-400 print:text-slate-600">
+          <div className="pt-3 border-t border-[#233554] print:border-slate-300 text-center text-[13px] sm:text-[11px] text-slate-400 print:text-slate-600">
             <p className="font-medium text-slate-300 print:text-black mb-1">
               Murakoze Cyane / Thank you for shopping with Atlas Store!
             </p>
@@ -354,7 +368,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ order, onClose }) =>
             href={whatsappOrderUrl}
             target="_blank"
             rel="noreferrer"
-            className="flex-1 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors flex items-center justify-center gap-2 shadow-sm"
+            className="flex-1 py-3 sm:py-2.5 min-h-[46px] sm:min-h-0 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-[13.5px] sm:text-xs font-bold transition-colors flex items-center justify-center gap-2 shadow-sm"
           >
             <MessageCircle className="w-4 h-4" />
             <span>Track on WhatsApp ({settings.whatsapp || settings.phone || '0784712373'})</span>

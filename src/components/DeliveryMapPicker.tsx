@@ -347,7 +347,7 @@ export const DeliveryMapPicker: React.FC<DeliveryMapPickerProps> = ({
       {/* Search + GPS Controls */}
       <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-800">
+          <div className="flex items-center gap-1.5 text-[14px] sm:text-xs font-bold text-slate-800">
             <MapPin className="w-4 h-4 text-orange-600 shrink-0" />
             <span>Kigali Delivery Map</span>
           </div>
@@ -356,7 +356,7 @@ export const DeliveryMapPicker: React.FC<DeliveryMapPickerProps> = ({
               type="button"
               onClick={handleUseCurrentLocation}
               disabled={locating}
-              className="px-3 py-1.5 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60 shadow-2xs"
+              className="px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-[13px] sm:text-[11px] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60 shadow-2xs"
             >
               <LocateFixed className={`w-3.5 h-3.5 ${locating ? 'animate-spin' : ''}`} />
               <span>{locating ? 'Locating...' : 'Use My Current Location'}</span>
@@ -364,7 +364,7 @@ export const DeliveryMapPicker: React.FC<DeliveryMapPickerProps> = ({
             <button
               type="button"
               onClick={handleFocusKigali}
-              className="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+              className="px-2.5 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-[13px] sm:text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
               title="Center map pin in Kigali City"
             >
               <Navigation className="w-3 h-3 text-emerald-600" />
@@ -377,14 +377,14 @@ export const DeliveryMapPicker: React.FC<DeliveryMapPickerProps> = ({
         {hasApiKey && !quotaError && (
           <div className="relative">
             <div className="relative flex items-center">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
+              <Search className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
               <input
                 type="text"
                 value={searchText}
                 onChange={(e) => setSearchText(e.target.value)}
                 onFocus={() => suggestions.length > 0 && setShowSuggestions(true)}
                 placeholder="Search Kigali street, neighborhood, or landmark..."
-                className="w-full pl-8 pr-8 py-2 rounded-lg bg-white border border-slate-300 text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500"
+                className="w-full min-h-[44px] sm:min-h-0 pl-9 sm:pl-8 pr-8 py-2 rounded-lg bg-white border border-slate-300 text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500"
               />
               {searchingPlaces && (
                 <Loader2 className="w-3.5 h-3.5 text-orange-600 animate-spin absolute right-3" />
@@ -397,10 +397,10 @@ export const DeliveryMapPicker: React.FC<DeliveryMapPickerProps> = ({
                     key={s.placeId}
                     type="button"
                     onClick={() => handleSelectPlace(s)}
-                    className="w-full text-left px-3 py-2 hover:bg-orange-50 text-xs transition-colors cursor-pointer"
+                    className="w-full text-left px-3 py-2.5 sm:py-2 hover:bg-orange-50 text-[14px] sm:text-xs transition-colors cursor-pointer"
                   >
                     <div className="font-bold text-slate-900">{s.primaryText}</div>
-                    {s.secondaryText && <div className="text-[11px] text-slate-500">{s.secondaryText}</div>}
+                    {s.secondaryText && <div className="text-[12.5px] sm:text-[11px] text-slate-500">{s.secondaryText}</div>}
                   </button>
                 ))}
               </div>
@@ -408,13 +408,13 @@ export const DeliveryMapPicker: React.FC<DeliveryMapPickerProps> = ({
           </div>
         )}
 
-        <p className="text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
+        <p className="text-[13px] sm:text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
           <MapPin className="w-3.5 h-3.5 text-orange-600 shrink-0" />
           <span>Drag pin to your exact house so rider finds you fast.</span>
         </p>
 
         {geoError && (
-          <div className="text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+          <div className="text-[13px] sm:text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
             {geoError}
           </div>
         )}
@@ -503,24 +503,24 @@ export const DeliveryMapPicker: React.FC<DeliveryMapPickerProps> = ({
         )}
 
         {/* Coordinates + Maps Link Readout */}
-        <div className="rounded-lg bg-white border border-slate-200 p-2.5 space-y-1.5 text-[11px]">
+        <div className="rounded-lg bg-white border border-slate-200 p-2.5 space-y-1.5 text-[13px] sm:text-[11px] min-w-0">
           <div className="grid grid-cols-2 gap-2">
-            <div>
-              <span className="text-slate-500 block text-[10px] uppercase font-bold">Latitude</span>
-              <span className="font-mono font-bold text-slate-900">{pinLat.toFixed(6)}</span>
+            <div className="min-w-0">
+              <span className="text-slate-500 block text-[11px] sm:text-[10px] uppercase font-bold">Latitude</span>
+              <span className="font-mono font-bold text-slate-900 break-all">{pinLat.toFixed(6)}</span>
             </div>
-            <div>
-              <span className="text-slate-500 block text-[10px] uppercase font-bold">Longitude</span>
-              <span className="font-mono font-bold text-slate-900">{pinLng.toFixed(6)}</span>
+            <div className="min-w-0">
+              <span className="text-slate-500 block text-[11px] sm:text-[10px] uppercase font-bold">Longitude</span>
+              <span className="font-mono font-bold text-slate-900 break-all">{pinLng.toFixed(6)}</span>
             </div>
           </div>
-          <div className="pt-1 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
-            <span className="text-slate-500 font-medium">Google Maps Link:</span>
+          <div className="pt-1 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap min-w-0">
+            <span className="text-slate-500 font-medium shrink-0">Google Maps Link:</span>
             <a
               href={mapsLink}
               target="_blank"
               rel="noreferrer"
-              className="font-mono text-orange-600 hover:underline inline-flex items-center gap-1 truncate max-w-full"
+              className="font-mono text-orange-600 hover:underline inline-flex items-center gap-1 min-w-0 max-w-full"
             >
               <span className="truncate">{mapsLink}</span>
               <ExternalLink className="w-3 h-3 shrink-0" />
@@ -558,13 +558,13 @@ export const DeliveryMapPicker: React.FC<DeliveryMapPickerProps> = ({
 
         {/* Geocode Failed Fallback Notice */}
         {geocodeFailedBanner && (
-          <div className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-900 flex items-center justify-between gap-2">
-            <span>Automatic street lookup was incomplete. Please review or edit your Street &amp; Landmark fields below.</span>
+          <div className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[13px] sm:text-[11px] text-amber-900 flex flex-wrap items-center justify-between gap-2">
+            <span className="min-w-0">Automatic street lookup was incomplete. Please review or edit your Street &amp; Landmark fields below.</span>
             {onSwitchToManual && (
               <button
                 type="button"
                 onClick={onSwitchToManual}
-                className="px-2 py-1 rounded bg-amber-700 text-white font-bold shrink-0 cursor-pointer"
+                className="px-3 py-1.5 sm:px-2 sm:py-1 rounded bg-amber-700 text-white font-bold shrink-0 cursor-pointer"
               >
                 Edit Manually
               </button>
