@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Product } from '../types/index.ts';
 import { formatRWF } from '../utils/formatters.ts';
 import { useApp } from '../context/AppContext.tsx';
+import { resolveAssetUrl } from '../utils/assetUrl.ts';
 
 interface ProductCardProps {
   product: Product;
@@ -21,17 +22,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onViewDetails
       <div className="relative aspect-square w-full bg-[#F9FAFB] overflow-hidden flex items-center justify-center p-2 sm:p-3 border-b border-slate-100">
         {!imageError && product.image_url ? (
           <img
-            src={product.image_url}
+            src={resolveAssetUrl(product.image_url)}
             alt={product.name}
-            onError={(e) => {
-              if (product.image_url.startsWith('/src/assets/')) {
-                e.currentTarget.src = product.image_url.replace('/src/assets/', '/assets/');
-              } else if (product.image_url.startsWith('/assets/')) {
-                e.currentTarget.src = product.image_url.replace('/assets/', '/src/assets/');
-              } else {
-                setImageError(true);
-              }
-            }}
+            onError={() => setImageError(true)}
             loading="lazy"
             decoding="async"
             referrerPolicy="no-referrer"

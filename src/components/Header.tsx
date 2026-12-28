@@ -11,6 +11,7 @@ import { formatRWF } from '../utils/formatters.ts';
 import { NotificationBell } from './NotificationBell.tsx';
 import { getThemeTokens } from '../utils/theme.ts';
 import { buildCategoryTree } from '../utils/categoryTree.ts';
+import { resolveAssetUrl } from '../utils/assetUrl.ts';
 
 interface HeaderProps {
   currentView: 'store' | 'admin';
@@ -86,7 +87,7 @@ export const Header: React.FC<HeaderProps> = ({
             className="flex items-center gap-2 sm:gap-2.5 text-left min-w-0 flex-1 md:flex-initial md:shrink-0 group cursor-pointer"
           >
             <img
-              src={settings.logo_url || '/assets/aistudio/image_6d7a2e61.jpg'}
+              src={resolveAssetUrl(settings.logo_url || '/assets/aistudio/image_6d7a2e61.jpg')}
               alt={settings.logo_text || 'Atlas Store Ltd'}
               className="w-10 h-10 sm:w-12 sm:h-12 rounded-xl object-contain bg-white border border-slate-200 shadow-sm group-hover:scale-105 transition-transform shrink-0"
             />

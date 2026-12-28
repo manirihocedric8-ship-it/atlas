@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { X, Plus, Package, Image as ImageIcon, Sparkles, CheckCircle2, FolderPlus, Upload, Lock, Link2 } from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
+import { resolveAssetUrl } from '../utils/assetUrl.ts';
 import { saveProductToSupabase, saveAuditLogToSupabase } from '../services/supabaseData.ts';
 
 interface AddProductModalProps {
@@ -548,7 +549,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, onClos
                 ))}
               </div>
               <div className="flex items-center gap-2">
-                <img src={imageUrl} alt="Preview" className="w-10 h-10 rounded-lg object-cover border border-slate-200 bg-slate-50 shrink-0" />
+                <img src={resolveAssetUrl(imageUrl)} alt="Preview" className="w-10 h-10 rounded-lg object-cover border border-slate-200 bg-slate-50 shrink-0" />
                 <div className="relative flex-1">
                   <Link2 className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input

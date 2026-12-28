@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { BusinessSettings } from '../../types/index.ts';
 import { useApp } from '../../context/AppContext.tsx';
+import { resolveAssetUrl } from '../../utils/assetUrl.ts';
 
 interface FrontendSettingsTabProps {
   settings: BusinessSettings;
@@ -177,7 +178,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
           <div className="md:col-span-4 p-4 rounded-xl bg-[#080E1A] border border-[#233554] flex flex-col items-center gap-3 text-center">
             {formData.logo_url ? (
               <img
-                src={formData.logo_url}
+                src={resolveAssetUrl(formData.logo_url)}
                 alt="Store Logo"
                 className="h-16 w-auto max-w-[180px] object-contain rounded-lg bg-white p-1.5"
               />
@@ -624,7 +625,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
         <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
           <div className="md:col-span-4 space-y-2">
             <img
-              src={formData.showroom_image_url || '/assets/images/hero_storefront_1792661874567.jpg'}
+              src={resolveAssetUrl(formData.showroom_image_url || '/assets/images/hero_storefront_1792661874567.jpg')}
               alt="Showroom"
               className="w-full h-28 object-cover rounded-xl border border-[#233554]"
             />

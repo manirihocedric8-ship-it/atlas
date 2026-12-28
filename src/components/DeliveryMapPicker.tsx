@@ -101,6 +101,16 @@ const MapCameraController: React.FC<{
   return null;
 };
 
+const PlacesLibraryBridge: React.FC<{
+  onReady: (lib: any) => void;
+}> = ({ onReady }) => {
+  const lib = useMapsLibrary('places');
+  useEffect(() => {
+    onReady(lib || null);
+  }, [lib, onReady]);
+  return null;
+};
+
 export const DeliveryMapPicker: React.FC<DeliveryMapPickerProps> = ({
   lat,
   lng,
@@ -119,7 +129,7 @@ export const DeliveryMapPicker: React.FC<DeliveryMapPickerProps> = ({
 }) => {
   const mapsApiKey = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '').trim();
   const hasApiKey = Boolean(mapsApiKey);
-  const placesLib = useMapsLibrary('places');
+  const [placesLib, setPlacesLib] = useState<any>(null);
 
   const pinLat = typeof lat === 'number' && Number.isFinite(lat) ? lat : KIGALI_INITIAL_CENTER.lat;
   const pinLng = typeof lng === 'number' && Number.isFinite(lng) ? lng : KIGALI_INITIAL_CENTER.lng;
@@ -376,6 +386,7 @@ export const DeliveryMapPicker: React.FC<DeliveryMapPickerProps> = ({
         {/* Places Autocomplete Search */}
         {hasApiKey && !quotaError && (
           <div className="relative">
+            <PlacesLibraryBridge onReady={setPlacesLib} />
             <div className="relative flex items-center">
               <Search className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-slate-400 absolute left-3 pointer-events-none" />
               <input

@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Atlas Store Ltd</title>
+    <script>
+      // GitHub Pages SPA fallback: redirect deep paths back to the app root with hash routing
+      (function () {
+        var path = window.location.pathname || '/';
+        var search = window.location.search || '';
+        var hash = window.location.hash || '';
+
+        // Detect project site base path on *.github.io/<repo>/...
+        var isGithubIo = /\.github\.io$/i.test(window.location.hostname);
+        var parts = path.split('/').filter(Boolean);
+        var basePath = '/';
+        var subParts = parts;
+
+        if (isGithubIo && parts.length >= 1) {
+          basePath = '/' + parts[0] + '/';
+          subParts = parts.slice(1);
+        }
+
+        var subPath = subParts.join('/');
+        if (subPath && !/^index\.html$/i.test(subPath)) {
+          var nextHash = hash || '#/' + subPath;
+          window.location.replace(basePath + search + nextHash);
+        } else if (path !== basePath) {
+          window.location.replace(basePath + search + hash);
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <noscript>
+      <p style="font-family: system-ui, sans-serif; padding: 24px; text-align: center;">
+        Please enable JavaScript to browse Atlas Store Ltd.
+      </p>
+    </noscript>
+  </body>
+</html>

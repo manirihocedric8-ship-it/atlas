@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { Order } from '../types/index.ts';
 import { formatRWF, formatDate } from '../utils/formatters.ts';
+import { resolveAssetUrl } from '../utils/assetUrl.ts';
 import { useApp } from '../context/AppContext.tsx';
 import { generateWhatsAppOrderAlertUrl } from '../services/visitorTracking.ts';
 import { buildGoogleMapsPinLink } from '../data/rwandaLocations.ts';
@@ -118,7 +119,7 @@ export const ReceiptModal: React.FC<ReceiptModalProps> = ({ order, onClose }) =>
           <div className="text-center space-y-1 pb-4 border-b border-[#233554] print:border-slate-300">
             <div className="flex justify-center mb-2">
               <img
-                src={settings.logo_url || '/assets/aistudio/image_6d7a2e61.jpg'}
+                src={resolveAssetUrl(settings.logo_url || '/assets/aistudio/image_6d7a2e61.jpg')}
                 alt={settings.business_name || 'Atlas Store'}
                 className="h-12 w-auto max-w-[160px] object-contain rounded-lg bg-white p-1"
               />

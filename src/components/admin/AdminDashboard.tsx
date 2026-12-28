@@ -22,6 +22,7 @@ import {
   InventoryMovement, OverviewStats, AuditLog, Inquiry
 } from '../../types/index.ts';
 import { formatRWF, formatDate } from '../../utils/formatters.ts';
+import { resolveAssetUrl } from '../../utils/assetUrl.ts';
 import {
   fetchVisitorAnalyticsSummary,
   generateWhatsAppCartAlertUrl,
@@ -401,7 +402,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
           <span className="text-slate-500 font-light hidden sm:inline">/</span>
           <span className="font-bold text-white text-xs sm:text-sm tracking-tight flex items-center gap-1.5 sm:gap-2 min-w-0 truncate">
             <img
-              src={settings.logo_url || '/assets/aistudio/image_6d7a2e61.jpg'}
+              src={resolveAssetUrl(settings.logo_url || '/assets/aistudio/image_6d7a2e61.jpg')}
               alt={settings.logo_text || 'Atlas Store Ltd'}
               className="w-6 h-6 rounded-md object-contain bg-white p-0.5 shrink-0"
             />
@@ -1335,7 +1336,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                     >
                       <div className="flex items-start gap-3">
                         <img
-                          src={p.image_url}
+                          src={resolveAssetUrl(p.image_url)}
                           alt={p.name}
                           className="w-14 h-14 rounded-xl object-cover bg-[#050A14] border border-[#1E2E48] shrink-0"
                         />
@@ -1417,7 +1418,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                             <td className="py-3 px-4">
                               <div className="flex items-center gap-3">
                                 <img
-                                  src={p.image_url}
+                                  src={resolveAssetUrl(p.image_url)}
                                   alt=""
                                   className="w-10 h-10 rounded-lg object-cover bg-[#050A14] border border-[#1E2E48] shrink-0"
                                 />

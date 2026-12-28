@@ -3,6 +3,7 @@ import { X, ShoppingBag, MessageCircle, ShieldCheck, Truck, CheckCircle2, Star, 
 import { Product } from '../types/index.ts';
 import { formatRWF } from '../utils/formatters.ts';
 import { useApp } from '../context/AppContext.tsx';
+import { resolveAssetUrl } from '../utils/assetUrl.ts';
 import { fetchProductGalleryById } from '../services/supabaseData.ts';
 
 interface ProductDetailModalProps {
@@ -110,17 +111,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
               <div className="relative w-full aspect-[4/3] rounded-xl overflow-hidden bg-white border border-slate-200 p-2 sm:p-4 flex items-center justify-center shadow-xs">
                 {!imageError && activeImageUrl ? (
                   <img
-                    src={activeImageUrl}
+                    src={resolveAssetUrl(activeImageUrl)}
                     alt={product.name}
-                    onError={(e) => {
-                      if (activeImageUrl.startsWith('/src/assets/')) {
-                        e.currentTarget.src = activeImageUrl.replace('/src/assets/', '/assets/');
-                      } else if (activeImageUrl.startsWith('/assets/')) {
-                        e.currentTarget.src = activeImageUrl.replace('/assets/', '/src/assets/');
-                      } else {
-                        setImageError(true);
-                      }
-                    }}
+                    onError={() => setImageError(true)}
                     referrerPolicy="no-referrer"
                     className="w-full h-full object-contain"
                   />
@@ -148,7 +141,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
                       }`}
                     >
                       <img
-                        src={imgUrl}
+                        src={resolveAssetUrl(imgUrl)}
                         alt={`${product.name} ${idx + 1}`}
                         className="w-full h-full object-cover rounded"
                       />

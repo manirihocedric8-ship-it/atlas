@@ -197,10 +197,11 @@ function netlifyFunctionsDevBridge(): Plugin {
 
 export default defineConfig(() => {
   return {
+    base: process.env.VITE_BASE_PATH || './',
     plugins: [react(), tailwindcss(), netlifyFunctionsDevBridge()],
     resolve: {
       alias: {
-        '@': path.resolve(__dirname, '.'),
+        '@': path.resolve(import.meta.dirname, '.'),
       },
     },
     server: {

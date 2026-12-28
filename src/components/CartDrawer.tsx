@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
 import { formatRWF } from '../utils/formatters.ts';
+import { resolveAssetUrl } from '../utils/assetUrl.ts';
 import {
   createOrderInSupabase,
   saveAuditLogToSupabase
@@ -371,7 +372,7 @@ export const CartDrawer: React.FC = () => {
                   >
                     <div className="w-16 h-16 sm:w-16 sm:h-16 rounded-lg bg-white border border-slate-200 overflow-hidden shrink-0 p-1 flex items-center justify-center">
                       <img
-                        src={item.product.image_url}
+                        src={resolveAssetUrl(item.product.image_url)}
                         alt={item.product.name}
                         className="w-full h-full object-contain"
                       />

@@ -28,7 +28,7 @@ import { isAdminAuthorized } from './services/authService.ts';
 function isAdminLocation(): boolean {
   if (typeof window === 'undefined') return false;
   const { pathname, hash, search } = window.location;
-  if (/^\/(admin(\/.*)?|admin-login|admin\.html|dashboard)\/?$/i.test(pathname)) return true;
+  if (/(?:^|\/)(admin(\/.*)?|admin-login|admin\.html|dashboard)\/?$/i.test(pathname)) return true;
   if (/^#\/?(admin|admin-login|dashboard)\b/i.test(hash)) return true;
   const params = new URLSearchParams(search);
   const view = (params.get('view') || params.get('page') || '').toLowerCase();
@@ -112,7 +112,7 @@ const MainAppContent: React.FC = () => {
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
-    if (/^\/(login|signin)\/?$/i.test(window.location.pathname)) {
+    if (/(?:^|\/)(login|signin)\/?$/i.test(window.location.pathname) || /^#\/?(login|signin)\b/i.test(window.location.hash)) {
       setIsStaffModalOpen(true);
     }
     const syncFromLocation = () => {
@@ -133,7 +133,13 @@ const MainAppContent: React.FC = () => {
         window.history.replaceState(null, '', '#admin');
       }
     } else if (isAdminLocation()) {
-      window.history.replaceState(null, '', '/');
+      const url = new URL(window.location.href);
+      url.hash = '';
+      url.searchParams.delete('admin');
+      if (url.searchParams.get('view')?.toLowerCase() === 'admin') url.searchParams.delete('view');
+      if (url.searchParams.get('page')?.toLowerCase() === 'admin') url.searchParams.delete('page');
+      const cleanedPath = url.pathname.replace(/\/(admin(\/.*)?|admin-login|admin\.html|dashboard)\/?$/i, '/') || '/';
+      window.history.replaceState(null, '', `${cleanedPath}${url.search}`);
     }
   }, [currentView]);
 

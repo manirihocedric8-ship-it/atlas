@@ -1,6 +1,7 @@
 import React from 'react';
 import { ShieldCheck, Award, Users, Wrench, CheckCircle2, MapPin } from 'lucide-react';
 import { useApp } from '../context/AppContext.tsx';
+import { resolveAssetUrl } from '../utils/assetUrl.ts';
 
 export const AboutSection: React.FC = () => {
   const { settings } = useApp();
@@ -70,7 +71,7 @@ export const AboutSection: React.FC = () => {
           <div className="lg:col-span-5">
             <div className="rounded-2xl overflow-hidden border border-slate-200 shadow-lg bg-slate-100 aspect-[4/3] relative group">
               <img
-                src={settings.showroom_image_url || '/assets/images/hero_storefront_1792661874567.jpg'}
+                src={resolveAssetUrl(settings.showroom_image_url || '/assets/images/hero_storefront_1792661874567.jpg')}
                 alt="Atlas Store Showroom Team and Facility in Kigali"
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                 referrerPolicy="no-referrer"
