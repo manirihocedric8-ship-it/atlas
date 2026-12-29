@@ -186,7 +186,7 @@ const MainAppContent: React.FC = () => {
   }, [activeParentId, categoryTree, selectedCategory]);
 
   return (
-    <div className="min-h-screen w-full overflow-x-clip bg-[#F8FAFC] text-slate-800 flex flex-col font-sans selection:bg-orange-500 selection:text-white">
+    <div className="min-h-screen w-full overflow-x-clip bg-[#F8FAFC] text-slate-800 flex flex-col font-sans selection:bg-red-500 selection:text-white">
       {mapsQuotaExceeded && (
         <div
           role="alert"
@@ -229,7 +229,7 @@ const MainAppContent: React.FC = () => {
       ) : (
         <main className="flex-1">
           {/* 2. PROMINENT PRODUCT CATALOG DIRECTLY ON HOMEPAGE */}
-          <section id="catalog" className="py-5 sm:py-8 bg-white border-b border-slate-200">
+          <section id="catalog" className="py-5 sm:py-8 bg-white border-b border-neutral-200">
             <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 space-y-5 sm:space-y-6">
               {/* Section Title & Sort Controls */}
               <div className="flex flex-col md:flex-row md:items-end justify-between gap-3 sm:gap-4">
@@ -238,7 +238,7 @@ const MainAppContent: React.FC = () => {
                     <Sparkles className={`w-3.5 h-3.5 ${theme.heroIcon}`} />
                     <span>{language === 'en' && settings.catalog_badge ? settings.catalog_badge : t.catalogBadge}</span>
                   </div>
-                  <h2 className="text-[22px] sm:text-3xl font-extrabold text-slate-900 tracking-tight break-words">
+                  <h2 className="text-[22px] sm:text-3xl font-extrabold text-neutral-950 tracking-tight break-words">
                     {selectedCategory === 'all'
                       ? (language === 'en' && settings.catalog_title ? settings.catalog_title : t.allAppliancesTitle)
                       : categories.find((c) => c.id === selectedCategory)?.name || t.filteredProductsTitle}
@@ -247,13 +247,13 @@ const MainAppContent: React.FC = () => {
 
                 {/* Sort dropdown */}
                 <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
-                  <div className="flex items-center gap-2 bg-slate-50 px-3 py-2.5 sm:py-2 rounded-xl border border-slate-200 shadow-2xs min-h-[42px] sm:min-h-0">
-                    <ArrowUpDown className="w-4 h-4 text-slate-500 shrink-0" />
-                    <span className="text-[13px] sm:text-xs text-slate-500 font-medium">{t.sortLabel}</span>
+                  <div className="flex items-center gap-2 bg-neutral-50 px-3 py-2.5 sm:py-2 rounded-xl border border-neutral-200 shadow-2xs min-h-[42px] sm:min-h-0">
+                    <ArrowUpDown className="w-4 h-4 text-neutral-600 shrink-0" />
+                    <span className="text-[13px] sm:text-xs text-neutral-600 font-medium">{t.sortLabel}</span>
                     <select
                       value={sortBy}
                       onChange={(e) => setSortBy(e.target.value)}
-                      className="text-[14px] sm:text-xs font-bold text-slate-800 bg-transparent focus:outline-none cursor-pointer"
+                      className="text-[14px] sm:text-xs font-bold text-neutral-950 bg-transparent focus:outline-none cursor-pointer"
                     >
                       <option value="featured">{t.sortFeatured}</option>
                       <option value="price_asc">{t.sortPriceAsc}</option>
@@ -279,7 +279,7 @@ const MainAppContent: React.FC = () => {
                   className={`px-3.5 sm:px-4 py-2 min-h-[38px] sm:min-h-0 text-[13px] sm:text-xs font-black rounded-full transition-all cursor-pointer ${
                     selectedCategory === 'all'
                       ? theme.pillActive
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
+                      : 'bg-neutral-100 text-neutral-900 hover:bg-black hover:text-white border border-neutral-200'
                   }`}
                 >
                   {t.allProducts}
@@ -309,7 +309,7 @@ const MainAppContent: React.FC = () => {
                         className={`inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2 min-h-[38px] sm:min-h-0 text-[13px] sm:text-xs font-black rounded-full transition-all cursor-pointer ${
                           isActive
                             ? theme.pillActive
-                            : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200'
+                            : 'bg-neutral-100 text-neutral-900 hover:bg-black hover:text-white border border-neutral-200'
                         }`}
                       >
                         <span>{main.name}</span>
@@ -337,7 +337,7 @@ const MainAppContent: React.FC = () => {
                             }}
                             className={`w-full px-3.5 py-2.5 sm:py-2 min-h-[42px] sm:min-h-0 text-left text-[14px] sm:text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                               isMainSelected
-                                ? 'bg-orange-50 text-orange-700 font-extrabold'
+                                ? 'bg-red-50 text-red-700 font-extrabold'
                                 : 'text-slate-800 hover:bg-slate-50 font-bold'
                             }`}
                           >
@@ -345,7 +345,7 @@ const MainAppContent: React.FC = () => {
                               {language === 'rw' ? `Byose muri ${main.name}` : `All ${main.name}`}
                             </span>
                             {isMainSelected && (
-                              <Check className="w-3.5 h-3.5 shrink-0 text-orange-600" />
+                              <Check className="w-3.5 h-3.5 shrink-0 text-red-600" />
                             )}
                           </button>
 
@@ -365,13 +365,13 @@ const MainAppContent: React.FC = () => {
                                 }}
                                 className={`w-full px-3.5 py-2.5 sm:py-2 min-h-[42px] sm:min-h-0 text-left text-[14px] sm:text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                                   isThisSubActive
-                                    ? 'bg-orange-50 text-orange-700 font-extrabold'
+                                    ? 'bg-red-50 text-red-700 font-extrabold'
                                     : 'text-slate-700 hover:bg-slate-50 font-medium'
                                 }`}
                               >
                                 <span className="truncate">{sub.name}</span>
                                 {isThisSubActive && (
-                                  <Check className="w-3.5 h-3.5 shrink-0 text-orange-600" />
+                                  <Check className="w-3.5 h-3.5 shrink-0 text-red-600" />
                                 )}
                               </button>
                             );
@@ -401,12 +401,12 @@ const MainAppContent: React.FC = () => {
                     </div>
                   )}
                   {searchQuery && (
-                    <div className="flex items-center gap-2 bg-orange-50 border border-orange-200 text-orange-900 px-3.5 py-1.5 rounded-lg text-xs w-fit">
+                    <div className="flex items-center gap-2 bg-red-50 border border-red-200 text-red-900 px-3.5 py-1.5 rounded-lg text-xs w-fit">
                       <span>{t.searchingFor} <strong>"{searchQuery}"</strong></span>
                       <button
                         type="button"
                         onClick={() => setSearchQuery('')}
-                        className="ml-2 font-bold text-orange-700 hover:text-orange-900 underline cursor-pointer"
+                        className="ml-2 font-bold text-red-700 hover:text-red-900 underline cursor-pointer"
                       >
                         {t.clearSearch}
                       </button>
@@ -450,7 +450,7 @@ const MainAppContent: React.FC = () => {
                           setSearchQuery('');
                           setSelectedCategory('all');
                         }}
-                        className="px-4 py-2 text-xs font-bold rounded-lg bg-orange-600 text-white hover:bg-orange-700 transition-colors cursor-pointer"
+                        className="px-4 py-2 text-xs font-bold rounded-lg bg-red-600 text-white hover:bg-red-700 transition-colors cursor-pointer"
                       >
                         {t.resetCatalog}
                       </button>
@@ -473,7 +473,7 @@ const MainAppContent: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setVisibleCount((prev) => prev + 24)}
-                        className="px-6 py-3 min-h-[46px] sm:min-h-0 sm:py-2.5 rounded-xl bg-slate-900 hover:bg-[#FF5000] text-white text-[14px] sm:text-sm font-bold shadow-sm transition-colors cursor-pointer"
+                        className="px-6 py-3 min-h-[46px] sm:min-h-0 sm:py-2.5 rounded-xl bg-slate-900 hover:bg-[#DC2626] text-white text-[14px] sm:text-sm font-bold shadow-sm transition-colors cursor-pointer"
                       >
                         Load More Products ({filteredProducts.length - visibleCount} remaining)
                       </button>

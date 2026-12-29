@@ -139,7 +139,7 @@ export const StepAddress: React.FC<StepAddressProps> = ({
           onClick={() => onChange({ addressTab: 'manual' })}
           className={`min-h-[44px] sm:min-h-0 py-2 px-2.5 sm:px-3 rounded-lg font-bold text-[13px] sm:text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
             form.addressTab === 'manual'
-              ? 'bg-white text-orange-700 shadow-xs border border-orange-200'
+              ? 'bg-white text-red-700 shadow-xs border border-red-200'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
@@ -151,7 +151,7 @@ export const StepAddress: React.FC<StepAddressProps> = ({
           onClick={() => onChange({ addressTab: 'map' })}
           className={`min-h-[44px] sm:min-h-0 py-2 px-2.5 sm:px-3 rounded-lg font-bold text-[13px] sm:text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
             form.addressTab === 'map'
-              ? 'bg-white text-orange-700 shadow-xs border border-orange-200'
+              ? 'bg-white text-red-700 shadow-xs border border-red-200'
               : 'text-slate-600 hover:text-slate-900'
           }`}
         >
@@ -171,7 +171,7 @@ export const StepAddress: React.FC<StepAddressProps> = ({
             value={form.fullName}
             onChange={(e) => onChange({ fullName: e.target.value })}
             placeholder="e.g. Jean Claude Habimana"
-            className="w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500"
+            className="w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-red-500"
           />
         </div>
 
@@ -193,7 +193,7 @@ export const StepAddress: React.FC<StepAddressProps> = ({
             className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 bg-white border rounded-xl text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none ${
               form.phone && !phoneCheck.valid
                 ? 'border-rose-400 focus:border-rose-500'
-                : 'border-slate-300 focus:border-orange-500'
+                : 'border-slate-300 focus:border-red-500'
             }`}
           />
           {form.phone ? (
@@ -228,7 +228,7 @@ export const StepAddress: React.FC<StepAddressProps> = ({
                 value={form.street}
                 onChange={(e) => onChange({ street: e.target.value })}
                 placeholder="e.g. KN 4 Ave, House 18"
-                className="w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500"
+                className="w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-red-500"
               />
             </div>
 
@@ -241,7 +241,7 @@ export const StepAddress: React.FC<StepAddressProps> = ({
                 value={form.landmark}
                 onChange={(e) => onChange({ landmark: e.target.value })}
                 placeholder="e.g. Near Kigali Heights / Simba"
-                className="w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500"
+                className="w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-red-500"
               />
             </div>
           </div>
@@ -269,7 +269,7 @@ export const StepAddress: React.FC<StepAddressProps> = ({
               <select
                 value={form.district}
                 onChange={(e) => handleDistrictChange(e.target.value)}
-                className="w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-xs text-slate-900 font-semibold focus:outline-none focus:border-orange-500 cursor-pointer"
+                className="w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-xs text-slate-900 font-semibold focus:outline-none focus:border-red-500 cursor-pointer"
               >
                 {DISTRICT_OPTIONS.map((d) => (
                   <option key={d} value={d}>
@@ -287,7 +287,7 @@ export const StepAddress: React.FC<StepAddressProps> = ({
               <select
                 value={form.sector}
                 onChange={(e) => handleSectorChange(e.target.value)}
-                className="w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-xs text-slate-900 font-semibold focus:outline-none focus:border-orange-500 cursor-pointer"
+                className="w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-xs text-slate-900 font-semibold focus:outline-none focus:border-red-500 cursor-pointer"
               >
                 {availableSectors.map((sec) => (
                   <option key={sec} value={sec}>
@@ -333,7 +333,7 @@ export const StepAddress: React.FC<StepAddressProps> = ({
                   value={form.street}
                   onChange={(e) => onChange({ street: e.target.value })}
                   placeholder="Auto-filled from map pin..."
-                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-base sm:text-xs text-slate-900 focus:outline-none focus:border-orange-500"
+                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-base sm:text-xs text-slate-900 focus:outline-none focus:border-red-500"
                 />
               </div>
               <div>
@@ -345,7 +345,7 @@ export const StepAddress: React.FC<StepAddressProps> = ({
                   value={form.landmark}
                   onChange={(e) => onChange({ landmark: e.target.value })}
                   placeholder="Auto-filled neighborhood..."
-                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-base sm:text-xs text-slate-900 focus:outline-none focus:border-orange-500"
+                  className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 bg-slate-50 border border-slate-300 rounded-lg text-base sm:text-xs text-slate-900 focus:outline-none focus:border-red-500"
                 />
               </div>
             </div>
@@ -428,7 +428,7 @@ export const StepAddress: React.FC<StepAddressProps> = ({
           type="button"
           disabled={!canAdvance}
           onClick={onNextToPayment}
-          className="w-full min-h-[48px] sm:min-h-0 py-3.5 sm:py-3 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-[15px] sm:text-xs flex items-center justify-center gap-2 transition-colors disabled:opacity-45 cursor-pointer shadow-sm"
+          className="w-full min-h-[48px] sm:min-h-0 py-3.5 sm:py-3 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-[15px] sm:text-xs flex items-center justify-center gap-2 transition-colors disabled:opacity-45 cursor-pointer shadow-sm"
         >
           <span>Continue to Step 2: Payment Method</span>
           <ArrowRight className="w-4 h-4 shrink-0" />

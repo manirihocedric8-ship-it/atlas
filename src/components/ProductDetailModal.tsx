@@ -136,7 +136,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
                       }}
                       className={`aspect-square rounded-lg overflow-hidden border bg-white p-1 transition-all cursor-pointer ${
                         activeImageIdx === idx
-                          ? 'border-orange-600 ring-2 ring-orange-200'
+                          ? 'border-red-600 ring-2 ring-red-200'
                           : 'border-slate-200 hover:border-slate-300'
                       }`}
                     >
@@ -154,7 +154,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
             {/* Proof Badges below image */}
             <div className="w-full grid grid-cols-1 min-[420px]:grid-cols-2 gap-3 mt-5 text-[13.5px] sm:text-xs text-slate-700 sm:text-slate-600">
               <div className="flex items-start gap-2.5 p-3.5 md:p-2.5 rounded-xl bg-white border border-slate-200 shadow-2xs min-w-0">
-                <ShieldCheck className="w-5 h-5 md:w-4 md:h-4 text-orange-600 shrink-0 mt-0.5 md:mt-0" />
+                <ShieldCheck className="w-5 h-5 md:w-4 md:h-4 text-red-600 shrink-0 mt-0.5 md:mt-0" />
                 <span className="font-semibold md:font-medium leading-snug break-words">{t.warrantyNotice}</span>
               </div>
               <div className="flex items-start gap-2.5 p-3.5 md:p-2.5 rounded-xl bg-white border border-slate-200 shadow-2xs min-w-0">
@@ -169,7 +169,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
             <div className="space-y-4 md:space-y-0">
               {/* Brand and SKU */}
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[13px] sm:text-xs text-slate-500 sm:text-slate-400 md:mb-1.5 min-w-0">
-                <span className="uppercase tracking-wider font-bold text-orange-600 break-words">{product.brand}</span>
+                <span className="uppercase tracking-wider font-bold text-red-600 break-words">{product.brand}</span>
                 <span className="font-mono text-slate-500 sm:text-slate-400 break-all">SKU: {product.sku}</span>
               </div>
 
@@ -190,16 +190,16 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
               </div>
 
               {/* Price Banner */}
-              <div className="p-4 sm:p-3.5 rounded-xl bg-orange-50/70 border border-orange-100 flex flex-wrap items-center justify-between gap-2 md:mb-4">
+              <div className="p-4 sm:p-3.5 rounded-xl bg-red-50/70 border border-red-100 flex flex-wrap items-center justify-between gap-2 md:mb-4">
                 <div className="min-w-0">
-                  <div className="text-[28px] sm:text-3xl font-black text-orange-600 font-mono tabular-nums leading-tight break-words">
+                  <div className="text-[28px] sm:text-3xl font-black text-red-600 font-mono tabular-nums leading-tight break-words">
                     {formatRWF(product.selling_price)}
                   </div>
                   <div className="text-[13px] sm:text-xs text-slate-500 sm:text-slate-400 line-through font-mono mt-1.5 break-words">
                     {t.regularPrice} {formatRWF(originalPrice)} ({t.save15})
                   </div>
                 </div>
-                <span className="text-[13px] sm:text-[11px] font-semibold text-orange-800 bg-orange-100 px-2.5 py-1 sm:px-2 sm:py-0.5 rounded shrink-0">
+                <span className="text-[13px] sm:text-[11px] font-semibold text-red-800 bg-red-100 px-2.5 py-1 sm:px-2 sm:py-0.5 rounded shrink-0">
                   {t.vatIncluded}
                 </span>
               </div>
@@ -273,7 +273,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
                     </>
                   ) : (
                     <>
-                      <ShoppingBag className="w-5 h-5 sm:w-4 sm:h-4 text-orange-400 shrink-0" />
+                      <ShoppingBag className="w-5 h-5 sm:w-4 sm:h-4 text-red-400 shrink-0" />
                       <span>{t.addToCart}</span>
                     </>
                   )}
@@ -283,7 +283,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
                   type="button"
                   disabled={isOutOfStock}
                   onClick={handleInstantBuy}
-                  className="w-full min-h-[48px] sm:min-h-0 py-3.5 sm:py-3 px-4 rounded-xl font-bold text-[15px] sm:text-xs text-white bg-orange-600 hover:bg-orange-700 transition-colors flex items-center justify-center gap-2 disabled:opacity-40 shadow-md cursor-pointer"
+                  className="w-full min-h-[48px] sm:min-h-0 py-3.5 sm:py-3 px-4 rounded-xl font-bold text-[15px] sm:text-xs text-white bg-red-600 hover:bg-red-700 transition-colors flex items-center justify-center gap-2 disabled:opacity-40 shadow-md cursor-pointer"
                 >
                   <span className="truncate">{t.buyNow} ({formatRWF(product.selling_price * quantity)})</span>
                 </button>

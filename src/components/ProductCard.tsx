@@ -16,7 +16,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onViewDetails
   return (
     <div
       onClick={() => onViewDetails(product)}
-      className="min-w-0 w-full group relative bg-white rounded-xl border border-slate-200 hover:border-[#FF5000] hover:shadow-xl transition-all duration-200 cursor-pointer flex flex-col justify-between overflow-hidden"
+      className="min-w-0 w-full group relative bg-white rounded-xl border border-slate-200 hover:border-[#DC2626] hover:shadow-xl transition-all duration-200 cursor-pointer flex flex-col justify-between overflow-hidden"
     >
       {/* 1. Image Stage with Atlas Store Badges */}
       <div className="relative aspect-square w-full bg-[#F9FAFB] overflow-hidden flex items-center justify-center p-2 sm:p-3 border-b border-slate-100">
@@ -45,7 +45,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onViewDetails
         <div className="min-w-0">
           {/* Brand & SKU Header */}
           <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] text-slate-500 sm:text-slate-400 uppercase font-semibold mb-1.5 sm:mb-1 min-w-0">
-            <span className="text-[#FF5000] break-words">{product.brand}</span>
+            <span className="text-[#DC2626] break-words">{product.brand}</span>
             <span className="font-mono text-[11px] sm:text-[10px] text-slate-500 sm:text-slate-400 break-all">{product.sku}</span>
           </div>
 
@@ -57,7 +57,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onViewDetails
           )}
 
           {/* Product Name */}
-          <h3 className="text-[14px] sm:text-sm font-bold text-slate-900 group-hover:text-[#FF5000] transition-colors line-clamp-2 leading-snug mb-1.5">
+          <h3 className="text-[14px] sm:text-sm font-bold text-slate-900 group-hover:text-[#DC2626] transition-colors line-clamp-2 leading-snug mb-1.5">
             {product.name}
           </h3>
         </div>
@@ -65,11 +65,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onViewDetails
         {/* 3. Price Only on Home Page (Cart & WhatsApp actions appear inside the small Product Detail modal view) */}
         <div className="pt-2 border-t border-slate-100 flex flex-wrap items-baseline justify-between gap-1.5 min-w-0">
           <div className="min-w-0">
-            <div className="text-[17px] sm:text-lg font-black text-[#FF5000] font-mono tabular-nums leading-tight break-words">
+            <div className="text-[17px] sm:text-lg font-black text-[#DC2626] font-mono tabular-nums leading-tight break-words">
               {formatRWF(product.selling_price)}
             </div>
           </div>
-          <span className="text-[12px] sm:text-[10px] font-semibold text-slate-500 sm:text-slate-400 group-hover:text-[#FF5000] transition-colors shrink-0">
+          <span className="text-[12px] sm:text-[10px] font-semibold text-slate-500 sm:text-slate-400 group-hover:text-[#DC2626] transition-colors shrink-0">
             {t.viewLabel}
           </span>
         </div>

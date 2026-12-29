@@ -97,13 +97,13 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
   };
 
   return (
-    <div className="min-h-screen bg-[#070D18] text-slate-100 flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-[#0D1524] border border-[#233554] rounded-2xl shadow-2xl p-6 sm:p-8 space-y-6">
+    <div className="min-h-screen bg-[#0A0A0A] text-slate-100 flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-[#111111] border border-[#2A2A2A] rounded-2xl shadow-2xl p-6 sm:p-8 space-y-6">
         <div className="flex items-center justify-between gap-2">
           <button
             type="button"
             onClick={onBackToStore}
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-white bg-[#142033] hover:bg-[#1E2E48] px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-300 hover:text-white bg-[#1A1A1A] hover:bg-[#262626] px-3 py-1.5 rounded-lg transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Back to Store</span>
@@ -127,7 +127,7 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
               </p>
             </div>
 
-            <div className="p-4 rounded-xl bg-[#080E1A] border border-rose-900/60 text-xs space-y-1.5">
+            <div className="p-4 rounded-xl bg-[#0A0A0A] border border-rose-900/60 text-xs space-y-1.5">
               <div className="flex items-center justify-between">
                 <span className="text-slate-400">Signed in as</span>
                 <span className="uppercase font-mono text-[10px] px-2 py-0.5 rounded bg-rose-950 text-rose-300 border border-rose-800 font-bold">
@@ -141,7 +141,7 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
               <button
                 type="button"
                 onClick={handleSignOut}
-                className="w-full py-2.5 px-4 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-2.5 px-4 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
               >
                 <LogOut className="w-4 h-4" />
                 <span>Sign Out &amp; Switch Account</span>
@@ -149,7 +149,7 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
               <button
                 type="button"
                 onClick={onBackToStore}
-                className="w-full py-2.5 px-4 rounded-xl bg-[#16233B] hover:bg-[#1E2E48] text-slate-200 font-semibold text-xs transition-colors cursor-pointer"
+                className="w-full py-2.5 px-4 rounded-xl bg-[#1C1C1C] hover:bg-[#262626] text-slate-200 font-semibold text-xs transition-colors cursor-pointer"
               >
                 Return to Atlas Storefront
               </button>
@@ -158,7 +158,7 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
         ) : (
           <div className="space-y-5">
             <div className="text-center space-y-2">
-              <div className="w-14 h-14 rounded-2xl bg-[#FF5000]/15 border border-[#FF5000]/30 text-[#FF5000] flex items-center justify-center mx-auto">
+              <div className="w-14 h-14 rounded-2xl bg-[#DC2626]/15 border border-[#DC2626]/30 text-[#DC2626] flex items-center justify-center mx-auto">
                 <ShieldCheck className="w-7 h-7" />
               </div>
               <h2 className="text-[22px] sm:text-xl font-extrabold text-white">
@@ -225,7 +225,7 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
                   type="button"
                   onClick={checkAuthStatus}
                   disabled={retrying}
-                  className="w-full py-2.5 px-4 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                  className="w-full py-2.5 px-4 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                 >
                   <RefreshCw className={`w-4 h-4 ${retrying ? 'animate-spin' : ''}`} />
                   <span>{retrying ? 'Checking Connection...' : 'Retry Connection'}</span>
@@ -247,7 +247,7 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
                       placeholder="wamamaye"
-                      className="w-full min-h-[44px] sm:min-h-0 pl-9 pr-3 py-2.5 bg-[#080E1A] border border-[#233554] rounded-xl text-base sm:text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
+                      className="w-full min-h-[44px] sm:min-h-0 pl-9 pr-3 py-2.5 bg-[#0A0A0A] border border-[#2A2A2A] rounded-xl text-base sm:text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#DC2626]"
                     />
                   </div>
                 </div>
@@ -266,7 +266,7 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder={isFirstRunSetup ? 'Choose your admin password' : 'Enter password'}
-                      className="w-full min-h-[44px] sm:min-h-0 pl-9 pr-11 sm:pr-10 py-2.5 bg-[#080E1A] border border-[#233554] rounded-xl text-base sm:text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#FF5000]"
+                      className="w-full min-h-[44px] sm:min-h-0 pl-9 pr-11 sm:pr-10 py-2.5 bg-[#0A0A0A] border border-[#2A2A2A] rounded-xl text-base sm:text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#DC2626]"
                     />
                     <button
                       type="button"
@@ -282,7 +282,7 @@ export const AdminGmailGate: React.FC<AdminGmailGateProps> = ({ onBackToStore })
                 <button
                   type="submit"
                   disabled={submitting || authStatus === null}
-                  className="w-full min-h-[48px] sm:min-h-0 py-3.5 sm:py-3 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-extrabold text-[15px] sm:text-xs transition-colors flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
+                  className="w-full min-h-[48px] sm:min-h-0 py-3.5 sm:py-3 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white font-extrabold text-[15px] sm:text-xs transition-colors flex items-center justify-center gap-2 shadow-md cursor-pointer disabled:opacity-50"
                 >
                   <KeyRound className="w-4 h-4" />
                   <span>

@@ -28,19 +28,19 @@ export const LiveCartNotificationToast: React.FC = () => {
 
   return (
     <div className="fixed bottom-5 right-5 z-50 max-w-sm w-full animate-in slide-in-from-bottom-5 fade-in duration-200">
-      <div className="bg-[#0F172A] border-2 border-[#FF5000] text-white p-4 rounded-2xl shadow-2xl space-y-3 relative overflow-hidden">
+      <div className="bg-[#0F172A] border-2 border-[#DC2626] text-white p-4 rounded-2xl shadow-2xl space-y-3 relative overflow-hidden">
         {/* Glow accent */}
-        <div className="absolute top-0 right-0 w-32 h-32 bg-[#FF5000]/10 rounded-full blur-2xl pointer-events-none" />
+        <div className="absolute top-0 right-0 w-32 h-32 bg-[#DC2626]/10 rounded-full blur-2xl pointer-events-none" />
 
         {/* Header */}
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-xl bg-[#FF5000] text-white flex items-center justify-center font-bold shadow-md animate-bounce">
+            <div className="w-8 h-8 rounded-xl bg-[#DC2626] text-white flex items-center justify-center font-bold shadow-md animate-bounce">
               <ShoppingCart className="w-4 h-4" />
             </div>
             <div>
               <div className="flex items-center gap-1.5">
-                <span className="text-[10px] font-black uppercase tracking-wider text-[#FF5000] bg-[#FF5000]/20 px-2 py-0.5 rounded-full border border-[#FF5000]/30">
+                <span className="text-[10px] font-black uppercase tracking-wider text-[#DC2626] bg-[#DC2626]/20 px-2 py-0.5 rounded-full border border-[#DC2626]/30">
                   Live Cart Alert
                 </span>
                 <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
@@ -75,7 +75,7 @@ export const LiveCartNotificationToast: React.FC = () => {
               {latestCartAlert.product.name}
             </div>
             <div className="flex items-center justify-between text-[11px] mt-0.5">
-              <span className="font-mono text-orange-400 font-bold">
+              <span className="font-mono text-red-400 font-bold">
                 {formatRWF(latestCartAlert.product.selling_price)}
               </span>
               <span className="text-slate-400 font-semibold">

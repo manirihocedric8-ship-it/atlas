@@ -105,12 +105,12 @@ export const StepSummary: React.FC<StepSummaryProps> = ({
         <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-1">
           <div className="flex items-center justify-between">
             <span className="font-extrabold text-slate-800 flex items-center gap-1">
-              <MapPin className="w-3.5 h-3.5 text-orange-600" /> Delivery Address
+              <MapPin className="w-3.5 h-3.5 text-red-600" /> Delivery Address
             </span>
             <button
               type="button"
               onClick={onBackToAddress}
-              className="text-[13px] sm:text-[11px] font-bold text-orange-600 hover:underline cursor-pointer shrink-0 py-1 px-1"
+              className="text-[13px] sm:text-[11px] font-bold text-red-600 hover:underline cursor-pointer shrink-0 py-1 px-1"
             >
               Edit
             </button>
@@ -127,13 +127,13 @@ export const StepSummary: React.FC<StepSummaryProps> = ({
         <div className="rounded-xl border border-slate-200 bg-white p-3 space-y-1 min-w-0">
           <div className="flex items-center justify-between gap-2">
             <span className="font-extrabold text-slate-800 flex items-center gap-1 min-w-0">
-              <CreditCard className="w-3.5 h-3.5 text-orange-600 shrink-0" /> Payment Method
+              <CreditCard className="w-3.5 h-3.5 text-red-600 shrink-0" /> Payment Method
             </span>
             {!delivery.isOutsideKigali && (
               <button
                 type="button"
                 onClick={onBackToPayment}
-                className="text-[13px] sm:text-[11px] font-bold text-orange-600 hover:underline cursor-pointer shrink-0 py-1 px-1"
+                className="text-[13px] sm:text-[11px] font-bold text-red-600 hover:underline cursor-pointer shrink-0 py-1 px-1"
               >
                 Edit
               </button>
@@ -242,10 +242,10 @@ export const StepSummary: React.FC<StepSummaryProps> = ({
         /* KIGALI AUTOMATIC DELIVERY BREAKDOWN */
         <>
           {/* Assigned Vehicle Banner */}
-          <div className="rounded-xl border border-orange-200 bg-orange-50/70 p-3.5 space-y-2">
+          <div className="rounded-xl border border-red-200 bg-red-50/70 p-3.5 space-y-2">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-orange-600 text-white flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-red-600 text-white flex items-center justify-center shrink-0">
                   {delivery.category === 'light' || delivery.category === 'medium' ? (
                     <Bike className="w-5 h-5" />
                   ) : (
@@ -253,7 +253,7 @@ export const StepSummary: React.FC<StepSummaryProps> = ({
                   )}
                 </div>
                 <div className="min-w-0">
-                  <div className="text-[11px] sm:text-[10px] font-extrabold uppercase tracking-wide text-orange-800">
+                  <div className="text-[11px] sm:text-[10px] font-extrabold uppercase tracking-wide text-red-800">
                     Assigned Delivery Vehicle · {delivery.category.replace('_', ' ')} ({delivery.totalWeightKg} kg)
                   </div>
                   <div className="font-extrabold text-[15px] sm:text-sm text-slate-900">
@@ -268,15 +268,15 @@ export const StepSummary: React.FC<StepSummaryProps> = ({
 
             {/* Split Shipment Plan (when combined weight > 100kg or heavy items mixed) */}
             {delivery.splitRequired && delivery.shipments.length > 1 && (
-              <div className="pt-2 border-t border-orange-200/80 space-y-1.5">
-                <div className="text-[13px] sm:text-[11px] font-extrabold text-orange-950 flex items-center gap-1">
+              <div className="pt-2 border-t border-red-200/80 space-y-1.5">
+                <div className="text-[13px] sm:text-[11px] font-extrabold text-red-950 flex items-center gap-1">
                   <Package className="w-3.5 h-3.5 shrink-0" />
                   <span>Multi-Shipment Safe Dispatch ({delivery.shipments.length} Vehicles):</span>
                 </div>
                 {delivery.shipments.map((sh) => (
                   <div
                     key={sh.shipmentIndex}
-                    className="bg-white rounded-lg border border-orange-200 px-2.5 py-2 sm:py-1.5 text-[13px] sm:text-[11px] flex flex-wrap items-center justify-between gap-2"
+                    className="bg-white rounded-lg border border-red-200 px-2.5 py-2 sm:py-1.5 text-[13px] sm:text-[11px] flex flex-wrap items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
                       <span className="font-bold text-slate-900">
@@ -310,7 +310,7 @@ export const StepSummary: React.FC<StepSummaryProps> = ({
             <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2.5">
               <div className="flex items-center justify-between">
                 <label className="font-extrabold text-slate-900 flex items-center gap-1.5">
-                  <Calendar className="w-4 h-4 text-orange-600" />
+                  <Calendar className="w-4 h-4 text-red-600" />
                   <span>
                     {needsDateSelection
                       ? 'Book Required Delivery Date (Very Heavy) *'
@@ -339,8 +339,8 @@ export const StepSummary: React.FC<StepSummaryProps> = ({
                         !slot.available
                           ? 'bg-slate-100 border-slate-200 text-slate-400 line-through cursor-not-allowed'
                           : selected
-                          ? 'bg-orange-600 border-orange-600 text-white font-bold shadow-xs cursor-pointer'
-                          : 'bg-white border-slate-300 text-slate-800 hover:border-orange-400 cursor-pointer'
+                          ? 'bg-red-600 border-red-600 text-white font-bold shadow-xs cursor-pointer'
+                          : 'bg-white border-slate-300 text-slate-800 hover:border-red-400 cursor-pointer'
                       }`}
                     >
                       <div className="text-[12px] sm:text-[10px] font-bold">{dayLabel}</div>
@@ -385,7 +385,7 @@ export const StepSummary: React.FC<StepSummaryProps> = ({
             </div>
             <div className="flex justify-between items-center text-base font-black text-slate-900 pt-2 border-t border-slate-200">
               <span>TOTAL TO PAY:</span>
-              <span className="font-mono text-orange-600">{formatRWF(totalToPay)}</span>
+              <span className="font-mono text-red-600">{formatRWF(totalToPay)}</span>
             </div>
           </div>
 
@@ -399,7 +399,7 @@ export const StepSummary: React.FC<StepSummaryProps> = ({
               value={form.notes}
               onChange={(e) => onChange({ notes: e.target.value })}
               placeholder="Gate color, floor number, call on arrival..."
-              className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 bg-white border border-slate-300 rounded-xl text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500"
+              className="w-full min-h-[44px] sm:min-h-0 px-3 py-2 bg-white border border-slate-300 rounded-xl text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-red-500"
             />
           </div>
 
@@ -418,7 +418,7 @@ export const StepSummary: React.FC<StepSummaryProps> = ({
               type="button"
               disabled={isSubmitting || dateMissing}
               onClick={() => onConfirmOrder(delivery, false)}
-              className="flex-1 py-3 min-h-[48px] sm:min-h-0 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-extrabold text-[14px] sm:text-xs flex items-center justify-center gap-2 disabled:opacity-45 cursor-pointer shadow-md"
+              className="flex-1 py-3 min-h-[48px] sm:min-h-0 rounded-xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-[14px] sm:text-xs flex items-center justify-center gap-2 disabled:opacity-45 cursor-pointer shadow-md"
             >
               {isSubmitting ? (
                 <>
@@ -441,7 +441,7 @@ export const StepSummary: React.FC<StepSummaryProps> = ({
               <span>Secure Payment</span>
             </div>
             <div className="p-2 sm:p-1.5 rounded-lg bg-slate-50 border border-slate-200 flex flex-row min-[360px]:flex-col items-center justify-center gap-1.5 min-[360px]:gap-0.5">
-              <Truck className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-orange-600 shrink-0" />
+              <Truck className="w-4 h-4 sm:w-3.5 sm:h-3.5 text-red-600 shrink-0" />
               <span>Fast Kigali Delivery</span>
             </div>
             <div className="p-2 sm:p-1.5 rounded-lg bg-slate-50 border border-slate-200 flex flex-row min-[360px]:flex-col items-center justify-center gap-1.5 min-[360px]:gap-0.5">

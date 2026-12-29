@@ -1,3 +1,7 @@
+export const DEFAULT_LOGO_URL = '/assets/aistudio/wamamaye__924203cf.jpeg';
+
+const LEGACY_DEFAULT_LOGO_SUBSTRING = 'image_6d7a2e61.jpg';
+
 /**
  * Resolves static asset paths safely across root domains (Netlify, Vercel, AI Studio)
  * and subpath hosting (GitHub Pages project sites like /atlasstore/).
@@ -31,4 +35,17 @@ export function resolveAssetUrl(rawUrl?: string | null): string {
   }
 
   return url;
+}
+
+/**
+ * Resolves the store logo URL, automatically upgrading empty or legacy default
+ * logo references to the current Lambert Wamamaye Shop logo while preserving
+ * any custom logo uploaded by the admin.
+ */
+export function resolveLogoUrl(rawUrl?: string | null): string {
+  const url = (rawUrl || '').trim();
+  if (!url || url.includes(LEGACY_DEFAULT_LOGO_SUBSTRING)) {
+    return resolveAssetUrl(DEFAULT_LOGO_URL);
+  }
+  return resolveAssetUrl(url);
 }

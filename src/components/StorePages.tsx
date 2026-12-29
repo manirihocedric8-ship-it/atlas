@@ -61,7 +61,7 @@ export const StorePages: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
           <button
             onClick={() => navigateToPage('home')}
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 sm:py-2 min-h-[42px] sm:min-h-0 rounded-xl bg-slate-900 hover:bg-[#FF5000] text-white text-[14px] sm:text-xs font-bold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 sm:py-2 min-h-[42px] sm:min-h-0 rounded-xl bg-slate-900 hover:bg-[#DC2626] text-white text-[14px] sm:text-xs font-bold transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4 sm:w-3.5 sm:h-3.5" />
             <span>{t.homePageLink}</span>
@@ -74,7 +74,7 @@ export const StorePages: React.FC = () => {
                 onClick={() => navigateToPage(tab.id)}
                 className={`px-3.5 sm:px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg text-[13px] sm:text-xs font-bold whitespace-nowrap transition-colors cursor-pointer ${
                   activePage === tab.id
-                    ? 'bg-[#FF5000] text-white shadow-xs'
+                    ? 'bg-[#DC2626] text-white shadow-xs'
                     : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                 }`}
               >
@@ -90,7 +90,7 @@ export const StorePages: React.FC = () => {
         <section className="py-14 bg-white border-b border-slate-200">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl mx-auto text-center mb-12 space-y-2">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-100 text-orange-800 text-xs font-extrabold uppercase tracking-wider">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-100 text-red-800 text-xs font-extrabold uppercase tracking-wider">
                 <span>{t.guaranteeLink}</span>
               </div>
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight">
@@ -103,7 +103,7 @@ export const StorePages: React.FC = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
               <div className="p-5 sm:p-6 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
-                <div className="w-12 h-12 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center font-bold">
+                <div className="w-12 h-12 rounded-xl bg-red-100 text-red-600 flex items-center justify-center font-bold">
                   <ShieldCheck className="w-6 h-6" />
                 </div>
                 <h3 className="font-extrabold text-slate-900 text-[16px] sm:text-sm">100% Genuine Brands</h3>
@@ -143,7 +143,7 @@ export const StorePages: React.FC = () => {
               </div>
             </div>
 
-            <div className="mt-10 p-6 rounded-2xl bg-[#FFF7ED] border border-orange-200 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div className="mt-10 p-6 rounded-2xl bg-[#FEF2F2] border border-red-200 flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="space-y-1 text-center sm:text-left">
                 <h3 className="text-sm font-extrabold text-slate-900">Ready to shop genuine appliances?</h3>
                 <p className="text-xs text-slate-600">
@@ -152,7 +152,7 @@ export const StorePages: React.FC = () => {
               </div>
               <button
                 onClick={() => navigateToPage('home')}
-                className="px-5 py-2.5 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-bold text-xs flex items-center gap-2 shrink-0 cursor-pointer shadow-sm"
+                className="px-5 py-2.5 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white font-bold text-xs flex items-center gap-2 shrink-0 cursor-pointer shadow-sm"
               >
                 <ShoppingBag className="w-4 h-4" />
                 <span>Browse All Products</span>
@@ -167,7 +167,7 @@ export const StorePages: React.FC = () => {
         <section className="py-14 bg-slate-50 border-b border-slate-200">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="max-w-2xl mx-auto text-center mb-12 space-y-2">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-100 text-orange-800 text-xs font-extrabold uppercase tracking-wider">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-red-100 text-red-800 text-xs font-extrabold uppercase tracking-wider">
                 <span>{t.feedbackLink}</span>
               </div>
               <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-slate-900 tracking-tight">
@@ -198,7 +198,7 @@ export const StorePages: React.FC = () => {
                   <div className="pt-4 border-t border-slate-100">
                     <div className="font-bold text-slate-900 text-[15px] sm:text-sm">{item.name}</div>
                     <div className="text-[13px] sm:text-[11px] text-slate-500 font-medium">{item.role}</div>
-                    <div className="text-[12px] sm:text-[10px] text-orange-600 font-semibold mt-0.5">
+                    <div className="text-[12px] sm:text-[10px] text-red-600 font-semibold mt-0.5">
                       {item.location}
                     </div>
                   </div>
@@ -208,7 +208,7 @@ export const StorePages: React.FC = () => {
 
             <div className="mt-10 p-6 rounded-2xl bg-white border border-slate-200 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-red-100 text-red-600 flex items-center justify-center shrink-0">
                   <MessageSquare className="w-5 h-5" />
                 </div>
                 <div>
@@ -218,7 +218,7 @@ export const StorePages: React.FC = () => {
               </div>
               <button
                 onClick={() => navigateToPage('contact')}
-                className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-[#FF5000] text-white font-bold text-xs flex items-center gap-2 shrink-0 cursor-pointer transition-colors"
+                className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-[#DC2626] text-white font-bold text-xs flex items-center gap-2 shrink-0 cursor-pointer transition-colors"
               >
                 <Phone className="w-3.5 h-3.5" />
                 <span>Send Us a Direct Message</span>

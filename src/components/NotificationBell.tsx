@@ -69,7 +69,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onOpenDashbo
         className={`relative p-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors ${isHidden ? 'hidden' : 'flex'} items-center justify-center cursor-pointer`}
         title="Admin Real-time Order & Cart Notifications"
       >
-        <Bell className="w-4 h-4 text-orange-400" />
+        <Bell className="w-4 h-4 text-red-400" />
         {totalUnread > 0 && (
           <span className="absolute -top-1 -right-1 px-1.5 py-0.5 min-w-[18px] text-[10px] font-extrabold bg-red-600 text-white rounded-full flex items-center justify-center animate-pulse shadow-sm">
             {totalUnread}
@@ -99,7 +99,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onOpenDashbo
                 {activeSubTab === 'cart' && unreadCartNotifCount > 0 && (
                   <button
                     onClick={markNotificationsRead}
-                    className="text-[10px] text-orange-400 hover:text-orange-300 font-semibold px-2 py-0.5 rounded bg-orange-950/60 cursor-pointer"
+                    className="text-[10px] text-red-400 hover:text-red-300 font-semibold px-2 py-0.5 rounded bg-red-950/60 cursor-pointer"
                   >
                     Mark read
                   </button>
@@ -137,14 +137,14 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onOpenDashbo
                 onClick={() => setActiveSubTab('cart')}
                 className={`py-2 px-3 flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
                   activeSubTab === 'cart'
-                    ? 'bg-white text-orange-700 border-b-2 border-orange-600'
+                    ? 'bg-white text-red-700 border-b-2 border-red-600'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
                 <ShoppingCart className="w-3.5 h-3.5" />
                 <span>Cart Alerts</span>
                 {unreadCartNotifCount > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full bg-orange-600 text-white text-[10px]">
+                  <span className="px-1.5 py-0.2 rounded-full bg-red-600 text-white text-[10px]">
                     {unreadCartNotifCount}
                   </span>
                 )}
@@ -243,7 +243,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onOpenDashbo
                           </span>
                           {ord.delivery_address && (
                             <span className="inline-flex items-center gap-1 truncate max-w-[180px]">
-                              <MapPin className="w-3 h-3 text-orange-500 shrink-0" />
+                              <MapPin className="w-3 h-3 text-red-500 shrink-0" />
                               {ord.delivery_address}
                             </span>
                           )}
@@ -257,7 +257,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onOpenDashbo
                                 setIsOpen(false);
                                 onOpenDashboard('tracker');
                               }}
-                              className="text-[11px] font-bold text-orange-600 hover:text-orange-700 cursor-pointer"
+                              className="text-[11px] font-bold text-red-600 hover:text-red-700 cursor-pointer"
                             >
                               Track in Admin →
                             </button>
@@ -288,15 +288,15 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onOpenDashbo
                   <div
                     key={notif.id}
                     className={`p-3.5 hover:bg-slate-50 transition-colors flex items-start gap-3 ${
-                      notif.is_read === 0 ? 'bg-orange-50/60' : 'bg-white'
+                      notif.is_read === 0 ? 'bg-red-50/60' : 'bg-white'
                     }`}
                   >
-                    <div className="w-8 h-8 rounded-xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0 mt-0.5">
+                    <div className="w-8 h-8 rounded-xl bg-red-100 text-red-600 flex items-center justify-center shrink-0 mt-0.5">
                       <ShoppingCart className="w-4 h-4" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-[10px] font-bold text-orange-700 uppercase tracking-wider">
+                        <span className="text-[10px] font-bold text-red-700 uppercase tracking-wider">
                           Product Added to Cart
                         </span>
                         <span className="text-[10px] text-slate-400 flex items-center gap-0.5">
@@ -313,7 +313,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onOpenDashbo
                         {notif.product_name}
                       </div>
                       <div className="flex items-center justify-between mt-1 text-[11px]">
-                        <span className="font-mono text-orange-600 font-bold">
+                        <span className="font-mono text-red-600 font-bold">
                           {formatRWF(notif.product_price)}
                         </span>
                         <span className="text-slate-500 font-medium">
@@ -350,7 +350,7 @@ export const NotificationBell: React.FC<NotificationBellProps> = ({ onOpenDashbo
                     setIsOpen(false);
                     onOpenDashboard(activeSubTab === 'orders' ? 'tracker' : 'overview');
                   }}
-                  className="text-xs font-bold text-orange-600 hover:text-orange-700 flex items-center justify-center gap-1 mx-auto cursor-pointer"
+                  className="text-xs font-bold text-red-600 hover:text-red-700 flex items-center justify-center gap-1 mx-auto cursor-pointer"
                 >
                   <span>
                     {activeSubTab === 'orders'

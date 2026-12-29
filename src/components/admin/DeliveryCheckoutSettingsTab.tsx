@@ -173,10 +173,10 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
   return (
     <div className="space-y-6 text-xs">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#1E2E48]">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#262626]">
         <div>
           <h3 className="text-base font-bold text-white flex items-center gap-2">
-            <Truck className="w-5 h-5 text-[#E5890A]" />
+            <Truck className="w-5 h-5 text-[#DC2626]" />
             <span>Kigali Delivery Calculator, Payments &amp; Verification Queue</span>
           </h3>
           <p className="text-xs text-slate-400 mt-0.5">
@@ -188,7 +188,7 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
           type="button"
           disabled={saving}
           onClick={handleSaveConfig}
-          className="px-4 py-2.5 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 font-extrabold flex items-center gap-2 cursor-pointer disabled:opacity-50 shrink-0"
+          className="px-4 py-2.5 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white font-extrabold flex items-center gap-2 cursor-pointer disabled:opacity-50 shrink-0"
         >
           <Save className="w-4 h-4" />
           <span>{saving ? 'Saving...' : 'Save Checkout Settings'}</span>
@@ -198,7 +198,7 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
       {/* SECTION A: LIVE VERIFICATION & QUOTE QUEUES */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* 1. Manual MoMo Verification Queue */}
-        <div className="p-4 rounded-2xl bg-[#0D1524] border border-amber-800/60 space-y-3">
+        <div className="p-4 rounded-2xl bg-[#111111] border border-amber-800/60 space-y-3">
           <div className="flex items-center justify-between">
             <h4 className="font-bold text-amber-300 flex items-center gap-1.5">
               <ShieldCheck className="w-4 h-4" />
@@ -210,10 +210,10 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
           ) : (
             <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
               {pendingVerificationOrders.map((ord) => (
-                <div key={ord.id} className="p-3 rounded-xl bg-[#080E1A] border border-[#1E2E48] space-y-2">
+                <div key={ord.id} className="p-3 rounded-xl bg-[#0A0A0A] border border-[#262626] space-y-2">
                   <div className="flex justify-between items-center">
                     <span className="font-mono font-bold text-white">{ord.order_number}</span>
-                    <span className="font-mono font-bold text-[#E5890A]">{formatRWF(ord.total_amount)}</span>
+                    <span className="font-mono font-bold text-[#DC2626]">{formatRWF(ord.total_amount)}</span>
                   </div>
                   <div className="text-[11px] text-slate-300">
                     {ord.full_name || ord.customer_name} · {ord.phone || ord.customer_phone}
@@ -271,7 +271,7 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
         </div>
 
         {/* 2. Cash on Delivery Pending Queue */}
-        <div className="p-4 rounded-2xl bg-[#0D1524] border border-sky-800/60 space-y-3">
+        <div className="p-4 rounded-2xl bg-[#111111] border border-sky-800/60 space-y-3">
           <h4 className="font-bold text-sky-300 flex items-center gap-1.5">
             <CreditCard className="w-4 h-4" />
             <span>Cash on Delivery Pending ({codPendingOrders.length})</span>
@@ -281,7 +281,7 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
           ) : (
             <div className="space-y-2.5 max-h-72 overflow-y-auto pr-1">
               {codPendingOrders.map((ord) => (
-                <div key={ord.id} className="p-3 rounded-xl bg-[#080E1A] border border-[#1E2E48] space-y-2">
+                <div key={ord.id} className="p-3 rounded-xl bg-[#0A0A0A] border border-[#262626] space-y-2">
                   <div className="flex justify-between items-center">
                     <span className="font-mono font-bold text-white">{ord.order_number}</span>
                     <span className="font-mono font-bold text-sky-300">{formatRWF(ord.total_amount)}</span>
@@ -309,7 +309,7 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
         </div>
 
         {/* 3. Outside Kigali WhatsApp Quote Queue */}
-        <div className="p-4 rounded-2xl bg-[#0D1524] border border-emerald-800/60 space-y-3">
+        <div className="p-4 rounded-2xl bg-[#111111] border border-emerald-800/60 space-y-3">
           <h4 className="font-bold text-emerald-300 flex items-center gap-1.5">
             <MessageCircle className="w-4 h-4" />
             <span>Outside-Kigali WhatsApp Quotes ({outsideWhatsappOrders.length})</span>
@@ -328,7 +328,7 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
                   amountRwf: ord.subtotal
                 });
                 return (
-                  <div key={ord.id} className="p-3 rounded-xl bg-[#080E1A] border border-[#1E2E48] space-y-2">
+                  <div key={ord.id} className="p-3 rounded-xl bg-[#0A0A0A] border border-[#262626] space-y-2">
                     <div className="flex justify-between items-center">
                       <span className="font-mono font-bold text-white">{ord.order_number}</span>
                       <span className="font-mono text-emerald-300">{formatRWF(ord.subtotal)} + fee</span>
@@ -341,7 +341,7 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
                         href={ord.maps_link}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-[10px] text-orange-400 hover:underline"
+                        className="inline-flex items-center gap-1 text-[10px] text-red-400 hover:underline"
                       >
                         <ExternalLink className="w-3 h-3" /> Open Customer Pin
                       </a>
@@ -354,13 +354,13 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
                           setQuoteFeeDrafts((p) => ({ ...p, [ord.id]: e.target.value }))
                         }
                         placeholder="Quoted Delivery RWF"
-                        className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#0D1524] border border-[#233554] text-white font-mono text-[11px]"
+                        className="flex-1 px-2.5 py-1.5 rounded-lg bg-[#111111] border border-[#2A2A2A] text-white font-mono text-[11px]"
                       />
                       <button
                         type="button"
                         disabled={processingOrderId === ord.id}
                         onClick={() => handleUpdateWhatsappQuote(ord, false)}
-                        className="px-2.5 py-1.5 rounded-lg bg-[#16233B] text-white font-bold text-[10px] cursor-pointer"
+                        className="px-2.5 py-1.5 rounded-lg bg-[#1C1C1C] text-white font-bold text-[10px] cursor-pointer"
                       >
                         Set Fee
                       </button>
@@ -391,9 +391,9 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
 
       {/* SECTION B: BASE FEES, COD TOGGLE & MOMO USSD */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-4">
+        <div className="p-5 rounded-2xl bg-[#111111] border border-[#262626] space-y-4">
           <h4 className="font-bold text-white flex items-center gap-2">
-            <MapPin className="w-4 h-4 text-[#E5890A]" />
+            <MapPin className="w-4 h-4 text-[#DC2626]" />
             <span>Kigali District Base Delivery Fees (RWF)</span>
           </h4>
           <div className="grid grid-cols-3 gap-3">
@@ -409,14 +409,14 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
                       baseFees: { ...prev.baseFees, [dist]: Math.max(0, Number(e.target.value) || 0) }
                     }))
                   }
-                  className="w-full px-3 py-2 rounded-xl bg-[#080E1A] border border-[#233554] text-white font-mono font-bold"
+                  className="w-full px-3 py-2 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A] text-white font-mono font-bold"
                 />
               </div>
             ))}
           </div>
 
-          <div className="pt-3 border-t border-[#1E2E48] space-y-3">
-            <label className="flex items-center justify-between p-3 rounded-xl bg-[#080E1A] border border-[#233554] cursor-pointer">
+          <div className="pt-3 border-t border-[#262626] space-y-3">
+            <label className="flex items-center justify-between p-3 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A] cursor-pointer">
               <div>
                 <div className="font-bold text-white">Allow Cash on Delivery (COD)</div>
                 <div className="text-[11px] text-slate-400">
@@ -438,7 +438,7 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
                   type="text"
                   value={config.manualMomoNumber}
                   onChange={(e) => setConfig((p) => ({ ...p, manualMomoNumber: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl bg-[#080E1A] border border-[#233554] text-white font-mono"
+                  className="w-full px-3 py-2 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A] text-white font-mono"
                 />
               </div>
               <div>
@@ -447,7 +447,7 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
                   type="text"
                   value={config.ussdPrefix}
                   onChange={(e) => setConfig((p) => ({ ...p, ussdPrefix: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl bg-[#080E1A] border border-[#233554] text-white font-mono"
+                  className="w-full px-3 py-2 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A] text-white font-mono"
                 />
               </div>
               <div>
@@ -456,7 +456,7 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
                   type="text"
                   value={config.whatsappNumber}
                   onChange={(e) => setConfig((p) => ({ ...p, whatsappNumber: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl bg-[#080E1A] border border-[#233554] text-white font-mono"
+                  className="w-full px-3 py-2 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A] text-white font-mono"
                 />
               </div>
             </div>
@@ -464,7 +464,7 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
         </div>
 
         {/* SECTION C: EDITABLE KIGALI LOCATION LISTS */}
-        <div className="p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-4">
+        <div className="p-5 rounded-2xl bg-[#111111] border border-[#262626] space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h4 className="font-bold text-white">Editable District &amp; Sector Lists</h4>
             <button
@@ -480,7 +480,7 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
                   }
                 }))
               }
-              className="text-[11px] text-[#E5890A] hover:underline cursor-pointer"
+              className="text-[11px] text-[#DC2626] hover:underline cursor-pointer"
             >
               Reset Default Kigali List
             </button>
@@ -494,8 +494,8 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
                 onClick={() => setSelectedLocDistrict(dist)}
                 className={`px-3 py-1.5 rounded-lg font-bold text-[11px] cursor-pointer ${
                   selectedLocDistrict === dist
-                    ? 'bg-[#E5890A] text-slate-950'
-                    : 'bg-[#080E1A] text-slate-300 border border-[#233554]'
+                    ? 'bg-[#DC2626] text-white'
+                    : 'bg-[#0A0A0A] text-slate-300 border border-[#2A2A2A]'
                 }`}
               >
                 {dist} ({(config.locations[dist] || []).length})
@@ -503,11 +503,11 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
             ))}
           </div>
 
-          <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-2 rounded-xl bg-[#080E1A] border border-[#1E2E48]">
+          <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-2 rounded-xl bg-[#0A0A0A] border border-[#262626]">
             {(config.locations[selectedLocDistrict] || []).map((sec) => (
               <span
                 key={sec}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#142033] text-slate-200 border border-[#233554]"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#1A1A1A] text-slate-200 border border-[#2A2A2A]"
               >
                 <span>{sec}</span>
                 <button
@@ -533,12 +533,12 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
                 }
               }}
               placeholder={`Add sector / town to ${selectedLocDistrict}...`}
-              className="flex-1 px-3 py-2 rounded-xl bg-[#080E1A] border border-[#233554] text-white"
+              className="flex-1 px-3 py-2 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A] text-white"
             />
             <button
               type="button"
               onClick={handleAddSector}
-              className="px-3.5 py-2 rounded-xl bg-[#16233B] hover:bg-[#1E2E48] text-white font-bold flex items-center gap-1 cursor-pointer"
+              className="px-3.5 py-2 rounded-xl bg-[#1C1C1C] hover:bg-[#262626] text-white font-bold flex items-center gap-1 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" /> Add
             </button>
@@ -548,7 +548,7 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
 
       {/* SECTION D: WEIGHT TIERS & DELIVERY CALENDAR DATES */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-3">
+        <div className="p-5 rounded-2xl bg-[#111111] border border-[#262626] space-y-3">
           <div className="flex items-center justify-between">
             <h4 className="font-bold text-white">Product Delivery Weight Tiers &amp; Vehicles</h4>
             <button
@@ -556,7 +556,7 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
               onClick={() =>
                 setConfig((p) => ({ ...p, tiers: DEFAULT_CHECKOUT_DELIVERY_CONFIG.tiers }))
               }
-              className="text-[11px] text-[#E5890A] hover:underline cursor-pointer"
+              className="text-[11px] text-[#DC2626] hover:underline cursor-pointer"
             >
               Reset Tiers
             </button>
@@ -567,10 +567,10 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
             return (
               <div
                 key={tierKey}
-                className="p-3 rounded-xl bg-[#080E1A] border border-[#1E2E48] grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-center"
+                className="p-3 rounded-xl bg-[#0A0A0A] border border-[#262626] grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-center"
               >
                 <div>
-                  <div className="font-extrabold uppercase text-[#E5890A] text-[11px]">
+                  <div className="font-extrabold uppercase text-[#DC2626] text-[11px]">
                     {tierKey.replace('_', ' ')}
                   </div>
                   {'maxWeightKg' in rule && rule.maxWeightKg !== undefined ? (
@@ -594,7 +594,7 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
                         }
                       }))
                     }
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-[#0D1524] border border-[#233554] text-white text-[11px]"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-[#111111] border border-[#2A2A2A] text-white text-[11px]"
                   />
                 </div>
 
@@ -615,7 +615,7 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
                         }
                       }))
                     }
-                    className="w-full px-2.5 py-1.5 rounded-lg bg-[#0D1524] border border-[#233554] text-white font-mono text-[11px]"
+                    className="w-full px-2.5 py-1.5 rounded-lg bg-[#111111] border border-[#2A2A2A] text-white font-mono text-[11px]"
                   />
                 </div>
               </div>
@@ -623,9 +623,9 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
           })}
         </div>
 
-        <div className="p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-4">
+        <div className="p-5 rounded-2xl bg-[#111111] border border-[#262626] space-y-4">
           <h4 className="font-bold text-white flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-[#E5890A]" />
+            <Calendar className="w-4 h-4 text-[#DC2626]" />
             <span>Heavy &amp; Very Heavy Delivery Dates Schedule</span>
           </h4>
 
@@ -639,7 +639,7 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
                 type="date"
                 value={newBlockedDate}
                 onChange={(e) => setNewBlockedDate(e.target.value)}
-                className="flex-1 px-3 py-2 rounded-xl bg-[#080E1A] border border-[#233554] text-white"
+                className="flex-1 px-3 py-2 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A] text-white"
               />
               <button
                 type="button"
@@ -681,7 +681,7 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
           </div>
 
           {/* Explicit Available Dates Allow-list (Optional) */}
-          <div className="space-y-2 pt-3 border-t border-[#1E2E48]">
+          <div className="space-y-2 pt-3 border-t border-[#262626]">
             <label className="block font-semibold text-emerald-300">
               Optional Open Delivery Dates Allow-list (Leave empty to allow all upcoming unblocked dates)
             </label>
@@ -690,7 +690,7 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
                 type="date"
                 value={newAvailDate}
                 onChange={(e) => setNewAvailDate(e.target.value)}
-                className="flex-1 px-3 py-2 rounded-xl bg-[#080E1A] border border-[#233554] text-white"
+                className="flex-1 px-3 py-2 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A] text-white"
               />
               <button
                 type="button"

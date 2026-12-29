@@ -30,7 +30,7 @@ export const CheckoutProgress: React.FC<CheckoutProgressProps> = ({
         <span className="text-[12px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500">
           3-Step Checkout · Kigali Delivery
         </span>
-        <span className="text-[12px] sm:text-[11px] font-mono font-bold text-orange-700 bg-orange-50 border border-orange-200 px-2 py-0.5 rounded-md shrink-0">
+        <span className="text-[12px] sm:text-[11px] font-mono font-bold text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded-md shrink-0">
           RWF (FRW)
         </span>
       </div>
@@ -50,7 +50,7 @@ export const CheckoutProgress: React.FC<CheckoutProgressProps> = ({
               onClick={() => isClickable && onSelectStep(s.step)}
               className={`flex flex-col sm:flex-row items-center sm:items-center justify-center sm:justify-start gap-1 sm:gap-2 p-2 rounded-xl border text-center sm:text-left transition-all min-w-0 ${
                 isActive
-                  ? 'border-orange-500 bg-orange-50 text-orange-900 shadow-2xs'
+                  ? 'border-red-500 bg-red-50 text-red-900 shadow-2xs'
                   : isCompleted
                   ? 'border-emerald-300 bg-emerald-50/70 text-emerald-900 hover:bg-emerald-50 cursor-pointer'
                   : isClickable
@@ -61,7 +61,7 @@ export const CheckoutProgress: React.FC<CheckoutProgressProps> = ({
               <div
                 className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-[11px] font-extrabold ${
                   isActive
-                    ? 'bg-orange-600 text-white'
+                    ? 'bg-red-600 text-white'
                     : isCompleted
                     ? 'bg-emerald-600 text-white'
                     : 'bg-slate-200 text-slate-600'

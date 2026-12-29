@@ -100,7 +100,7 @@ export const AddCategoryModal: React.FC<AddCategoryModalProps> = ({ isOpen, onCl
         {/* Header */}
         <div className="bg-slate-900 p-5 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-orange-600/20 border border-orange-500/40 text-orange-400 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-red-600/20 border border-red-500/40 text-red-400 flex items-center justify-center">
               <FolderPlus className="w-5 h-5" />
             </div>
             <div>
@@ -126,7 +126,7 @@ export const AddCategoryModal: React.FC<AddCategoryModalProps> = ({ isOpen, onCl
               <button
                 type="button"
                 onClick={() => setIsStaffModalOpen(true)}
-                className="px-3 py-1.5 rounded-lg bg-[#FF5000] text-white font-bold text-[11px] shrink-0 cursor-pointer"
+                className="px-3 py-1.5 rounded-lg bg-[#DC2626] text-white font-bold text-[11px] shrink-0 cursor-pointer"
               >
                 Gmail Sign In
               </button>
@@ -159,7 +159,7 @@ export const AddCategoryModal: React.FC<AddCategoryModalProps> = ({ isOpen, onCl
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label className="block text-slate-700 font-bold mb-1">
-                Category Name <span className="text-orange-600">*</span>
+                Category Name <span className="text-red-600">*</span>
               </label>
               <input
                 type="text"
@@ -167,7 +167,7 @@ export const AddCategoryModal: React.FC<AddCategoryModalProps> = ({ isOpen, onCl
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Solar & Power Backup, Cleaning & Laundry..."
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500 font-medium text-slate-900"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-red-500 font-medium text-slate-900"
               />
               {previewSlug && (
                 <div className="mt-1 text-[11px] text-slate-400 font-mono">
@@ -185,7 +185,7 @@ export const AddCategoryModal: React.FC<AddCategoryModalProps> = ({ isOpen, onCl
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Brief summary of products in this category..."
-                className="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500 text-slate-900"
+                className="w-full px-3.5 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-red-500 text-slate-900"
               />
             </div>
 
@@ -200,7 +200,7 @@ export const AddCategoryModal: React.FC<AddCategoryModalProps> = ({ isOpen, onCl
               <button
                 type="submit"
                 disabled={submitting || !authToken}
-                className="px-5 py-2.5 rounded-xl bg-[#FF5000] hover:bg-[#E04700] text-white font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer disabled:opacity-50"
+                className="px-5 py-2.5 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer disabled:opacity-50"
               >
                 <Plus className="w-4 h-4" />
                 <span>{submitting ? 'Saving...' : 'Save Category'}</span>
@@ -212,7 +212,7 @@ export const AddCategoryModal: React.FC<AddCategoryModalProps> = ({ isOpen, onCl
           <div className="pt-4 border-t border-slate-200 space-y-2.5">
             <div className="flex items-center justify-between">
               <h3 className="font-extrabold text-slate-800 flex items-center gap-1.5">
-                <Tag className="w-3.5 h-3.5 text-orange-600" />
+                <Tag className="w-3.5 h-3.5 text-red-600" />
                 <span>Existing Categories ({categories.length})</span>
               </h3>
               <span className="text-[11px] text-slate-400">Click pencil to rename</span>
@@ -227,13 +227,13 @@ export const AddCategoryModal: React.FC<AddCategoryModalProps> = ({ isOpen, onCl
                   return (
                     <div
                       key={c.id}
-                      className="p-3 rounded-xl bg-orange-50 border border-orange-300 space-y-2"
+                      className="p-3 rounded-xl bg-red-50 border border-red-300 space-y-2"
                     >
                       <input
                         type="text"
                         value={editName}
                         onChange={(e) => setEditName(e.target.value)}
-                        className="w-full px-2.5 py-1.5 rounded-lg border border-orange-300 bg-white font-bold text-slate-900"
+                        className="w-full px-2.5 py-1.5 rounded-lg border border-red-300 bg-white font-bold text-slate-900"
                         placeholder="Category name"
                       />
                       <input
@@ -255,7 +255,7 @@ export const AddCategoryModal: React.FC<AddCategoryModalProps> = ({ isOpen, onCl
                           type="button"
                           disabled={savingEdit}
                           onClick={() => handleSaveEdit(c.id)}
-                          className="px-3 py-1 rounded-lg bg-[#FF5000] text-white font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                          className="px-3 py-1 rounded-lg bg-[#DC2626] text-white font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
                         >
                           <Check className="w-3.5 h-3.5" />
                           <span>{savingEdit ? 'Saving...' : 'Save'}</span>

@@ -22,7 +22,7 @@ import {
   InventoryMovement, OverviewStats, AuditLog, Inquiry
 } from '../../types/index.ts';
 import { formatRWF, formatDate } from '../../utils/formatters.ts';
-import { resolveAssetUrl } from '../../utils/assetUrl.ts';
+import { resolveAssetUrl, resolveLogoUrl } from '../../utils/assetUrl.ts';
 import {
   fetchVisitorAnalyticsSummary,
   generateWhatsAppCartAlertUrl,
@@ -263,9 +263,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
 
   if (isAuthLoading) {
     return (
-      <div className="min-h-screen bg-[#070D18] text-slate-100 flex items-center justify-center p-4">
+      <div className="min-h-screen bg-[#0A0A0A] text-slate-100 flex items-center justify-center p-4">
         <div className="text-center space-y-3">
-          <RefreshCw className="w-6 h-6 text-[#FF5000] animate-spin mx-auto" />
+          <RefreshCw className="w-6 h-6 text-[#DC2626] animate-spin mx-auto" />
           <p className="text-xs font-semibold text-slate-300">Verifying your admin session...</p>
         </div>
       </div>
@@ -388,13 +388,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
   });
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-[#070D18] text-slate-100 flex flex-col">
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#0A0A0A] text-slate-100 flex flex-col">
       {/* Top Bar for Admin */}
-      <div className="bg-[#0B1320] border-b border-[#1E2E48] px-3 sm:px-6 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2">
+      <div className="bg-[#0A0A0A] border-b border-[#262626] px-3 sm:px-6 py-2.5 sm:py-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2 sm:gap-3 min-w-0">
           <button
             onClick={onBackToStore}
-            className="p-1.5 sm:px-2.5 rounded-lg bg-[#142033] hover:bg-[#1E2E48] text-slate-300 hover:text-white transition-colors flex items-center gap-1.5 text-xs font-semibold shrink-0"
+            className="p-1.5 sm:px-2.5 rounded-lg bg-[#1A1A1A] hover:bg-[#262626] text-slate-300 hover:text-white transition-colors flex items-center gap-1.5 text-xs font-semibold shrink-0"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Storefront</span>
@@ -402,12 +402,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
           <span className="text-slate-500 font-light hidden sm:inline">/</span>
           <span className="font-bold text-white text-xs sm:text-sm tracking-tight flex items-center gap-1.5 sm:gap-2 min-w-0 truncate">
             <img
-              src={resolveAssetUrl(settings.logo_url || '/assets/aistudio/image_6d7a2e61.jpg')}
-              alt={settings.logo_text || 'Atlas Store Ltd'}
-              className="w-6 h-6 rounded-md object-contain bg-white p-0.5 shrink-0"
+              src={resolveLogoUrl(settings.logo_url)}
+              alt={settings.logo_text || 'Lambert Wamamaye Shop'}
+              className="w-7 h-7 rounded-md object-contain bg-black border border-neutral-800 shrink-0"
             />
             <span className="truncate">Atlas Management</span>
-            <span className="text-[10px] sm:text-[11px] font-mono px-1.5 sm:px-2 py-0.5 rounded bg-[#E5890A]/10 text-[#E5890A] border border-[#E5890A]/30 font-bold uppercase shrink-0">
+            <span className="text-[10px] sm:text-[11px] font-mono px-1.5 sm:px-2 py-0.5 rounded bg-[#DC2626]/10 text-[#DC2626] border border-[#DC2626]/30 font-bold uppercase shrink-0">
               {currentUser?.role || 'admin'}
             </span>
           </span>
@@ -421,7 +421,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
 
           <button
             onClick={() => loadDashboardData()}
-            className="p-1.5 rounded-lg bg-[#142033] hover:bg-[#1E2E48] text-slate-300 hover:text-white transition-colors flex items-center gap-1"
+            className="p-1.5 rounded-lg bg-[#1A1A1A] hover:bg-[#262626] text-slate-300 hover:text-white transition-colors flex items-center gap-1"
             title="Refresh All Records"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
@@ -439,7 +439,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
             onClick={async () => {
               await logoutStaff();
             }}
-            className="px-2.5 py-1.5 rounded-lg bg-[#142033] hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 border border-[#233554] transition-colors flex items-center gap-1.5 cursor-pointer"
+            className="px-2.5 py-1.5 rounded-lg bg-[#1A1A1A] hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 border border-[#2A2A2A] transition-colors flex items-center gap-1.5 cursor-pointer"
             title="Sign Out"
           >
             <LogOut className="w-3.5 h-3.5" />
@@ -451,12 +451,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
       {/* Main Body with Sidebar Navigation */}
       <div className="flex-1 flex flex-col md:flex-row min-w-0 w-full">
         {/* Sidebar Nav */}
-        <div className="w-full md:w-64 bg-[#091120] border-b md:border-b-0 md:border-r border-[#1E2E48] p-2.5 sm:p-3 grid grid-cols-2 sm:grid-cols-3 md:flex md:flex-col gap-1.5 md:gap-1 shrink-0">
+        <div className="w-full md:w-64 bg-[#091120] border-b md:border-b-0 md:border-r border-[#262626] p-2.5 sm:p-3 grid grid-cols-2 sm:grid-cols-3 md:flex md:flex-col gap-1.5 md:gap-1 shrink-0">
 
           <button
             onClick={() => setActiveTab('products')}
             className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-              activeTab === 'products' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
+              activeTab === 'products' ? 'bg-[#DC2626] text-white shadow-sm' : 'text-slate-300 hover:bg-[#1F1F1F] hover:text-white'
             }`}
           >
             <div className="flex items-center gap-3">
@@ -475,7 +475,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
           <button
             onClick={() => setActiveTab('pos')}
             className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-              activeTab === 'pos' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
+              activeTab === 'pos' ? 'bg-[#DC2626] text-white shadow-sm' : 'text-slate-300 hover:bg-[#1F1F1F] hover:text-white'
             }`}
           >
             <ShoppingCart className="w-4 h-4" />
@@ -485,7 +485,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
           <button
             onClick={() => setActiveTab('tracker')}
             className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-              activeTab === 'tracker' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
+              activeTab === 'tracker' ? 'bg-[#DC2626] text-white shadow-sm' : 'text-slate-300 hover:bg-[#1F1F1F] hover:text-white'
             }`}
           >
             <div className="flex items-center gap-3">
@@ -510,7 +510,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
           <button
             onClick={() => setActiveTab('delivery')}
             className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-              activeTab === 'delivery' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
+              activeTab === 'delivery' ? 'bg-[#DC2626] text-white shadow-sm' : 'text-slate-300 hover:bg-[#1F1F1F] hover:text-white'
             }`}
           >
             <div className="flex items-center gap-3">
@@ -543,7 +543,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
           <button
             onClick={() => setActiveTab('settings')}
             className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-xs font-semibold transition-colors ${
-              activeTab === 'settings' ? 'bg-[#E5890A] text-slate-950 shadow-sm' : 'text-slate-300 hover:bg-[#121E33] hover:text-white'
+              activeTab === 'settings' ? 'bg-[#DC2626] text-white shadow-sm' : 'text-slate-300 hover:bg-[#1F1F1F] hover:text-white'
             }`}
           >
             <Palette className="w-4 h-4" />
@@ -554,7 +554,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
             <button
               type="button"
               onClick={() => setIsAddProductOpen(true)}
-              className="col-span-2 sm:col-span-3 md:col-span-1 md:mt-auto w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 shadow-sm transition-colors cursor-pointer"
+              className="col-span-2 sm:col-span-3 md:col-span-1 md:mt-auto w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-xs font-bold bg-[#DC2626] hover:bg-[#B91C1C] text-white shadow-sm transition-colors cursor-pointer"
             >
               <Upload className="w-4 h-4" />
               <span>Upload Product</span>
@@ -589,7 +589,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
 
           {/* TAB 1: OVERVIEW & ANALYTICS */}
           {activeTab === 'overview' && !stats && (
-            <div className="p-8 rounded-2xl bg-[#0D1524] border border-[#1E2E48] text-center text-xs text-slate-400">
+            <div className="p-8 rounded-2xl bg-[#111111] border border-[#262626] text-center text-xs text-slate-400">
               Loading Admin overview & analytics...
             </div>
           )}
@@ -598,7 +598,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
             <div className="space-y-6">
               {/* Stat Cards Grid */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-2">
+                <div className="p-5 rounded-2xl bg-[#111111] border border-[#262626] space-y-2">
                   <div className="text-xs text-slate-400 uppercase tracking-wider font-medium">Total Sales Revenue</div>
                   <div className="text-2xl font-extrabold text-white font-mono tabular-nums">
                     {formatRWF(stats.revenue)}
@@ -608,7 +608,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                   </div>
                 </div>
 
-                <div className="p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-2">
+                <div className="p-5 rounded-2xl bg-[#111111] border border-[#262626] space-y-2">
                   <div className="text-xs text-slate-400 uppercase tracking-wider font-medium">Est. Gross Profit</div>
                   <div className="text-2xl font-extrabold text-emerald-400 font-mono tabular-nums">
                     {formatRWF(stats.gross_profit)}
@@ -618,9 +618,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                   </div>
                 </div>
 
-                <div className="p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-2">
+                <div className="p-5 rounded-2xl bg-[#111111] border border-[#262626] space-y-2">
                   <div className="text-xs text-slate-400 uppercase tracking-wider font-medium">Warehouse Inventory Value</div>
-                  <div className="text-2xl font-extrabold text-[#E5890A] font-mono tabular-nums">
+                  <div className="text-2xl font-extrabold text-[#DC2626] font-mono tabular-nums">
                     {formatRWF(stats.inventory_asset_value)}
                   </div>
                   <div className="text-[11px] text-slate-400">
@@ -628,7 +628,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                   </div>
                 </div>
 
-                <div className="p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-2">
+                <div className="p-5 rounded-2xl bg-[#111111] border border-[#262626] space-y-2">
                   <div className="text-xs text-slate-400 uppercase tracking-wider font-medium">Supplier Balance Owed</div>
                   <div className="text-2xl font-extrabold text-rose-400 font-mono tabular-nums">
                     {formatRWF(stats.total_supplier_owed)}
@@ -642,15 +642,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
               {/* Low Stock Alerts + Recent Orders Split */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 {/* Low Stock Watch */}
-                <div className="lg:col-span-5 p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-4">
-                  <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+                <div className="lg:col-span-5 p-5 rounded-2xl bg-[#111111] border border-[#262626] space-y-4">
+                  <div className="flex items-center justify-between pb-3 border-b border-[#262626]">
                     <h3 className="text-sm font-bold text-white flex items-center gap-2">
                       <AlertTriangle className="w-4 h-4 text-amber-400" />
                       <span>Low Stock Alert ({stats.low_stock_products.length})</span>
                     </h3>
                     <button
                       onClick={() => setActiveTab('products')}
-                      className="text-xs text-[#E5890A] hover:underline"
+                      className="text-xs text-[#DC2626] hover:underline"
                     >
                       Manage All →
                     </button>
@@ -663,7 +663,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                   ) : (
                     <div className="space-y-3">
                       {stats.low_stock_products.map((p) => (
-                        <div key={p.id} className="p-3 rounded-xl bg-[#080E1A] border border-[#19273D] flex items-center justify-between text-xs">
+                        <div key={p.id} className="p-3 rounded-xl bg-[#0A0A0A] border border-[#19273D] flex items-center justify-between text-xs">
                           <div>
                             <div className="font-semibold text-white">{p.name}</div>
                             <div className="text-[11px] text-slate-400 font-mono">SKU: {p.sku}</div>
@@ -681,15 +681,15 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                 </div>
 
                 {/* Recent Sales Stream */}
-                <div className="lg:col-span-7 p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-4">
-                  <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+                <div className="lg:col-span-7 p-5 rounded-2xl bg-[#111111] border border-[#262626] space-y-4">
+                  <div className="flex items-center justify-between pb-3 border-b border-[#262626]">
                     <h3 className="text-sm font-bold text-white flex items-center gap-2">
                       <ShoppingCart className="w-4 h-4 text-emerald-400" />
                       <span>Recent Sales Transactions</span>
                     </h3>
                     <button
                       onClick={() => setActiveTab('orders')}
-                      className="text-xs text-[#E5890A] hover:underline"
+                      className="text-xs text-[#DC2626] hover:underline"
                     >
                       View All Orders →
                     </button>
@@ -697,7 +697,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
 
                   <div className="space-y-2">
                     {stats.recent_sales.map((order) => (
-                      <div key={order.id} className="p-3 rounded-xl bg-[#080E1A] border border-[#19273D] flex items-center justify-between text-xs">
+                      <div key={order.id} className="p-3 rounded-xl bg-[#0A0A0A] border border-[#19273D] flex items-center justify-between text-xs">
                         <div>
                           <div className="flex items-center gap-2">
                             <span className="font-mono font-bold text-white">{order.order_number}</span>
@@ -709,7 +709,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                         </div>
 
                         <div className="flex items-center gap-3">
-                          <span className="font-mono font-bold text-[#E5890A]">
+                          <span className="font-mono font-bold text-[#DC2626]">
                             {formatRWF(order.total_amount)}
                           </span>
                           <button
@@ -717,7 +717,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                               const localOrd = ordersList.find((o) => o.id === order.id) || (await getSupabaseOrderById(order.id));
                               if (localOrd) setCompletedOrder(localOrd);
                             }}
-                            className="p-1 rounded bg-[#16233B] hover:bg-[#1E2E48] text-slate-300 hover:text-white"
+                            className="p-1 rounded bg-[#1C1C1C] hover:bg-[#262626] text-slate-300 hover:text-white"
                             title="Print / View Receipt"
                           >
                             <Printer className="w-3.5 h-3.5" />
@@ -729,8 +729,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                 </div>
 
                 {/* Real-time Website Traffic & Visitors Card */}
-                <div className="lg:col-span-12 p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-4">
-                  <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+                <div className="lg:col-span-12 p-5 rounded-2xl bg-[#111111] border border-[#262626] space-y-4">
+                  <div className="flex items-center justify-between pb-3 border-b border-[#262626]">
                     <div className="flex items-center gap-2">
                       <div className="w-8 h-8 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold">
                         <Eye className="w-4 h-4" />
@@ -745,14 +745,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                     </div>
                     <button
                       onClick={() => setActiveTab('visitors')}
-                      className="text-xs font-bold text-[#E5890A] hover:underline flex items-center gap-1 cursor-pointer"
+                      className="text-xs font-bold text-[#DC2626] hover:underline flex items-center gap-1 cursor-pointer"
                     >
                       <span>Full Traffic Analytics & Visitor Rates →</span>
                     </button>
                   </div>
 
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <div className="p-3.5 rounded-xl bg-[#080E1A] border border-[#19273D]">
+                    <div className="p-3.5 rounded-xl bg-[#0A0A0A] border border-[#19273D]">
                       <span className="text-[11px] text-slate-400 block font-medium">Today's Visitors</span>
                       <span className="text-2xl font-black text-white font-mono mt-0.5 block">
                         {visitorStats?.today_visitors ?? 0}
@@ -760,7 +760,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                       <span className="text-[10px] text-emerald-400 font-semibold">Unique shoppers</span>
                     </div>
 
-                    <div className="p-3.5 rounded-xl bg-[#080E1A] border border-[#19273D]">
+                    <div className="p-3.5 rounded-xl bg-[#0A0A0A] border border-[#19273D]">
                       <span className="text-[11px] text-slate-400 block font-medium">Active Right Now</span>
                       <div className="flex items-center gap-1.5 mt-0.5">
                         <span className="text-2xl font-black text-emerald-400 font-mono">
@@ -771,7 +771,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                       <span className="text-[10px] text-slate-400">Browsing online</span>
                     </div>
 
-                    <div className="p-3.5 rounded-xl bg-[#080E1A] border border-[#19273D]">
+                    <div className="p-3.5 rounded-xl bg-[#0A0A0A] border border-[#19273D]">
                       <span className="text-[11px] text-slate-400 block font-medium">Today's Page Views</span>
                       <span className="text-2xl font-black text-sky-400 font-mono mt-0.5 block">
                         {visitorStats?.today_views ?? 0}
@@ -779,9 +779,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                       <span className="text-[10px] text-slate-400">Catalog clicks</span>
                     </div>
 
-                    <div className="p-3.5 rounded-xl bg-[#080E1A] border border-[#19273D]">
+                    <div className="p-3.5 rounded-xl bg-[#0A0A0A] border border-[#19273D]">
                       <span className="text-[11px] text-slate-400 block font-medium">All-Time Total Views</span>
-                      <span className="text-2xl font-black text-[#E5890A] font-mono mt-0.5 block">
+                      <span className="text-2xl font-black text-[#DC2626] font-mono mt-0.5 block">
                         {visitorStats?.total_views ?? 0}
                       </span>
                       <span className="text-[10px] text-slate-400">{visitorStats?.unique_visitors ?? 0} distinct people</span>
@@ -790,10 +790,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                 </div>
 
                 {/* Real-time Customer Add-to-Cart Activity Stream with WhatsApp Alerts */}
-                <div className="lg:col-span-12 p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-4">
-                  <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+                <div className="lg:col-span-12 p-5 rounded-2xl bg-[#111111] border border-[#262626] space-y-4">
+                  <div className="flex items-center justify-between pb-3 border-b border-[#262626]">
                     <div className="flex items-center gap-2">
-                      <div className="w-8 h-8 rounded-lg bg-orange-500/20 text-orange-400 flex items-center justify-center font-bold">
+                      <div className="w-8 h-8 rounded-lg bg-red-500/20 text-red-400 flex items-center justify-center font-bold">
                         <ShoppingCart className="w-4 h-4" />
                       </div>
                       <div>
@@ -842,18 +842,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                           key={n.id}
                           className={`p-3 rounded-xl border flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs transition-colors ${
                             n.is_read === 0
-                              ? 'bg-orange-950/20 border-orange-800/60 text-white'
-                              : 'bg-[#080E1A] border-[#19273D] text-slate-300'
+                              ? 'bg-red-950/20 border-red-800/60 text-white'
+                              : 'bg-[#0A0A0A] border-[#19273D] text-slate-300'
                           }`}
                         >
                           <div className="flex items-center gap-3">
-                            <div className="w-9 h-9 rounded-xl bg-[#14233D] text-orange-400 flex items-center justify-center shrink-0 font-bold border border-slate-700">
+                            <div className="w-9 h-9 rounded-xl bg-[#14233D] text-red-400 flex items-center justify-center shrink-0 font-bold border border-slate-700">
                               <ShoppingCart className="w-4 h-4" />
                             </div>
                             <div>
                               <div className="font-bold text-white text-xs flex items-center gap-2">
                                 <span>{n.product_name}</span>
-                                <span className="text-[10px] text-orange-400 font-mono font-semibold">({formatRWF(n.product_price)})</span>
+                                <span className="text-[10px] text-red-400 font-mono font-semibold">({formatRWF(n.product_price)})</span>
                               </div>
                               <div className="text-[11px] text-slate-400 flex items-center gap-2 mt-0.5">
                                 <span>Qty: <strong>{n.quantity}</strong></span>
@@ -897,7 +897,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
           {activeTab === 'visitors' && (
             <div className="space-y-6">
               {/* Header Bar */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-[#0D1524] border border-[#1E2E48]">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-2xl bg-[#111111] border border-[#262626]">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold">
                     <Eye className="w-5 h-5" />
@@ -920,9 +920,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                   <button
                     onClick={loadVisitorStats}
                     disabled={visitorLoading}
-                    className="px-3 py-1.5 rounded-xl bg-[#16233B] hover:bg-[#1E2E48] text-slate-200 text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    className="px-3 py-1.5 rounded-xl bg-[#1C1C1C] hover:bg-[#262626] text-slate-200 text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
-                    <RefreshCw className={`w-3.5 h-3.5 ${visitorLoading ? 'animate-spin text-orange-400' : ''}`} />
+                    <RefreshCw className={`w-3.5 h-3.5 ${visitorLoading ? 'animate-spin text-red-400' : ''}`} />
                     <span>{visitorLoading ? 'Refreshing...' : 'Refresh Traffic'}</span>
                   </button>
                   <a
@@ -939,7 +939,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
 
               {/* 4 Main KPI Cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-2">
+                <div className="p-5 rounded-2xl bg-[#111111] border border-[#262626] space-y-2">
                   <div className="flex items-center justify-between text-xs text-slate-400 uppercase tracking-wider font-semibold">
                     <span>Total Page Views</span>
                     <Globe className="w-4 h-4 text-sky-400" />
@@ -953,12 +953,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                   </div>
                 </div>
 
-                <div className="p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-2">
+                <div className="p-5 rounded-2xl bg-[#111111] border border-[#262626] space-y-2">
                   <div className="flex items-center justify-between text-xs text-slate-400 uppercase tracking-wider font-semibold">
                     <span>Unique People Visited</span>
-                    <Users className="w-4 h-4 text-[#E5890A]" />
+                    <Users className="w-4 h-4 text-[#DC2626]" />
                   </div>
-                  <div className="text-3xl font-extrabold text-[#E5890A] font-mono tabular-nums">
+                  <div className="text-3xl font-extrabold text-[#DC2626] font-mono tabular-nums">
                     {visitorStats?.unique_visitors ?? 0}
                   </div>
                   <div className="text-xs text-slate-400">
@@ -966,7 +966,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                   </div>
                 </div>
 
-                <div className="p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-2">
+                <div className="p-5 rounded-2xl bg-[#111111] border border-[#262626] space-y-2">
                   <div className="flex items-center justify-between text-xs text-slate-400 uppercase tracking-wider font-semibold">
                     <span>Today's Visitors</span>
                     <Clock className="w-4 h-4 text-emerald-400" />
@@ -979,7 +979,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                   </div>
                 </div>
 
-                <div className="p-5 rounded-2xl bg-[#0D1524] border border-emerald-900/60 bg-gradient-to-br from-[#0D1524] to-[#0A1A1E] space-y-2">
+                <div className="p-5 rounded-2xl bg-[#111111] border border-emerald-900/60 bg-gradient-to-br from-[#111111] to-[#0A1A1E] space-y-2">
                   <div className="flex items-center justify-between text-xs text-emerald-400 uppercase tracking-wider font-bold">
                     <span>Active on Site Now</span>
                     <Activity className="w-4 h-4 text-emerald-400 animate-pulse" />
@@ -999,18 +999,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
               </div>
 
               {/* Hourly Visitor Rate Chart for Today */}
-              <div className="p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-4">
-                <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+              <div className="p-5 rounded-2xl bg-[#111111] border border-[#262626] space-y-4">
+                <div className="flex items-center justify-between pb-3 border-b border-[#262626]">
                   <div>
                     <h3 className="text-sm font-bold text-white flex items-center gap-2">
-                      <Activity className="w-4 h-4 text-[#E5890A]" />
+                      <Activity className="w-4 h-4 text-[#DC2626]" />
                       <span>Today's Hourly Visitor Rate (Kigali Time)</span>
                     </h3>
                     <p className="text-[11px] text-slate-400">Viewing rate hour by hour from 00:00 to 23:00</p>
                   </div>
                   <div className="flex items-center gap-3 text-xs text-slate-400">
                     <span className="flex items-center gap-1.5">
-                      <span className="w-3 h-3 rounded-xs bg-[#FF5000]" />
+                      <span className="w-3 h-3 rounded-xs bg-[#DC2626]" />
                       <span>Page Views</span>
                     </span>
                     <span className="flex items-center gap-1.5">
@@ -1022,7 +1022,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
 
                 {/* 24-hour Bar Chart */}
                 <div className="pt-2">
-                  <div className="grid grid-cols-12 sm:grid-cols-24 gap-1 items-end h-40 pb-2 border-b border-[#1E2E48]">
+                  <div className="grid grid-cols-12 sm:grid-cols-24 gap-1 items-end h-40 pb-2 border-b border-[#262626]">
                     {(visitorStats?.hourly_today || []).map((h, idx) => {
                       const maxViews = Math.max(1, ...(visitorStats?.hourly_today.map(item => item.views) || [1]));
                       const heightPercent = Math.min(100, Math.max(8, (h.views / maxViews) * 100));
@@ -1040,9 +1040,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                             style={{ height: `${heightPercent}%` }}
                             className={`w-full rounded-t transition-all ${
                               isPeak
-                                ? 'bg-gradient-to-t from-orange-600 to-[#FF5000] shadow-sm shadow-orange-500/50'
+                                ? 'bg-gradient-to-t from-red-600 to-[#DC2626] shadow-sm shadow-red-500/50'
                                 : h.views > 0
-                                ? 'bg-[#FF5000]/70 group-hover:bg-[#FF5000]'
+                                ? 'bg-[#DC2626]/70 group-hover:bg-[#DC2626]'
                                 : 'bg-slate-800/40'
                             }`}
                           />
@@ -1065,8 +1065,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
               {/* 2 Columns: Top Viewed Pages + Recent Visitors Stream */}
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 {/* Top Viewed Pages */}
-                <div className="lg:col-span-5 p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-4">
-                  <div className="pb-3 border-b border-[#1E2E48]">
+                <div className="lg:col-span-5 p-5 rounded-2xl bg-[#111111] border border-[#262626] space-y-4">
+                  <div className="pb-3 border-b border-[#262626]">
                     <h3 className="text-sm font-bold text-white flex items-center gap-2">
                       <TrendingUp className="w-4 h-4 text-emerald-400" />
                       <span>Most Viewed Pages & Products</span>
@@ -1080,18 +1080,18 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                       const percent = Math.round((page.views / totalViews) * 100);
 
                       return (
-                        <div key={idx} className="p-3 rounded-xl bg-[#080E1A] border border-[#19273D] space-y-1.5">
+                        <div key={idx} className="p-3 rounded-xl bg-[#0A0A0A] border border-[#19273D] space-y-1.5">
                           <div className="flex items-center justify-between text-xs">
                             <span className="font-bold text-white truncate max-w-[200px]" title={page.page_title}>
                               {page.page_title || page.page_url}
                             </span>
-                            <span className="font-mono text-orange-400 font-bold shrink-0">
+                            <span className="font-mono text-red-400 font-bold shrink-0">
                               {page.views} views
                             </span>
                           </div>
                           <div className="w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
                             <div
-                              className="bg-[#FF5000] h-full rounded-full transition-all"
+                              className="bg-[#DC2626] h-full rounded-full transition-all"
                               style={{ width: `${Math.max(8, percent)}%` }}
                             />
                           </div>
@@ -1106,8 +1106,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                 </div>
 
                 {/* Recent Visitor Stream */}
-                <div className="lg:col-span-7 p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-4">
-                  <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+                <div className="lg:col-span-7 p-5 rounded-2xl bg-[#111111] border border-[#262626] space-y-4">
+                  <div className="flex items-center justify-between pb-3 border-b border-[#262626]">
                     <div>
                       <h3 className="text-sm font-bold text-white flex items-center gap-2">
                         <Users className="w-4 h-4 text-sky-400" />
@@ -1124,12 +1124,12 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                     {(visitorStats?.recent_views || []).slice(0, 15).map((view) => (
                       <div
                         key={view.id}
-                        className="p-3 rounded-xl bg-[#080E1A] border border-[#19273D] flex items-center justify-between text-xs hover:border-[#2C4164] transition-colors"
+                        className="p-3 rounded-xl bg-[#0A0A0A] border border-[#19273D] flex items-center justify-between text-xs hover:border-[#2C4164] transition-colors"
                       >
                         <div className="flex items-center gap-3">
                           <div className="w-8 h-8 rounded-lg bg-slate-800 text-slate-300 flex items-center justify-center shrink-0">
                             {view.device_type === 'mobile' ? (
-                              <Smartphone className="w-4 h-4 text-orange-400" />
+                              <Smartphone className="w-4 h-4 text-red-400" />
                             ) : (
                               <Monitor className="w-4 h-4 text-sky-400" />
                             )}
@@ -1209,13 +1209,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                     <span className="text-slate-400 font-medium block">Web Audio Chime</span>
                     <div className="flex items-center justify-between">
                       <span className="font-bold text-white flex items-center gap-1.5">
-                        <Volume2 className="w-4 h-4 text-orange-400" />
+                        <Volume2 className="w-4 h-4 text-red-400" />
                         <span>Enabled (Web Audio API)</span>
                       </span>
                       <button
                         type="button"
                         onClick={playCartAlertChime}
-                        className="px-2 py-1 rounded bg-[#162947] hover:bg-[#203D6A] text-orange-400 font-bold text-[10px] transition-colors cursor-pointer"
+                        className="px-2 py-1 rounded bg-[#162947] hover:bg-[#203D6A] text-red-400 font-bold text-[10px] transition-colors cursor-pointer"
                       >
                         Play Chime
                       </button>
@@ -1253,14 +1253,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                       value={searchProd}
                       onChange={(e) => setSearchProd(e.target.value)}
                       placeholder="Search by name, SKU, or brand..."
-                      className="w-full pl-9 pr-3 py-2 bg-[#0F1A2C] border border-[#233554] rounded-xl text-xs text-white placeholder-slate-400 focus:outline-none focus:border-[#E5890A]"
+                      className="w-full pl-9 pr-3 py-2 bg-[#0F1A2C] border border-[#2A2A2A] rounded-xl text-xs text-white placeholder-slate-400 focus:outline-none focus:border-[#DC2626]"
                     />
                   </div>
 
                   <select
                     value={filterCategory}
                     onChange={(e) => setFilterCategory(e.target.value)}
-                    className="px-3 py-2 bg-[#0F1A2C] border border-[#233554] rounded-xl text-xs text-white focus:outline-none focus:border-[#E5890A]"
+                    className="px-3 py-2 bg-[#0F1A2C] border border-[#2A2A2A] rounded-xl text-xs text-white focus:outline-none focus:border-[#DC2626]"
                   >
                     <option value="all">All Categories</option>
                     {categories.map((c) => (
@@ -1273,7 +1273,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
 
                   <button
                     onClick={handleExportCSV}
-                    className="px-3 py-2 rounded-xl bg-[#142033] hover:bg-[#1E2E48] text-slate-200 text-xs font-medium flex items-center gap-1.5 transition-colors border border-[#233554]"
+                    className="px-3 py-2 rounded-xl bg-[#1A1A1A] hover:bg-[#262626] text-slate-200 text-xs font-medium flex items-center gap-1.5 transition-colors border border-[#2A2A2A]"
                   >
                     <Download className="w-3.5 h-3.5" />
                     <span>Export CSV</span>
@@ -1282,7 +1282,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                   {['admin', 'manager'].includes(currentUser?.role || '') && (
                     <button
                       onClick={() => setIsAddCategoryModalOpen(true)}
-                      className="px-3.5 py-2 rounded-xl bg-[#142033] hover:bg-[#1E2E48] text-orange-300 text-xs font-semibold flex items-center gap-1.5 transition-colors border border-[#233554] cursor-pointer"
+                      className="px-3.5 py-2 rounded-xl bg-[#1A1A1A] hover:bg-[#262626] text-red-300 text-xs font-semibold flex items-center gap-1.5 transition-colors border border-[#2A2A2A] cursor-pointer"
                     >
                       <FolderPlus className="w-4 h-4" />
                       <span>New Category</span>
@@ -1292,7 +1292,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
               </div>
 
               {/* Categories Overview Strip */}
-              <div className="p-3.5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] flex flex-wrap items-center justify-between gap-2">
+              <div className="p-3.5 rounded-2xl bg-[#111111] border border-[#262626] flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[11px] uppercase tracking-wider font-bold text-slate-400 mr-1">
                     Categories ({categories.length}):
@@ -1306,8 +1306,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                         onClick={() => setFilterCategory(filterCategory === c.id ? 'all' : c.id)}
                         className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer border ${
                           filterCategory === c.id
-                            ? 'bg-[#E5890A] text-slate-950 border-[#E5890A]'
-                            : 'bg-[#080E1A] text-slate-300 border-[#1E2E48] hover:border-[#2E456B]'
+                            ? 'bg-[#DC2626] text-white border-[#DC2626]'
+                            : 'bg-[#0A0A0A] text-slate-300 border-[#262626] hover:border-[#2E456B]'
                         }`}
                       >
                         {c.name} ({count})
@@ -1318,7 +1318,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                 <button
                   type="button"
                   onClick={() => setIsAddCategoryModalOpen(true)}
-                  className="text-[11px] font-bold text-[#E5890A] hover:underline flex items-center gap-1 cursor-pointer shrink-0"
+                  className="text-[11px] font-bold text-[#DC2626] hover:underline flex items-center gap-1 cursor-pointer shrink-0"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Add / Manage Categories</span>
@@ -1332,13 +1332,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                   return (
                     <div
                       key={p.id}
-                      className="rounded-2xl bg-[#0D1524] border border-[#1E2E48] p-3 space-y-2.5"
+                      className="rounded-2xl bg-[#111111] border border-[#262626] p-3 space-y-2.5"
                     >
                       <div className="flex items-start gap-3">
                         <img
                           src={resolveAssetUrl(p.image_url)}
                           alt={p.name}
-                          className="w-14 h-14 rounded-xl object-cover bg-[#050A14] border border-[#1E2E48] shrink-0"
+                          className="w-14 h-14 rounded-xl object-cover bg-[#050A14] border border-[#262626] shrink-0"
                         />
                         <div className="min-w-0 flex-1">
                           <div className="font-semibold text-white text-xs leading-snug break-words">
@@ -1348,7 +1348,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                             {p.brand} · {p.category_name || 'Uncategorized'}
                           </div>
                           <div className="flex items-center justify-between gap-2 mt-1.5">
-                            <span className="font-mono font-bold text-xs text-[#E5890A]">
+                            <span className="font-mono font-bold text-xs text-[#DC2626]">
                               {formatRWF(p.selling_price)}
                             </span>
                             <span
@@ -1367,7 +1367,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                         <button
                           type="button"
                           onClick={() => setEditingProduct(p)}
-                          className="flex-1 py-2 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+                          className="flex-1 py-2 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                           <span>Edit Product</span>
@@ -1378,7 +1378,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                             setAdjustTargetProduct(p);
                             setIsAdjustStockOpen(true);
                           }}
-                          className="px-3 py-2 rounded-xl bg-[#142033] hover:bg-[#1E2E48] text-slate-200 text-xs font-semibold border border-[#233554] cursor-pointer"
+                          className="px-3 py-2 rounded-xl bg-[#1A1A1A] hover:bg-[#262626] text-slate-200 text-xs font-semibold border border-[#2A2A2A] cursor-pointer"
                         >
                           Stock
                         </button>
@@ -1397,10 +1397,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
               </div>
 
               {/* Products Table (Desktop) */}
-              <div className="hidden md:block rounded-2xl bg-[#0D1524] border border-[#1E2E48] overflow-hidden">
+              <div className="hidden md:block rounded-2xl bg-[#111111] border border-[#262626] overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs text-left">
-                    <thead className="bg-[#080E1A] text-slate-400 uppercase tracking-wider font-semibold border-b border-[#1E2E48]">
+                    <thead className="bg-[#0A0A0A] text-slate-400 uppercase tracking-wider font-semibold border-b border-[#262626]">
                       <tr>
                         <th className="py-3 px-4">Product & SKU</th>
                         <th className="py-3 px-4">Category</th>
@@ -1420,7 +1420,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                                 <img
                                   src={resolveAssetUrl(p.image_url)}
                                   alt=""
-                                  className="w-10 h-10 rounded-lg object-cover bg-[#050A14] border border-[#1E2E48] shrink-0"
+                                  className="w-10 h-10 rounded-lg object-cover bg-[#050A14] border border-[#262626] shrink-0"
                                 />
                                 <div>
                                   <div className="font-semibold text-white">{p.name}</div>
@@ -1452,7 +1452,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                               <div className="flex items-center justify-end gap-1.5">
                                 <button
                                   onClick={() => setEditingProduct(p)}
-                                  className="px-2.5 py-1 rounded-lg bg-[#16253E] hover:bg-[#203456] text-orange-300 text-[11px] font-semibold border border-[#2B436B] flex items-center gap-1 transition-colors cursor-pointer"
+                                  className="px-2.5 py-1 rounded-lg bg-[#16253E] hover:bg-[#203456] text-red-300 text-[11px] font-semibold border border-[#2B436B] flex items-center gap-1 transition-colors cursor-pointer"
                                   title="Edit product details & image"
                                 >
                                   <Edit3 className="w-3 h-3" />
@@ -1463,14 +1463,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                                     setAdjustTargetProduct(p);
                                     setIsAdjustStockOpen(true);
                                   }}
-                                  className="px-2.5 py-1 rounded-lg bg-[#142033] hover:bg-[#1E2E48] text-slate-200 text-[11px] font-medium border border-[#233554] transition-colors cursor-pointer"
+                                  className="px-2.5 py-1 rounded-lg bg-[#1A1A1A] hover:bg-[#262626] text-slate-200 text-[11px] font-medium border border-[#2A2A2A] transition-colors cursor-pointer"
                                   title="Audited stock adjustment"
                                 >
                                   Stock
                                 </button>
                                 <button
                                   onClick={() => setBarcodePrintProduct(p)}
-                                  className="p-1.5 rounded-lg bg-[#142033] hover:bg-[#1E2E48] text-slate-300 hover:text-white border border-[#233554] cursor-pointer"
+                                  className="p-1.5 rounded-lg bg-[#1A1A1A] hover:bg-[#262626] text-slate-300 hover:text-white border border-[#2A2A2A] cursor-pointer"
                                   title="Print Barcode Label"
                                 >
                                   <Barcode className="w-3.5 h-3.5" />
@@ -1525,7 +1525,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
           {/* TAB 4: ORDERS & RECEIVE ORDERS */}
           {activeTab === 'orders' && (
             <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#1E2E48]">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#262626]">
                 <div>
                   <h3 className="text-base font-bold text-white">Sales & Receive Orders ({displayedOrders.length})</h3>
                   <span className="text-xs text-slate-400">Accept, receive, track payment, print receipts, or restock returned orders</span>
@@ -1538,13 +1538,13 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                       value={orderSearch}
                       onChange={(e) => setOrderSearch(e.target.value)}
                       placeholder="Order # or customer..."
-                      className="pl-8 pr-3 py-1.5 bg-[#0D1524] border border-[#233554] rounded-xl text-xs text-white"
+                      className="pl-8 pr-3 py-1.5 bg-[#111111] border border-[#2A2A2A] rounded-xl text-xs text-white"
                     />
                   </div>
                   <select
                     value={orderStatusFilter}
                     onChange={(e) => setOrderStatusFilter(e.target.value)}
-                    className="px-3 py-1.5 bg-[#0D1524] border border-[#233554] rounded-xl text-xs text-white"
+                    className="px-3 py-1.5 bg-[#111111] border border-[#2A2A2A] rounded-xl text-xs text-white"
                   >
                     <option value="all">All Statuses</option>
                     <option value="pending">Pending</option>
@@ -1556,10 +1556,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                 </div>
               </div>
 
-              <div className="rounded-2xl bg-[#0D1524] border border-[#1E2E48] overflow-hidden">
+              <div className="rounded-2xl bg-[#111111] border border-[#262626] overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs text-left">
-                    <thead className="bg-[#080E1A] text-slate-400 uppercase tracking-wider font-semibold border-b border-[#1E2E48]">
+                    <thead className="bg-[#0A0A0A] text-slate-400 uppercase tracking-wider font-semibold border-b border-[#262626]">
                       <tr>
                         <th className="py-3 px-4">Order Reference</th>
                         <th className="py-3 px-4">Customer & Phone</th>
@@ -1591,7 +1591,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                             <select
                               value={ord.payment_status}
                               onChange={(e) => handleOrderStatusUpdate(ord.id, undefined, e.target.value, `Updated ${ord.order_number} payment to ${e.target.value}`)}
-                              className={`mt-1 bg-[#080E1A] border border-[#233554] rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                              className={`mt-1 bg-[#0A0A0A] border border-[#2A2A2A] rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
                                 ord.payment_status === 'paid' ? 'text-emerald-400' : 'text-amber-400'
                               }`}
                             >
@@ -1601,7 +1601,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                               <option value="refunded">refunded</option>
                             </select>
                           </td>
-                          <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-[#E5890A]">
+                          <td className="py-3 px-4 text-right font-mono tabular-nums font-bold text-[#DC2626]">
                             {formatRWF(ord.total_amount)}
                           </td>
                           <td className="py-3 px-4 text-center">
@@ -1639,7 +1639,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
 
                               <button
                                 onClick={() => setViewingOrderId(ord.id)}
-                                className="p-1.5 rounded-lg bg-[#142033] hover:bg-[#1E2E48] text-sky-300 border border-[#233554] cursor-pointer"
+                                className="p-1.5 rounded-lg bg-[#1A1A1A] hover:bg-[#262626] text-sky-300 border border-[#2A2A2A] cursor-pointer"
                                 title="View Order Items"
                               >
                                 <Eye className="w-3.5 h-3.5" />
@@ -1650,7 +1650,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                                   const localOrd = ordersList.find((o) => o.id === ord.id) || (await getSupabaseOrderById(ord.id));
                                   if (localOrd) setCompletedOrder(localOrd);
                                 }}
-                                className="p-1.5 rounded-lg bg-[#142033] hover:bg-[#1E2E48] text-slate-300 hover:text-white border border-[#233554] cursor-pointer"
+                                className="p-1.5 rounded-lg bg-[#1A1A1A] hover:bg-[#262626] text-slate-300 hover:text-white border border-[#2A2A2A] cursor-pointer"
                                 title="Print Receipt"
                               >
                                 <Printer className="w-3.5 h-3.5" />
@@ -1679,7 +1679,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
           {/* TAB 5: PURCHASES & RESTOCKING */}
           {activeTab === 'purchases' && (
             <div className="space-y-6">
-              <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+              <div className="flex items-center justify-between pb-3 border-b border-[#262626]">
                 <div>
                   <h3 className="text-base font-bold text-white">Purchase Orders & Warehouse Receiving</h3>
                   <p className="text-xs text-slate-400">Restock products directly from registered suppliers</p>
@@ -1687,7 +1687,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                 {['admin', 'manager', 'stockkeeper'].includes(currentUser?.role || '') && (
                   <button
                     onClick={() => setIsCreatePOOpen(true)}
-                    className="px-4 py-2 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 text-xs font-semibold flex items-center gap-1.5 shadow-sm"
+                    className="px-4 py-2 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm"
                   >
                     <Plus className="w-4 h-4" />
                     <span>Create Purchase Order</span>
@@ -1695,9 +1695,9 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                 )}
               </div>
 
-              <div className="rounded-2xl bg-[#0D1524] border border-[#1E2E48] overflow-hidden">
+              <div className="rounded-2xl bg-[#111111] border border-[#262626] overflow-hidden">
                 <table className="w-full text-xs text-left">
-                  <thead className="bg-[#080E1A] text-slate-400 uppercase tracking-wider font-semibold border-b border-[#1E2E48]">
+                  <thead className="bg-[#0A0A0A] text-slate-400 uppercase tracking-wider font-semibold border-b border-[#262626]">
                     <tr>
                       <th className="py-3 px-4">PO Number</th>
                       <th className="py-3 px-4">Supplier</th>
@@ -1753,7 +1753,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
           {/* TAB 6: SUPPLIERS DIRECTORY */}
           {activeTab === 'suppliers' && (
             <div className="space-y-6">
-              <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+              <div className="flex items-center justify-between pb-3 border-b border-[#262626]">
                 <div>
                   <h3 className="text-base font-bold text-white">Suppliers & Creditors ({suppliersList.length})</h3>
                   <p className="text-xs text-slate-400">Manage hardware distributors, contacts, and balances owed</p>
@@ -1761,7 +1761,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                 {['admin', 'manager'].includes(currentUser?.role || '') && (
                   <button
                     onClick={() => setIsAddSupplierOpen(true)}
-                    className="px-4 py-2 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 text-xs font-semibold flex items-center gap-1.5 shadow-sm"
+                    className="px-4 py-2 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm"
                   >
                     <Plus className="w-4 h-4" />
                     <span>Register Supplier</span>
@@ -1771,10 +1771,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {suppliersList.map((sup) => (
-                  <div key={sup.id} className="p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-3">
+                  <div key={sup.id} className="p-5 rounded-2xl bg-[#111111] border border-[#262626] space-y-3">
                     <div className="flex items-start justify-between">
                       <h4 className="font-bold text-white text-sm leading-snug">{sup.name}</h4>
-                      <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-[#101C30] text-slate-300">
+                      <span className="text-[10px] uppercase font-mono px-2 py-0.5 rounded bg-[#171717] text-slate-300">
                         {sup.contact_person}
                       </span>
                     </div>
@@ -1799,7 +1799,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                             setPayTargetSupplier(sup);
                             setIsPaySupplierOpen(true);
                           }}
-                          className="px-3 py-1.5 rounded-lg bg-[#142033] hover:bg-[#1E2E48] text-white text-xs border border-[#233554]"
+                          className="px-3 py-1.5 rounded-lg bg-[#1A1A1A] hover:bg-[#262626] text-white text-xs border border-[#2A2A2A]"
                         >
                           Record Payment
                         </button>
@@ -1814,14 +1814,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
           {/* TAB 7: CUSTOMERS CRM */}
           {activeTab === 'customers' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+              <div className="flex items-center justify-between pb-3 border-b border-[#262626]">
                 <h3 className="text-base font-bold text-white">Customer Database ({customersList.length})</h3>
                 <span className="text-xs text-slate-400">Tracks order history and loyalty points</span>
               </div>
 
-              <div className="rounded-2xl bg-[#0D1524] border border-[#1E2E48] overflow-hidden">
+              <div className="rounded-2xl bg-[#111111] border border-[#262626] overflow-hidden">
                 <table className="w-full text-xs text-left">
-                  <thead className="bg-[#080E1A] text-slate-400 uppercase tracking-wider font-semibold border-b border-[#1E2E48]">
+                  <thead className="bg-[#0A0A0A] text-slate-400 uppercase tracking-wider font-semibold border-b border-[#262626]">
                     <tr>
                       <th className="py-3 px-4">Customer Name</th>
                       <th className="py-3 px-4">Phone (MTN/Airtel)</th>
@@ -1838,7 +1838,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                         <td className="py-3 px-4 font-mono text-slate-300">{c.phone}</td>
                         <td className="py-3 px-4 text-slate-300">{c.district || 'Kigali'}</td>
                         <td className="py-3 px-4 text-center font-mono">{c.order_count}</td>
-                        <td className="py-3 px-4 text-right font-mono font-bold text-[#E5890A]">
+                        <td className="py-3 px-4 text-right font-mono font-bold text-[#DC2626]">
                           {formatRWF(c.total_spent)}
                         </td>
                         <td className="py-3 px-4 text-center">
@@ -1855,14 +1855,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
           {/* TAB 8: CUSTOMER INQUIRIES */}
           {activeTab === 'inquiries' && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+              <div className="flex items-center justify-between pb-3 border-b border-[#262626]">
                 <h3 className="text-base font-bold text-white">Customer Inquiries & Leads ({inquiriesList.length})</h3>
                 <span className="text-xs text-slate-400">Captured through public contact form</span>
               </div>
 
               <div className="space-y-3">
                 {inquiriesList.map((inq) => (
-                  <div key={inq.id} className="p-4 rounded-xl bg-[#0D1524] border border-[#1E2E48] space-y-2 text-xs">
+                  <div key={inq.id} className="p-4 rounded-xl bg-[#111111] border border-[#262626] space-y-2 text-xs">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
                         <span className="font-semibold text-white text-sm">{inq.name}</span>
@@ -1875,8 +1875,8 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                       </span>
                     </div>
 
-                    <div className="font-medium text-[#E5890A]">{inq.subject}</div>
-                    <p className="text-slate-300 leading-relaxed bg-[#080E1A] p-3 rounded-lg border border-[#19273D]">
+                    <div className="font-medium text-[#DC2626]">{inq.subject}</div>
+                    <p className="text-slate-300 leading-relaxed bg-[#0A0A0A] p-3 rounded-lg border border-[#19273D]">
                       {inq.message}
                     </p>
 
@@ -1888,7 +1888,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
                             await updateInquiryStatusInSupabase(inq.id, 'resolved');
                             loadDashboardData();
                           }}
-                          className="px-2.5 py-1 rounded bg-[#16233B] hover:bg-[#1E2E48] text-emerald-300 cursor-pointer"
+                          className="px-2.5 py-1 rounded bg-[#1C1C1C] hover:bg-[#262626] text-emerald-300 cursor-pointer"
                         >
                           Mark as Resolved
                         </button>
@@ -1903,7 +1903,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
           {/* TAB 9: FINANCIALS & AUDIT LOGS */}
           {activeTab === 'reports' && (
             <div className="space-y-6">
-              <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+              <div className="flex items-center justify-between pb-3 border-b border-[#262626]">
                 <h3 className="text-base font-bold text-white">System Audit Trail & Stock Movement Ledger</h3>
                 <span className="text-xs text-slate-400">Strict transactional audit history</span>
               </div>
@@ -1911,10 +1911,10 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
               {/* Inventory Movement Ledger */}
               <div className="space-y-3">
                 <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider">Recent Stock Movements (Audit Records)</h4>
-                <div className="rounded-2xl bg-[#0D1524] border border-[#1E2E48] overflow-hidden">
+                <div className="rounded-2xl bg-[#111111] border border-[#262626] overflow-hidden">
                   <div className="overflow-x-auto">
                     <table className="w-full text-xs text-left">
-                      <thead className="bg-[#080E1A] text-slate-400 uppercase tracking-wider font-semibold border-b border-[#1E2E48]">
+                      <thead className="bg-[#0A0A0A] text-slate-400 uppercase tracking-wider font-semibold border-b border-[#262626]">
                         <tr>
                           <th className="py-3 px-4">Timestamp</th>
                           <th className="py-3 px-4">Product SKU</th>
@@ -1953,14 +1953,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
 
               {/* Security Audit Logs */}
               {['admin', 'manager'].includes(currentUser?.role || '') && (
-                <div className="space-y-3 pt-4 border-t border-[#1E2E48]">
+                <div className="space-y-3 pt-4 border-t border-[#262626]">
                   <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider">Administrative Security Logs</h4>
                   <div className="space-y-2">
                     {auditLogs.slice(0, 10).map((log) => (
-                      <div key={log.id} className="p-3 rounded-xl bg-[#080E1A] border border-[#19273D] flex items-center justify-between text-xs">
+                      <div key={log.id} className="p-3 rounded-xl bg-[#0A0A0A] border border-[#19273D] flex items-center justify-between text-xs">
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="font-mono font-bold text-[#E5890A]">{log.action}</span>
+                            <span className="font-mono font-bold text-[#DC2626]">{log.action}</span>
                             <span className="text-slate-300">· {log.user_name}</span>
                           </div>
                           <div className="text-[11px] text-slate-400">{log.details}</div>
@@ -1997,14 +1997,14 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ onBackToStore })
           )}
 
           {['admin', 'manager'].includes(currentUser?.role || '') && (
-            <div className="pt-4 border-t border-[#1E2E48] flex flex-wrap items-center justify-between gap-3">
+            <div className="pt-4 border-t border-[#262626] flex flex-wrap items-center justify-between gap-3">
               <span className="text-xs text-slate-400">
                 Upload products directly with multiple pictures to your store catalog.
               </span>
               <button
                 type="button"
                 onClick={() => setIsAddProductOpen(true)}
-                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 text-xs font-bold flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer"
+                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white text-xs font-bold flex items-center justify-center gap-2 transition-colors shadow-sm cursor-pointer"
               >
                 <Upload className="w-4 h-4" />
                 <span>Upload Product</span>
@@ -2239,7 +2239,7 @@ const POSModule: React.FC<{
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Scan barcode or type product name/SKU..."
-            className="w-full pl-9 pr-3 py-2.5 bg-[#0D1524] border border-[#233554] rounded-xl text-xs text-white placeholder-slate-400 focus:outline-none focus:border-[#E5890A]"
+            className="w-full pl-9 pr-3 py-2.5 bg-[#111111] border border-[#2A2A2A] rounded-xl text-xs text-white placeholder-slate-400 focus:outline-none focus:border-[#DC2626]"
           />
         </div>
 
@@ -2248,14 +2248,14 @@ const POSModule: React.FC<{
             <div
               key={p.id}
               onClick={() => addToPOS(p)}
-              className="p-3 rounded-xl bg-[#0D1524] border border-[#1E2E48] hover:border-[#E5890A] cursor-pointer transition-all flex flex-col justify-between"
+              className="p-3 rounded-xl bg-[#111111] border border-[#262626] hover:border-[#DC2626] cursor-pointer transition-all flex flex-col justify-between"
             >
               <div>
                 <div className="text-[10px] text-slate-400 uppercase font-mono">{p.sku}</div>
                 <h4 className="font-semibold text-xs text-white line-clamp-2 mt-0.5">{p.name}</h4>
               </div>
               <div className="mt-2 pt-2 border-t border-[#1C2C45] flex items-center justify-between">
-                <span className="font-mono font-bold text-xs text-[#E5890A] tabular-nums">
+                <span className="font-mono font-bold text-xs text-[#DC2626] tabular-nums">
                   {formatRWF(p.selling_price)}
                 </span>
                 <span className="text-[10px] text-slate-400 font-mono">{p.stock_quantity} left</span>
@@ -2266,9 +2266,9 @@ const POSModule: React.FC<{
       </div>
 
       {/* POS Cart & Checkout Right */}
-      <div className="lg:col-span-5 p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] flex flex-col justify-between space-y-4">
+      <div className="lg:col-span-5 p-5 rounded-2xl bg-[#111111] border border-[#262626] flex flex-col justify-between space-y-4">
         <div className="space-y-4">
-          <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+          <div className="flex items-center justify-between pb-3 border-b border-[#262626]">
             <h3 className="font-bold text-sm text-white">Current POS Ticket</h3>
             <span className="text-xs font-mono text-slate-400">{cart.length} items</span>
           </div>
@@ -2287,7 +2287,7 @@ const POSModule: React.FC<{
                 type="text"
                 value={selectedCustName}
                 onChange={(e) => setSelectedCustName(e.target.value)}
-                className="w-full px-2.5 py-1.5 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+                className="w-full px-2.5 py-1.5 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white"
               />
             </div>
             <div>
@@ -2296,7 +2296,7 @@ const POSModule: React.FC<{
                 type="text"
                 value={selectedCustPhone}
                 onChange={(e) => setSelectedCustPhone(e.target.value)}
-                className="w-full px-2.5 py-1.5 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+                className="w-full px-2.5 py-1.5 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white"
               />
             </div>
           </div>
@@ -2304,13 +2304,13 @@ const POSModule: React.FC<{
           {/* Cart items list */}
           <div className="space-y-2 max-h-64 overflow-y-auto pr-1">
             {cart.map((item) => (
-              <div key={item.product.id} className="p-2.5 rounded-xl bg-[#080E1A] border border-[#19273D] flex items-center justify-between text-xs">
+              <div key={item.product.id} className="p-2.5 rounded-xl bg-[#0A0A0A] border border-[#19273D] flex items-center justify-between text-xs">
                 <div className="min-w-0 flex-1 mr-2">
                   <div className="font-semibold text-white truncate">{item.product.name}</div>
-                  <div className="text-[11px] font-mono text-[#E5890A]">{formatRWF(item.product.selling_price)}</div>
+                  <div className="text-[11px] font-mono text-[#DC2626]">{formatRWF(item.product.selling_price)}</div>
                 </div>
 
-                <div className="flex items-center border border-[#233554] rounded-md bg-[#0D1524]">
+                <div className="flex items-center border border-[#2A2A2A] rounded-md bg-[#111111]">
                   <button onClick={() => updateQty(item.product.id, item.quantity - 1)} className="px-2 py-0.5 text-slate-400 hover:text-white">-</button>
                   <span className="px-2 font-mono font-bold text-white">{item.quantity}</span>
                   <button onClick={() => updateQty(item.product.id, item.quantity + 1)} className="px-2 py-0.5 text-slate-400 hover:text-white">+</button>
@@ -2329,7 +2329,7 @@ const POSModule: React.FC<{
                   type="button"
                   onClick={() => setPaymentMethod(m)}
                   className={`py-2 rounded-lg font-semibold uppercase text-xs border transition-colors ${
-                    paymentMethod === m ? 'border-[#E5890A] bg-[#16233B] text-white' : 'border-[#1E2E48] bg-[#080E1A] text-slate-400'
+                    paymentMethod === m ? 'border-[#DC2626] bg-[#1C1C1C] text-white' : 'border-[#262626] bg-[#0A0A0A] text-slate-400'
                   }`}
                 >
                   {m}
@@ -2340,17 +2340,17 @@ const POSModule: React.FC<{
         </div>
 
         {/* Total & Checkout */}
-        <div className="pt-3 border-t border-[#1E2E48] space-y-3">
+        <div className="pt-3 border-t border-[#262626] space-y-3">
           <div className="flex items-center justify-between text-sm font-bold text-white">
             <span>Ticket Total</span>
-            <span className="font-mono text-lg text-[#E5890A] tabular-nums">{formatRWF(total)}</span>
+            <span className="font-mono text-lg text-[#DC2626] tabular-nums">{formatRWF(total)}</span>
           </div>
 
           <button
             type="button"
             disabled={cart.length === 0 || isSubmitting}
             onClick={handleCompleteSale}
-            className="w-full py-3 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 font-bold text-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 shadow-sm"
+            className="w-full py-3 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white font-bold text-xs transition-colors flex items-center justify-center gap-2 disabled:opacity-50 shadow-sm"
           >
             <CheckCircle className="w-4 h-4" />
             <span>{isSubmitting ? 'Recording Sale...' : `Charge ${formatRWF(total)}`}</span>
@@ -2570,8 +2570,8 @@ const AddProductModal: React.FC<{
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
-      <div className="relative w-full max-w-2xl bg-[#0D1524] border border-[#233554] rounded-2xl shadow-2xl p-4 sm:p-6 text-white space-y-4 my-4 sm:my-8">
-        <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+      <div className="relative w-full max-w-2xl bg-[#111111] border border-[#2A2A2A] rounded-2xl shadow-2xl p-4 sm:p-6 text-white space-y-4 my-4 sm:my-8">
+        <div className="flex items-center justify-between pb-3 border-b border-[#262626]">
           <h3 className="font-bold text-base">Upload Product</h3>
           <button onClick={onClose}><X className="w-5 h-5 text-slate-400 hover:text-white" /></button>
         </div>
@@ -2587,7 +2587,7 @@ const AddProductModal: React.FC<{
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Atlas Electric Cooker"
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+              className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white"
             />
           </div>
 
@@ -2599,7 +2599,7 @@ const AddProductModal: React.FC<{
                 required
                 value={sku}
                 onChange={(e) => setSku(e.target.value)}
-                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+                className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white font-mono"
               />
             </div>
 
@@ -2609,7 +2609,7 @@ const AddProductModal: React.FC<{
                 <button
                   type="button"
                   onClick={() => setShowNewCat((v) => !v)}
-                  className="text-[11px] font-bold text-[#E5890A] hover:underline cursor-pointer"
+                  className="text-[11px] font-bold text-[#DC2626] hover:underline cursor-pointer"
                 >
                   {showNewCat ? 'Cancel' : '+ New Category'}
                 </button>
@@ -2621,13 +2621,13 @@ const AddProductModal: React.FC<{
                     value={newCatName}
                     onChange={(e) => setNewCatName(e.target.value)}
                     placeholder="Category name..."
-                    className="flex-1 min-w-0 px-2.5 py-2 bg-[#080E1A] border border-[#E5890A] rounded-lg text-white"
+                    className="flex-1 min-w-0 px-2.5 py-2 bg-[#0A0A0A] border border-[#DC2626] rounded-lg text-white"
                   />
                   <button
                     type="button"
                     onClick={handleCreateInlineCat}
                     disabled={addingCat || !newCatName.trim()}
-                    className="px-2.5 py-2 rounded-lg bg-[#E5890A] text-slate-950 font-bold text-[11px] cursor-pointer disabled:opacity-50"
+                    className="px-2.5 py-2 rounded-lg bg-[#DC2626] text-white font-bold text-[11px] cursor-pointer disabled:opacity-50"
                   >
                     {addingCat ? '...' : 'Add'}
                   </button>
@@ -2636,7 +2636,7 @@ const AddProductModal: React.FC<{
                 <select
                   value={categoryId}
                   onChange={(e) => setCategoryId(e.target.value)}
-                  className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+                  className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white"
                 >
                   {categories.map((c) => (
                     <option key={c.id} value={c.id}>{c.name}</option>
@@ -2654,12 +2654,12 @@ const AddProductModal: React.FC<{
                 value={purchaseCost}
                 onChange={(e) => setPurchaseCost(e.target.value)}
                 placeholder="250000"
-                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono font-bold text-[#E5890A]"
+                className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white font-mono font-bold text-[#DC2626]"
               />
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-xl bg-[#080E1A] border border-[#1E2E48]">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-xl bg-[#0A0A0A] border border-[#262626]">
             <div>
               <label className="block text-slate-300 font-medium mb-1">Weight (kg)</label>
               <input
@@ -2668,7 +2668,7 @@ const AddProductModal: React.FC<{
                 min="0.1"
                 value={weightKg}
                 onChange={(e) => setWeightKg(e.target.value)}
-                className="w-full px-3 py-2 bg-[#0D1524] border border-[#233554] rounded-lg text-white font-mono"
+                className="w-full px-3 py-2 bg-[#111111] border border-[#2A2A2A] rounded-lg text-white font-mono"
               />
             </div>
             <div>
@@ -2676,7 +2676,7 @@ const AddProductModal: React.FC<{
               <select
                 value={deliveryCategory}
                 onChange={(e) => setDeliveryCategory(e.target.value as any)}
-                className="w-full px-3 py-2 bg-[#0D1524] border border-[#233554] rounded-lg text-white"
+                className="w-full px-3 py-2 bg-[#111111] border border-[#2A2A2A] rounded-lg text-white"
               >
                 <option value="auto">Auto (By Weight)</option>
                 <option value="light">Light (0–5 kg)</option>
@@ -2690,7 +2690,7 @@ const AddProductModal: React.FC<{
               <select
                 value={vehicleOverride}
                 onChange={(e) => setVehicleOverride(e.target.value)}
-                className="w-full px-3 py-2 bg-[#0D1524] border border-[#233554] rounded-lg text-white"
+                className="w-full px-3 py-2 bg-[#111111] border border-[#2A2A2A] rounded-lg text-white"
               >
                 <option value="">Auto by Category</option>
                 <option value="Motorcycle">Motorcycle</option>
@@ -2708,7 +2708,7 @@ const AddProductModal: React.FC<{
               value={description}
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Full technical specifications and packaging details..."
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+              className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white"
             />
           </div>
 
@@ -2717,8 +2717,8 @@ const AddProductModal: React.FC<{
               <label className="block text-slate-300 font-medium">
                 Product Pictures * <span className="text-[11px] text-slate-400">({galleryImages.length}/8 uploaded)</span>
               </label>
-              <label className="px-3.5 py-2 rounded-lg bg-[#16233B] hover:bg-[#1E2E48] border border-[#2B436B] text-white font-semibold text-[11px] flex items-center gap-1.5 cursor-pointer">
-                <Upload className="w-3.5 h-3.5 text-[#E5890A]" />
+              <label className="px-3.5 py-2 rounded-lg bg-[#1C1C1C] hover:bg-[#262626] border border-[#2B436B] text-white font-semibold text-[11px] flex items-center gap-1.5 cursor-pointer">
+                <Upload className="w-3.5 h-3.5 text-[#DC2626]" />
                 <span>{uploadingImage ? 'Uploading...' : galleryImages.length > 0 ? '+ Add More Pictures' : 'Upload Pictures'}</span>
                 <input
                   type="file"
@@ -2746,22 +2746,22 @@ const AddProductModal: React.FC<{
                   }}
                   placeholder="Or paste image link (https://...)"
                   disabled={galleryImages.length >= 8}
-                  className="w-full pl-8 pr-3 py-2 bg-[#080E1A] border border-[#233554] focus:border-[#E5890A] rounded-lg text-white placeholder:text-slate-500 text-xs focus:outline-none disabled:opacity-50"
+                  className="w-full pl-8 pr-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] focus:border-[#DC2626] rounded-lg text-white placeholder:text-slate-500 text-xs focus:outline-none disabled:opacity-50"
                 />
               </div>
               <button
                 type="button"
                 onClick={handleAddImageUrl}
                 disabled={!imageUrlInput.trim() || galleryImages.length >= 8}
-                className="px-3.5 py-2 rounded-lg bg-[#16233B] hover:bg-[#1E2E48] border border-[#2B436B] text-white font-semibold text-[11px] shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+                className="px-3.5 py-2 rounded-lg bg-[#1C1C1C] hover:bg-[#262626] border border-[#2B436B] text-white font-semibold text-[11px] shrink-0 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 Add Link
               </button>
             </div>
 
             {galleryImages.length === 0 ? (
-              <label className="flex flex-col items-center justify-center p-6 rounded-xl border-2 border-dashed border-[#2B436B] bg-[#080E1A] hover:border-[#E5890A] transition-colors cursor-pointer text-center">
-                <Upload className="w-6 h-6 text-[#E5890A] mb-2" />
+              <label className="flex flex-col items-center justify-center p-6 rounded-xl border-2 border-dashed border-[#2B436B] bg-[#0A0A0A] hover:border-[#DC2626] transition-colors cursor-pointer text-center">
+                <Upload className="w-6 h-6 text-[#DC2626] mb-2" />
                 <span className="text-slate-200 font-semibold">Click to upload one or multiple photos of this product</span>
                 <span className="text-[11px] text-slate-400 mt-1">PNG, JPG or WEBP up to 5MB each (up to 8 photos)</span>
                 <input
@@ -2778,8 +2778,8 @@ const AddProductModal: React.FC<{
                 {galleryImages.map((img, idx) => (
                   <div
                     key={`${idx}-${img.slice(0, 24)}`}
-                    className={`relative rounded-xl overflow-hidden border bg-[#080E1A] p-1.5 ${
-                      idx === 0 ? 'border-[#E5890A]' : 'border-[#233554]'
+                    className={`relative rounded-xl overflow-hidden border bg-[#0A0A0A] p-1.5 ${
+                      idx === 0 ? 'border-[#DC2626]' : 'border-[#2A2A2A]'
                     }`}
                   >
                     <img src={img} alt={`Product ${idx + 1}`} className="w-full aspect-square object-cover rounded-lg bg-[#050A14]" />
@@ -2792,14 +2792,14 @@ const AddProductModal: React.FC<{
                       <X className="w-3 h-3" />
                     </button>
                     {idx === 0 ? (
-                      <span className="block mt-1 text-center text-[10px] font-bold text-[#E5890A]">
+                      <span className="block mt-1 text-center text-[10px] font-bold text-[#DC2626]">
                         Main Photo
                       </span>
                     ) : (
                       <button
                         type="button"
                         onClick={() => handleMakeMainPhoto(idx)}
-                        className="w-full mt-1 text-center text-[10px] font-medium text-slate-300 hover:text-[#E5890A] cursor-pointer"
+                        className="w-full mt-1 text-center text-[10px] font-medium text-slate-300 hover:text-[#DC2626] cursor-pointer"
                       >
                         Set as Main
                       </button>
@@ -2816,25 +2816,25 @@ const AddProductModal: React.FC<{
               id="isFeatured"
               checked={isFeatured}
               onChange={(e) => setIsFeatured(e.target.checked)}
-              className="rounded text-[#E5890A]"
+              className="rounded text-[#DC2626]"
             />
             <label htmlFor="isFeatured" className="text-slate-300 cursor-pointer">
               Feature on Homepage Marketing Showcase
             </label>
           </div>
 
-          <div className="pt-3 border-t border-[#1E2E48] flex justify-end gap-3">
+          <div className="pt-3 border-t border-[#262626] flex justify-end gap-3">
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-[#16233B] text-slate-300 hover:text-white"
+              className="px-4 py-2 rounded-xl bg-[#1C1C1C] text-slate-300 hover:text-white"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting || uploadingImage}
-              className="px-5 py-2 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 font-bold disabled:opacity-50"
+              className="px-5 py-2 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white font-bold disabled:opacity-50"
             >
               {submitting ? 'Uploading...' : 'Save Product'}
             </button>
@@ -2903,13 +2903,13 @@ const AdjustStockModal: React.FC<{
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-      <div className="relative w-full max-w-md bg-[#0D1524] border border-[#233554] rounded-2xl p-6 text-white space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+      <div className="relative w-full max-w-md bg-[#111111] border border-[#2A2A2A] rounded-2xl p-6 text-white space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-[#262626]">
           <h3 className="font-bold text-sm">Audited Inventory Adjustment</h3>
           <button onClick={onClose}><X className="w-5 h-5 text-slate-400 hover:text-white" /></button>
         </div>
 
-        <div className="p-3 rounded-xl bg-[#080E1A] border border-[#19273D] text-xs space-y-1">
+        <div className="p-3 rounded-xl bg-[#0A0A0A] border border-[#19273D] text-xs space-y-1">
           <div className="font-semibold text-white">{product.name}</div>
           <div className="text-slate-400 font-mono">Current Recorded Stock: <strong className="text-emerald-400">{product.stock_quantity} units</strong></div>
         </div>
@@ -2922,7 +2922,7 @@ const AdjustStockModal: React.FC<{
             <select
               value={type}
               onChange={(e) => setType(e.target.value as any)}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+              className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white"
             >
               <option value="manual_adjustment">Physical Audit Correction (+ / -)</option>
               <option value="damage_writeoff">Damaged Goods Deduction (-)</option>
@@ -2938,10 +2938,10 @@ const AdjustStockModal: React.FC<{
               required
               value={delta}
               onChange={(e) => setDelta(e.target.value)}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono font-bold text-sm"
+              className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white font-mono font-bold text-sm"
             />
             <div className="text-[11px] text-slate-400 mt-1">
-              Resulting Stock Level: <strong className={newStock < 0 ? 'text-rose-400' : 'text-[#E5890A]'}>{newStock} units</strong>
+              Resulting Stock Level: <strong className={newStock < 0 ? 'text-rose-400' : 'text-[#DC2626]'}>{newStock} units</strong>
             </div>
           </div>
 
@@ -2953,7 +2953,7 @@ const AdjustStockModal: React.FC<{
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="e.g. End of month shelf audit / damaged in transit"
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+              className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white"
             />
           </div>
 
@@ -2964,18 +2964,18 @@ const AdjustStockModal: React.FC<{
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Inspector remarks..."
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+              className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white"
             />
           </div>
 
-          <div className="pt-3 border-t border-[#1E2E48] flex justify-end gap-3">
-            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-[#16233B] text-slate-300">
+          <div className="pt-3 border-t border-[#262626] flex justify-end gap-3">
+            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-[#1C1C1C] text-slate-300">
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting || newStock < 0}
-              className="px-5 py-2 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 font-bold disabled:opacity-50"
+              className="px-5 py-2 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white font-bold disabled:opacity-50"
             >
               {submitting ? 'Updating...' : 'Commit Adjustment'}
             </button>
@@ -3032,8 +3032,8 @@ const CreatePOModal: React.FC<{
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-      <div className="relative w-full max-w-md bg-[#0D1524] border border-[#233554] rounded-2xl p-6 text-white space-y-4">
-        <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+      <div className="relative w-full max-w-md bg-[#111111] border border-[#2A2A2A] rounded-2xl p-6 text-white space-y-4">
+        <div className="flex items-center justify-between pb-3 border-b border-[#262626]">
           <h3 className="font-bold text-sm">Create Supplier Purchase Order</h3>
           <button onClick={onClose}><X className="w-5 h-5 text-slate-400 hover:text-white" /></button>
         </div>
@@ -3044,7 +3044,7 @@ const CreatePOModal: React.FC<{
             <select
               value={supplierId}
               onChange={(e) => setSupplierId(e.target.value)}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+              className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white"
             >
               {suppliers.map((s) => (
                 <option key={s.id} value={s.id}>{s.name}</option>
@@ -3061,7 +3061,7 @@ const CreatePOModal: React.FC<{
                 const p = products.find((x) => x.id === e.target.value);
                 if (p) setCost(String(p.purchase_cost));
               }}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+              className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white"
             >
               {products.map((p) => (
                 <option key={p.id} value={p.id}>{p.name} ({p.sku})</option>
@@ -3077,7 +3077,7 @@ const CreatePOModal: React.FC<{
                 required
                 value={qty}
                 onChange={(e) => setQty(e.target.value)}
-                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+                className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white font-mono"
               />
             </div>
             <div>
@@ -3087,7 +3087,7 @@ const CreatePOModal: React.FC<{
                 required
                 value={cost}
                 onChange={(e) => setCost(e.target.value)}
-                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+                className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white font-mono"
               />
             </div>
           </div>
@@ -3099,13 +3099,13 @@ const CreatePOModal: React.FC<{
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Delivery schedule..."
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+              className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white"
             />
           </div>
 
-          <div className="pt-3 border-t border-[#1E2E48] flex justify-end gap-3">
-            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-[#16233B]">Cancel</button>
-            <button type="submit" disabled={submitting} className="px-5 py-2 rounded-xl bg-[#E5890A] text-slate-950 font-bold">
+          <div className="pt-3 border-t border-[#262626] flex justify-end gap-3">
+            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-[#1C1C1C]">Cancel</button>
+            <button type="submit" disabled={submitting} className="px-5 py-2 rounded-xl bg-[#DC2626] text-white font-bold">
               {submitting ? 'Generating...' : 'Issue PO'}
             </button>
           </div>
@@ -3138,37 +3138,37 @@ const AddSupplierModal: React.FC<{
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-      <div className="relative w-full max-w-md bg-[#0D1524] border border-[#233554] rounded-2xl p-6 text-white space-y-4 text-xs">
-        <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+      <div className="relative w-full max-w-md bg-[#111111] border border-[#2A2A2A] rounded-2xl p-6 text-white space-y-4 text-xs">
+        <div className="flex items-center justify-between pb-3 border-b border-[#262626]">
           <h3 className="font-bold text-sm">Register Hardware Supplier</h3>
           <button onClick={onClose}><X className="w-5 h-5 text-slate-400 hover:text-white" /></button>
         </div>
         <form onSubmit={handleSubmit} className="space-y-3">
           <div>
             <label className="block text-slate-300 mb-1">Company / Supplier Name *</label>
-            <input type="text" required value={name} onChange={(e) => setName(e.target.value)} className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white" />
+            <input type="text" required value={name} onChange={(e) => setName(e.target.value)} className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white" />
           </div>
           <div>
             <label className="block text-slate-300 mb-1">Contact Person</label>
-            <input type="text" value={contact} onChange={(e) => setContact(e.target.value)} className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white" />
+            <input type="text" value={contact} onChange={(e) => setContact(e.target.value)} className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-slate-300 mb-1">Phone *</label>
-              <input type="text" required value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white" />
+              <input type="text" required value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white" />
             </div>
             <div>
               <label className="block text-slate-300 mb-1">Email</label>
-              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white" />
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white" />
             </div>
           </div>
           <div>
             <label className="block text-slate-300 mb-1">Address / Warehouse Location</label>
-            <input type="text" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="e.g. Gikondo Industrial Zone" className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white" />
+            <input type="text" value={address} onChange={(e) => setAddress(e.target.value)} placeholder="e.g. Gikondo Industrial Zone" className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white" />
           </div>
-          <div className="pt-3 border-t border-[#1E2E48] flex justify-end gap-3">
-            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-[#16233B]">Cancel</button>
-            <button type="submit" className="px-5 py-2 rounded-xl bg-[#E5890A] text-slate-950 font-bold">Register</button>
+          <div className="pt-3 border-t border-[#262626] flex justify-end gap-3">
+            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-[#1C1C1C]">Cancel</button>
+            <button type="submit" className="px-5 py-2 rounded-xl bg-[#DC2626] text-white font-bold">Register</button>
           </div>
         </form>
       </div>
@@ -3196,16 +3196,16 @@ const PaySupplierModal: React.FC<{
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
-      <div className="relative w-full max-w-sm bg-[#0D1524] border border-[#233554] rounded-2xl p-6 text-white space-y-4 text-xs">
+      <div className="relative w-full max-w-sm bg-[#111111] border border-[#2A2A2A] rounded-2xl p-6 text-white space-y-4 text-xs">
         <h3 className="font-bold text-sm">Record Payment to {supplier.name}</h3>
         <p className="text-slate-400">Current Balance Owed: <strong className="text-rose-400 font-mono">{formatRWF(supplier.balance_owed)}</strong></p>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-slate-300 mb-1">Payment Amount (RWF) *</label>
-            <input type="number" required value={amount} onChange={(e) => setAmount(e.target.value)} className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono font-bold" />
+            <input type="number" required value={amount} onChange={(e) => setAmount(e.target.value)} className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white font-mono font-bold" />
           </div>
           <div className="flex justify-end gap-3">
-            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-[#16233B]">Cancel</button>
+            <button type="button" onClick={onClose} className="px-4 py-2 rounded-xl bg-[#1C1C1C]">Cancel</button>
             <button type="submit" className="px-5 py-2 rounded-xl bg-emerald-500 text-slate-950 font-bold">Confirm Payment</button>
           </div>
         </form>

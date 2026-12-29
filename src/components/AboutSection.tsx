@@ -12,7 +12,7 @@ export const AboutSection: React.FC = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           {/* Left Column: Mission & Values */}
           <div className="lg:col-span-7 space-y-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-orange-100 text-orange-800 text-xs font-bold uppercase tracking-wider">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-red-100 text-red-800 text-xs font-bold uppercase tracking-wider">
               <span>Authentic Rwandan Retailer & Showroom</span>
             </div>
 
@@ -27,7 +27,7 @@ export const AboutSection: React.FC = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                 <div className="flex items-center gap-2 text-slate-900 font-bold text-[15px] sm:text-sm">
-                  <ShieldCheck className="w-5 h-5 sm:w-4 sm:h-4 text-orange-600 shrink-0" />
+                  <ShieldCheck className="w-5 h-5 sm:w-4 sm:h-4 text-red-600 shrink-0" />
                   <span>100% Genuine Quality</span>
                 </div>
                 <p className="text-[14px] sm:text-xs text-slate-600 sm:text-slate-500 leading-relaxed">
@@ -37,7 +37,7 @@ export const AboutSection: React.FC = () => {
 
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                 <div className="flex items-center gap-2 text-slate-900 font-bold text-[15px] sm:text-sm">
-                  <Wrench className="w-5 h-5 sm:w-4 sm:h-4 text-orange-600 shrink-0" />
+                  <Wrench className="w-5 h-5 sm:w-4 sm:h-4 text-red-600 shrink-0" />
                   <span>12-Month Local Warranty</span>
                 </div>
                 <p className="text-[14px] sm:text-xs text-slate-600 sm:text-slate-500 leading-relaxed">
@@ -47,7 +47,7 @@ export const AboutSection: React.FC = () => {
 
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                 <div className="flex items-center gap-2 text-slate-900 font-bold text-[15px] sm:text-sm">
-                  <Award className="w-5 h-5 sm:w-4 sm:h-4 text-orange-600 shrink-0" />
+                  <Award className="w-5 h-5 sm:w-4 sm:h-4 text-red-600 shrink-0" />
                   <span>Official Invoicing & EBM</span>
                 </div>
                 <p className="text-[14px] sm:text-xs text-slate-600 sm:text-slate-500 leading-relaxed">
@@ -57,7 +57,7 @@ export const AboutSection: React.FC = () => {
 
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
                 <div className="flex items-center gap-2 text-slate-900 font-bold text-[15px] sm:text-sm">
-                  <Users className="w-5 h-5 sm:w-4 sm:h-4 text-orange-600 shrink-0" />
+                  <Users className="w-5 h-5 sm:w-4 sm:h-4 text-red-600 shrink-0" />
                   <span>5,000+ Happy Customers</span>
                 </div>
                 <p className="text-[14px] sm:text-xs text-slate-600 sm:text-slate-500 leading-relaxed">
@@ -79,7 +79,7 @@ export const AboutSection: React.FC = () => {
               <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent pointer-events-none" />
               <div className="absolute bottom-4 left-4 right-4 text-xs text-white">
                 <div className="flex items-center gap-1.5 font-bold text-sm text-white">
-                  <MapPin className="w-4 h-4 text-orange-400" />
+                  <MapPin className="w-4 h-4 text-red-400" />
                   <span>Central Kigali Showroom & Distribution</span>
                 </div>
                 <div className="text-slate-300 text-[11px] mt-0.5">

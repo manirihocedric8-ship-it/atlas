@@ -301,7 +301,7 @@ export const CartDrawer: React.FC = () => {
                   <ArrowLeft className="w-4 h-4" />
                 </button>
               )}
-              <div className="w-9 h-9 sm:w-8 sm:h-8 rounded-lg bg-orange-600 text-white flex items-center justify-center font-bold shrink-0">
+              <div className="w-9 h-9 sm:w-8 sm:h-8 rounded-lg bg-red-600 text-white flex items-center justify-center font-bold shrink-0">
                 <ShoppingBag className="w-4 h-4 text-white" />
               </div>
               <div className="min-w-0">
@@ -357,7 +357,7 @@ export const CartDrawer: React.FC = () => {
                 <p className="text-slate-500 text-xs max-w-xs mx-auto">{t.emptyCartDesc}</p>
                 <button
                   onClick={() => setIsCartOpen(false)}
-                  className="px-5 py-2.5 text-xs font-bold rounded-xl bg-orange-600 text-white hover:bg-orange-700 transition-colors cursor-pointer shadow-xs"
+                  className="px-5 py-2.5 text-xs font-bold rounded-xl bg-red-600 text-white hover:bg-red-700 transition-colors cursor-pointer shadow-xs"
                 >
                   {t.startShopping}
                 </button>
@@ -384,7 +384,7 @@ export const CartDrawer: React.FC = () => {
                       <h4 className="text-[14px] sm:text-xs font-bold text-slate-900 line-clamp-2 sm:truncate leading-snug">
                         {item.product.name}
                       </h4>
-                      <div className="text-[15px] sm:text-xs font-mono font-extrabold text-orange-600 mt-1">
+                      <div className="text-[15px] sm:text-xs font-mono font-extrabold text-red-600 mt-1">
                         {formatRWF(item.product.selling_price)}
                       </div>
                     </div>
@@ -434,7 +434,7 @@ export const CartDrawer: React.FC = () => {
                       value={promoCodeInput}
                       onChange={(e) => setPromoCodeInput(e.target.value)}
                       placeholder={t.promoPlaceholder}
-                      className="flex-1 min-w-0 px-3 py-2.5 sm:py-2 bg-white border border-slate-300 rounded-xl text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500"
+                      className="flex-1 min-w-0 px-3 py-2.5 sm:py-2 bg-white border border-slate-300 rounded-xl text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-red-500"
                     />
                     <button
                       type="button"
@@ -518,7 +518,7 @@ export const CartDrawer: React.FC = () => {
                 )}
                 <div className="flex flex-wrap justify-between gap-2 text-[17px] sm:text-base font-extrabold text-slate-900 pt-2 border-t border-slate-200">
                   <span>Products Total</span>
-                  <span className="font-mono tabular-nums text-orange-600 font-black">
+                  <span className="font-mono tabular-nums text-red-600 font-black">
                     {formatRWF(Math.max(0, cartTotal - discountAmount))}
                   </span>
                 </div>
@@ -530,7 +530,7 @@ export const CartDrawer: React.FC = () => {
                   setViewMode('checkout');
                   setErrorMsg('');
                 }}
-                className="w-full min-h-[48px] sm:min-h-0 py-3.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-[15px] sm:text-xs transition-colors flex items-center justify-center gap-2 shadow-md cursor-pointer"
+                className="w-full min-h-[48px] sm:min-h-0 py-3.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-[15px] sm:text-xs transition-colors flex items-center justify-center gap-2 shadow-md cursor-pointer"
               >
                 <span>{t.proceedCheckout}</span>
                 <ArrowRight className="w-4 h-4" />

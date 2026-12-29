@@ -69,8 +69,8 @@ export const DeliveryRouteMap: React.FC<DeliveryRouteMapProps> = ({
 
   if (!hasApiKey) {
     return (
-      <div className="rounded-xl bg-[#080E1A] border border-[#1E2E48] p-6 text-center space-y-2">
-        <MapPin className="w-7 h-7 text-[#E5890A] mx-auto" />
+      <div className="rounded-xl bg-[#0A0A0A] border border-[#262626] p-6 text-center space-y-2">
+        <MapPin className="w-7 h-7 text-[#DC2626] mx-auto" />
         <div className="text-xs font-bold text-white">Customer Locations Ready for Navigation</div>
         <p className="text-[11px] text-slate-400">
           Select any delivery order to open turn-by-turn directions in Google Maps.
@@ -80,7 +80,7 @@ export const DeliveryRouteMap: React.FC<DeliveryRouteMapProps> = ({
   }
 
   return (
-    <div className={`w-full ${heightClass} rounded-xl overflow-hidden border border-[#233554] bg-[#080E1A]`}>
+    <div className={`w-full ${heightClass} rounded-xl overflow-hidden border border-[#2A2A2A] bg-[#0A0A0A]`}>
       <Map
         mapId="DEMO_MAP_ID"
         internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
@@ -96,7 +96,7 @@ export const DeliveryRouteMap: React.FC<DeliveryRouteMapProps> = ({
           position={{ lat: ATLAS_STORE_ORIGIN.lat, lng: ATLAS_STORE_ORIGIN.lng }}
           title={ATLAS_STORE_ORIGIN.name}
         >
-          <Pin background="#0F172A" borderColor="#FFFFFF" glyphColor="#F59E0B" />
+          <Pin background="#0F172A" borderColor="#FFFFFF" glyphColor="#DC2626" />
         </AdvancedMarker>
 
         {/* Customer Delivery Markers */}
@@ -113,7 +113,7 @@ export const DeliveryRouteMap: React.FC<DeliveryRouteMapProps> = ({
               onClick={() => onSelectOrder(ord.id)}
             >
               <Pin
-                background={isSelected ? '#2563EB' : isDelivered ? '#10B981' : '#EA580C'}
+                background={isSelected ? '#2563EB' : isDelivered ? '#10B981' : '#DC2626'}
                 borderColor="#FFFFFF"
                 glyphColor="#FFFFFF"
                 scale={isSelected ? 1.2 : 1}
@@ -139,7 +139,7 @@ export const DeliveryRouteMap: React.FC<DeliveryRouteMapProps> = ({
               <div className="text-[11px] text-slate-700 font-medium">
                 {selectedOrder.delivery_address}
               </div>
-              <div className="flex items-center justify-between text-[11px] font-bold text-orange-700 pt-0.5">
+              <div className="flex items-center justify-between text-[11px] font-bold text-red-700 pt-0.5">
                 <span>{formatRWF(selectedOrder.total_amount)}</span>
                 {selectedOrder.distance_km ? <span>{selectedOrder.distance_km} km</span> : null}
               </div>

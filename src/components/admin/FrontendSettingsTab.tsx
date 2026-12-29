@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { BusinessSettings } from '../../types/index.ts';
 import { useApp } from '../../context/AppContext.tsx';
-import { resolveAssetUrl } from '../../utils/assetUrl.ts';
+import { resolveAssetUrl, resolveLogoUrl } from '../../utils/assetUrl.ts';
 
 interface FrontendSettingsTabProps {
   settings: BusinessSettings;
@@ -29,7 +29,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
     owner_name: settings.owner_name || 'Mwizerwa Lambert (Chez Lambert Wamamaye ku Kiranguzo)',
     logo_text: settings.logo_text || 'ATLAS STORE LTD',
     logo_subtext: settings.logo_subtext || 'CHEZ LAMBERT WAMAMAYE KU KIRANGUZO',
-    logo_url: settings.logo_url || '/assets/aistudio/image_6d7a2e61.jpg',
+    logo_url: resolveLogoUrl(settings.logo_url),
     tagline: settings.tagline || 'Home Living, Kitchen & Commercial Equipment in Kigali',
     tin_number: settings.tin_number || '108922340',
     phone: settings.phone || '0784712373',
@@ -49,7 +49,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
     bank_account_info: settings.bank_account_info || 'Bank of Kigali (BK) - Atlas Store Ltd - A/C: 00045-09887766-12',
     delivery_fee_kigali: settings.delivery_fee_kigali || '2500',
     delivery_fee_upcountry: settings.delivery_fee_upcountry || '6000',
-    theme_preset: settings.theme_preset || 'orange',
+    theme_preset: settings.theme_preset || 'red',
     show_announcement: settings.show_announcement || 'false',
     announcement_text: settings.announcement_text || 'Same-day Kigali delivery · MTN MoMo & Airtel Money accepted',
     catalog_badge: settings.catalog_badge || 'Store Catalog & Products',
@@ -148,10 +148,10 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
   };
 
   const themes = [
-    { id: 'orange', label: 'Atlas Orange', swatch: 'bg-[#FF5000]' },
+    { id: 'red', label: 'Black, Red & White', swatch: 'bg-[#DC2626]' },
     { id: 'emerald', label: 'Kigali Emerald', swatch: 'bg-emerald-600' },
     { id: 'indigo', label: 'Royal Indigo', swatch: 'bg-indigo-600' },
-    { id: 'slate', label: 'Charcoal Slate', swatch: 'bg-slate-800' }
+    { id: 'slate', label: 'Charcoal Black', swatch: 'bg-neutral-900' }
   ];
 
   return (
@@ -163,10 +163,10 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
       )}
 
       {/* 1. Store Identity & Logo Upload */}
-      <div className="p-6 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-5">
-        <div className="pb-3 border-b border-[#1E2E48] flex items-center justify-between">
+      <div className="p-6 rounded-2xl bg-[#111111] border border-[#262626] space-y-5">
+        <div className="pb-3 border-b border-[#262626] flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <ImageIcon className="w-5 h-5 text-[#E5890A]" />
+            <ImageIcon className="w-5 h-5 text-[#DC2626]" />
             <div>
               <h3 className="text-base font-bold text-white">Store Identity & Logo Upload</h3>
               <p className="text-[11px] text-slate-400">Upload your custom Store Logo, brand wordmark, and TIN details</p>
@@ -175,20 +175,20 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center">
-          <div className="md:col-span-4 p-4 rounded-xl bg-[#080E1A] border border-[#233554] flex flex-col items-center gap-3 text-center">
+          <div className="md:col-span-4 p-4 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A] flex flex-col items-center gap-3 text-center">
             {formData.logo_url ? (
               <img
-                src={resolveAssetUrl(formData.logo_url)}
+                src={resolveLogoUrl(formData.logo_url)}
                 alt="Store Logo"
-                className="h-16 w-auto max-w-[180px] object-contain rounded-lg bg-white p-1.5"
+                className="h-20 w-auto max-w-[180px] object-contain rounded-lg bg-black border border-neutral-800"
               />
             ) : (
-              <div className="h-16 w-16 rounded-xl bg-gradient-to-tr from-[#EA580C] to-[#F97316] flex items-center justify-center text-white font-black text-lg">
+              <div className="h-16 w-16 rounded-xl bg-gradient-to-tr from-[#DC2626] to-[#EF4444] flex items-center justify-center text-white font-black text-lg">
                 AS
               </div>
             )}
             <div className="flex items-center gap-2">
-              <label className="px-3 py-1.5 rounded-lg bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 font-bold flex items-center gap-1.5 cursor-pointer">
+              <label className="px-3 py-1.5 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] text-white font-bold flex items-center gap-1.5 cursor-pointer">
                 <Upload className="w-3.5 h-3.5" />
                 <span>{uploadingLogo ? 'Uploading...' : 'Upload Logo'}</span>
                 <input
@@ -230,7 +230,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
                   setFormData({ ...formData, logo_url: e.target.value });
                 }}
                 placeholder="Or paste logo link (https://...)"
-                className="w-full pl-8 pr-2.5 py-1.5 bg-[#0D1524] border border-[#233554] focus:border-[#E5890A] rounded-lg text-white placeholder:text-slate-500 text-[11px] focus:outline-none"
+                className="w-full pl-8 pr-2.5 py-1.5 bg-[#111111] border border-[#2A2A2A] focus:border-[#DC2626] rounded-lg text-white placeholder:text-slate-500 text-[11px] focus:outline-none"
               />
             </div>
           </div>
@@ -242,7 +242,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
                 type="text"
                 value={formData.business_name || ''}
                 onChange={(e) => setFormData({ ...formData, business_name: e.target.value })}
-                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+                className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white"
               />
             </div>
             <div>
@@ -251,7 +251,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
                 type="text"
                 value={formData.owner_name || ''}
                 onChange={(e) => setFormData({ ...formData, owner_name: e.target.value })}
-                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+                className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white"
               />
             </div>
             <div>
@@ -260,7 +260,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
                 type="text"
                 value={formData.logo_text || ''}
                 onChange={(e) => setFormData({ ...formData, logo_text: e.target.value })}
-                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-bold"
+                className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white font-bold"
               />
             </div>
             <div>
@@ -269,7 +269,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
                 type="text"
                 value={formData.logo_subtext || ''}
                 onChange={(e) => setFormData({ ...formData, logo_subtext: e.target.value })}
-                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+                className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white"
               />
             </div>
             <div className="sm:col-span-2">
@@ -278,7 +278,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
                 type="text"
                 value={formData.tin_number || ''}
                 onChange={(e) => setFormData({ ...formData, tin_number: e.target.value })}
-                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+                className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white font-mono"
               />
             </div>
           </div>
@@ -286,8 +286,8 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
       </div>
 
       {/* 2. Store Address, Contacts & Payments */}
-      <div className="p-6 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-4">
-        <div className="pb-3 border-b border-[#1E2E48] flex items-center gap-2.5">
+      <div className="p-6 rounded-2xl bg-[#111111] border border-[#262626] space-y-4">
+        <div className="pb-3 border-b border-[#262626] flex items-center gap-2.5">
           <MapPin className="w-5 h-5 text-emerald-400" />
           <div>
             <h3 className="text-base font-bold text-white">Address, Showroom Hours & Payments</h3>
@@ -302,7 +302,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
               type="text"
               value={formData.address || ''}
               onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+              className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white"
             />
           </div>
           <div>
@@ -311,7 +311,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
               type="text"
               value={formData.opening_hours || ''}
               onChange={(e) => setFormData({ ...formData, opening_hours: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+              className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white"
             />
           </div>
         </div>
@@ -323,7 +323,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
               type="text"
               value={formData.phone || ''}
               onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+              className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white font-mono"
             />
           </div>
           <div>
@@ -332,7 +332,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
               type="text"
               value={formData.secondary_phone || ''}
               onChange={(e) => setFormData({ ...formData, secondary_phone: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+              className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white font-mono"
             />
           </div>
           <div>
@@ -341,7 +341,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
               type="text"
               value={formData.whatsapp || ''}
               onChange={(e) => setFormData({ ...formData, whatsapp: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+              className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white font-mono"
             />
           </div>
         </div>
@@ -353,7 +353,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
               type="email"
               value={formData.email || ''}
               onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+              className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white font-mono"
             />
           </div>
           <div>
@@ -362,7 +362,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
               type="email"
               value={formData.secondary_email || ''}
               onChange={(e) => setFormData({ ...formData, secondary_email: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+              className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white font-mono"
             />
           </div>
           <div>
@@ -371,7 +371,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
               type="text"
               value={formData.instagram || ''}
               onChange={(e) => setFormData({ ...formData, instagram: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+              className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white"
             />
           </div>
           <div>
@@ -380,7 +380,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
               type="text"
               value={formData.x_handle || ''}
               onChange={(e) => setFormData({ ...formData, x_handle: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+              className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white"
             />
           </div>
         </div>
@@ -392,7 +392,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
               type="text"
               value={formData.momo_number || ''}
               onChange={(e) => setFormData({ ...formData, momo_number: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+              className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white font-mono"
             />
           </div>
           <div>
@@ -401,7 +401,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
               type="text"
               value={formData.momo_name || ''}
               onChange={(e) => setFormData({ ...formData, momo_name: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+              className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white"
             />
           </div>
           <div>
@@ -410,7 +410,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
               type="text"
               value={formData.airtel_number || ''}
               onChange={(e) => setFormData({ ...formData, airtel_number: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+              className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white font-mono"
             />
           </div>
         </div>
@@ -422,7 +422,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
               type="text"
               value={formData.bank_account_info || ''}
               onChange={(e) => setFormData({ ...formData, bank_account_info: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+              className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white font-mono"
             />
           </div>
           <div>
@@ -431,7 +431,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
               type="number"
               value={formData.delivery_fee_kigali || '2500'}
               onChange={(e) => setFormData({ ...formData, delivery_fee_kigali: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+              className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white font-mono"
             />
           </div>
           <div>
@@ -440,15 +440,15 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
               type="number"
               value={formData.delivery_fee_upcountry || '6000'}
               onChange={(e) => setFormData({ ...formData, delivery_fee_upcountry: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+              className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white font-mono"
             />
           </div>
         </div>
       </div>
 
       {/* 3. Frontend Appearance, Announcement & Sections */}
-      <div className="p-6 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-5">
-        <div className="pb-3 border-b border-[#1E2E48] flex items-center gap-2.5">
+      <div className="p-6 rounded-2xl bg-[#111111] border border-[#262626] space-y-5">
+        <div className="pb-3 border-b border-[#262626] flex items-center gap-2.5">
           <Palette className="w-5 h-5 text-sky-400" />
           <div>
             <h3 className="text-base font-bold text-white">Frontend Theme & Homepage Sections</h3>
@@ -467,8 +467,8 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
                 onClick={() => setFormData({ ...formData, theme_preset: th.id })}
                 className={`p-3 rounded-xl border text-left flex items-center gap-2.5 transition-all cursor-pointer ${
                   formData.theme_preset === th.id
-                    ? 'border-[#E5890A] bg-[#16233B] text-white'
-                    : 'border-[#1E2E48] bg-[#080E1A] text-slate-400 hover:text-white'
+                    ? 'border-[#DC2626] bg-[#1C1C1C] text-white'
+                    : 'border-[#262626] bg-[#0A0A0A] text-slate-400 hover:text-white'
                 }`}
               >
                 <span className={`w-4 h-4 rounded-full shrink-0 ${th.swatch}`} />
@@ -479,10 +479,10 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
         </div>
 
         {/* Top Announcement Strip */}
-        <div className="p-4 rounded-xl bg-[#080E1A] border border-[#1E2E48] space-y-3">
+        <div className="p-4 rounded-xl bg-[#0A0A0A] border border-[#262626] space-y-3">
           <div className="flex items-center justify-between">
             <span className="font-bold text-white flex items-center gap-1.5">
-              <Sparkles className="w-4 h-4 text-[#E5890A]" />
+              <Sparkles className="w-4 h-4 text-[#DC2626]" />
               <span>Top Announcement Bar</span>
             </span>
             <label className="flex items-center gap-2 cursor-pointer">
@@ -499,7 +499,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
             value={formData.announcement_text || ''}
             onChange={(e) => setFormData({ ...formData, announcement_text: e.target.value })}
             placeholder="Announcement banner text..."
-            className="w-full px-3 py-2 bg-[#0D1524] border border-[#233554] rounded-lg text-white"
+            className="w-full px-3 py-2 bg-[#111111] border border-[#2A2A2A] rounded-lg text-white"
           />
         </div>
 
@@ -511,7 +511,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
               type="text"
               value={formData.catalog_badge || ''}
               onChange={(e) => setFormData({ ...formData, catalog_badge: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+              className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white"
             />
           </div>
           <div>
@@ -520,7 +520,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
               type="text"
               value={formData.catalog_title || ''}
               onChange={(e) => setFormData({ ...formData, catalog_title: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+              className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white"
             />
           </div>
           <div>
@@ -529,16 +529,16 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
               type="text"
               value={formData.catalog_subtitle || ''}
               onChange={(e) => setFormData({ ...formData, catalog_subtitle: e.target.value })}
-              className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+              className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white"
             />
           </div>
         </div>
 
         {/* Deals of the Week Toggle & Text */}
-        <div className="p-4 rounded-xl bg-[#080E1A] border border-[#1E2E48] space-y-3">
+        <div className="p-4 rounded-xl bg-[#0A0A0A] border border-[#262626] space-y-3">
           <div className="flex items-center justify-between">
             <span className="font-bold text-white flex items-center gap-1.5">
-              <Layout className="w-4 h-4 text-[#E5890A]" />
+              <Layout className="w-4 h-4 text-[#DC2626]" />
               <span>Featured Deals Section</span>
             </span>
             <label className="flex items-center gap-2 cursor-pointer">
@@ -556,27 +556,27 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
               value={formData.deals_badge || ''}
               onChange={(e) => setFormData({ ...formData, deals_badge: e.target.value })}
               placeholder="Deals badge text"
-              className="px-3 py-2 bg-[#0D1524] border border-[#233554] rounded-lg text-white"
+              className="px-3 py-2 bg-[#111111] border border-[#2A2A2A] rounded-lg text-white"
             />
             <input
               type="text"
               value={formData.deals_title || ''}
               onChange={(e) => setFormData({ ...formData, deals_title: e.target.value })}
               placeholder="Deals section title"
-              className="px-3 py-2 bg-[#0D1524] border border-[#233554] rounded-lg text-white"
+              className="px-3 py-2 bg-[#111111] border border-[#2A2A2A] rounded-lg text-white"
             />
             <input
               type="text"
               value={formData.deals_right_badge || ''}
               onChange={(e) => setFormData({ ...formData, deals_right_badge: e.target.value })}
               placeholder="Right badge text"
-              className="px-3 py-2 bg-[#0D1524] border border-[#233554] rounded-lg text-white"
+              className="px-3 py-2 bg-[#111111] border border-[#2A2A2A] rounded-lg text-white"
             />
           </div>
         </div>
 
         {/* Bottom 4 Features Banner */}
-        <div className="p-4 rounded-xl bg-[#080E1A] border border-[#1E2E48] space-y-3">
+        <div className="p-4 rounded-xl bg-[#0A0A0A] border border-[#262626] space-y-3">
           <div className="flex items-center justify-between">
             <span className="font-bold text-white">Bottom Store Features Banner</span>
             <label className="flex items-center gap-2 cursor-pointer">
@@ -591,20 +591,20 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {[1, 2, 3, 4].map((num) => (
-              <div key={num} className="p-2.5 rounded-lg bg-[#0D1524] border border-[#1E2E48] grid grid-cols-2 gap-2">
+              <div key={num} className="p-2.5 rounded-lg bg-[#111111] border border-[#262626] grid grid-cols-2 gap-2">
                 <input
                   type="text"
                   value={formData[`feature_${num}_title`] || ''}
                   onChange={(e) => setFormData({ ...formData, [`feature_${num}_title`]: e.target.value })}
                   placeholder={`Feature ${num} title`}
-                  className="px-2.5 py-1.5 bg-[#080E1A] border border-[#233554] rounded text-white font-semibold"
+                  className="px-2.5 py-1.5 bg-[#0A0A0A] border border-[#2A2A2A] rounded text-white font-semibold"
                 />
                 <input
                   type="text"
                   value={formData[`feature_${num}_sub`] || ''}
                   onChange={(e) => setFormData({ ...formData, [`feature_${num}_sub`]: e.target.value })}
                   placeholder={`Feature ${num} subtext`}
-                  className="px-2.5 py-1.5 bg-[#080E1A] border border-[#233554] rounded text-slate-300"
+                  className="px-2.5 py-1.5 bg-[#0A0A0A] border border-[#2A2A2A] rounded text-slate-300"
                 />
               </div>
             ))}
@@ -613,8 +613,8 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
       </div>
 
       {/* 4. Showroom Photo, About Text, Footer & Authorized Admin Gmails */}
-      <div className="p-6 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-4">
-        <div className="pb-3 border-b border-[#1E2E48] flex items-center gap-2.5">
+      <div className="p-6 rounded-2xl bg-[#111111] border border-[#262626] space-y-4">
+        <div className="pb-3 border-b border-[#262626] flex items-center gap-2.5">
           <Shield className="w-5 h-5 text-purple-400" />
           <div>
             <h3 className="text-base font-bold text-white">Showroom Page, Footer & Admin Gmail Access</h3>
@@ -627,10 +627,10 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
             <img
               src={resolveAssetUrl(formData.showroom_image_url || '/assets/images/hero_storefront_1792661874567.jpg')}
               alt="Showroom"
-              className="w-full h-28 object-cover rounded-xl border border-[#233554]"
+              className="w-full h-28 object-cover rounded-xl border border-[#2A2A2A]"
             />
-            <label className="w-full py-1.5 px-3 rounded-lg bg-[#16233B] hover:bg-[#1E2E48] border border-[#2B436B] text-white font-bold flex items-center justify-center gap-1.5 cursor-pointer">
-              <Upload className="w-3.5 h-3.5 text-[#E5890A]" />
+            <label className="w-full py-1.5 px-3 rounded-lg bg-[#1C1C1C] hover:bg-[#262626] border border-[#2B436B] text-white font-bold flex items-center justify-center gap-1.5 cursor-pointer">
+              <Upload className="w-3.5 h-3.5 text-[#DC2626]" />
               <span>{uploadingBanner ? 'Uploading...' : 'Upload Showroom Photo'}</span>
               <input
                 type="file"
@@ -646,7 +646,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
                 value={formData.showroom_image_url || ''}
                 onChange={(e) => setFormData({ ...formData, showroom_image_url: e.target.value })}
                 placeholder="Or paste image link (https://...)"
-                className="w-full pl-8 pr-2.5 py-1.5 bg-[#080E1A] border border-[#233554] focus:border-[#E5890A] rounded-lg text-white placeholder:text-slate-500 text-[11px] focus:outline-none"
+                className="w-full pl-8 pr-2.5 py-1.5 bg-[#0A0A0A] border border-[#2A2A2A] focus:border-[#DC2626] rounded-lg text-white placeholder:text-slate-500 text-[11px] focus:outline-none"
               />
             </div>
           </div>
@@ -658,7 +658,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
                 rows={2}
                 value={formData.about_mission || ''}
                 onChange={(e) => setFormData({ ...formData, about_mission: e.target.value })}
-                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+                className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white"
               />
             </div>
             <div>
@@ -667,7 +667,7 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
                 rows={2}
                 value={formData.footer_description || ''}
                 onChange={(e) => setFormData({ ...formData, footer_description: e.target.value })}
-                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white"
+                className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white"
               />
             </div>
             <div>
@@ -676,17 +676,17 @@ export const FrontendSettingsTab: React.FC<FrontendSettingsTabProps> = ({ settin
                 type="text"
                 value={formData.admin_emails || ''}
                 onChange={(e) => setFormData({ ...formData, admin_emails: e.target.value })}
-                className="w-full px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-lg text-white font-mono"
+                className="w-full px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-lg text-white font-mono"
               />
             </div>
           </div>
         </div>
 
-        <div className="pt-4 border-t border-[#1E2E48] flex justify-end">
+        <div className="pt-4 border-t border-[#262626] flex justify-end">
           <button
             type="submit"
             disabled={saving}
-            className="px-6 py-2.5 rounded-xl bg-[#E5890A] hover:bg-[#F59E0B] text-slate-950 font-extrabold flex items-center gap-2 shadow-sm cursor-pointer disabled:opacity-50"
+            className="px-6 py-2.5 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white font-extrabold flex items-center gap-2 shadow-sm cursor-pointer disabled:opacity-50"
           >
             <Save className="w-4 h-4" />
             <span>{saving ? 'Publishing Frontend Changes...' : 'Save & Publish All Settings'}</span>

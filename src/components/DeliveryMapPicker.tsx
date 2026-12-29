@@ -358,7 +358,7 @@ export const DeliveryMapPicker: React.FC<DeliveryMapPickerProps> = ({
       <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5 text-[14px] sm:text-xs font-bold text-slate-800">
-            <MapPin className="w-4 h-4 text-orange-600 shrink-0" />
+            <MapPin className="w-4 h-4 text-red-600 shrink-0" />
             <span>Kigali Delivery Map</span>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -366,7 +366,7 @@ export const DeliveryMapPicker: React.FC<DeliveryMapPickerProps> = ({
               type="button"
               onClick={handleUseCurrentLocation}
               disabled={locating}
-              className="px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg bg-orange-600 hover:bg-orange-700 text-white text-[13px] sm:text-[11px] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60 shadow-2xs"
+              className="px-3 py-2 sm:py-1.5 min-h-[40px] sm:min-h-0 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[13px] sm:text-[11px] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60 shadow-2xs"
             >
               <LocateFixed className={`w-3.5 h-3.5 ${locating ? 'animate-spin' : ''}`} />
               <span>{locating ? 'Locating...' : 'Use My Current Location'}</span>
@@ -395,10 +395,10 @@ export const DeliveryMapPicker: React.FC<DeliveryMapPickerProps> = ({
                 onChange={(e) => setSearchText(e.target.value)}
                 onFocus={() => suggestions.length > 0 && setShowSuggestions(true)}
                 placeholder="Search Kigali street, neighborhood, or landmark..."
-                className="w-full min-h-[44px] sm:min-h-0 pl-9 sm:pl-8 pr-8 py-2 rounded-lg bg-white border border-slate-300 text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500"
+                className="w-full min-h-[44px] sm:min-h-0 pl-9 sm:pl-8 pr-8 py-2 rounded-lg bg-white border border-slate-300 text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-red-500"
               />
               {searchingPlaces && (
-                <Loader2 className="w-3.5 h-3.5 text-orange-600 animate-spin absolute right-3" />
+                <Loader2 className="w-3.5 h-3.5 text-red-600 animate-spin absolute right-3" />
               )}
             </div>
             {showSuggestions && suggestions.length > 0 && (
@@ -408,7 +408,7 @@ export const DeliveryMapPicker: React.FC<DeliveryMapPickerProps> = ({
                     key={s.placeId}
                     type="button"
                     onClick={() => handleSelectPlace(s)}
-                    className="w-full text-left px-3 py-2.5 sm:py-2 hover:bg-orange-50 text-[14px] sm:text-xs transition-colors cursor-pointer"
+                    className="w-full text-left px-3 py-2.5 sm:py-2 hover:bg-red-50 text-[14px] sm:text-xs transition-colors cursor-pointer"
                   >
                     <div className="font-bold text-slate-900">{s.primaryText}</div>
                     {s.secondaryText && <div className="text-[12.5px] sm:text-[11px] text-slate-500">{s.secondaryText}</div>}
@@ -420,7 +420,7 @@ export const DeliveryMapPicker: React.FC<DeliveryMapPickerProps> = ({
         )}
 
         <p className="text-[13px] sm:text-[11px] font-medium text-slate-700 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 flex items-center gap-1.5">
-          <MapPin className="w-3.5 h-3.5 text-orange-600 shrink-0" />
+          <MapPin className="w-3.5 h-3.5 text-red-600 shrink-0" />
           <span>Drag pin to your exact house so rider finds you fast.</span>
         </p>
 
@@ -465,7 +465,7 @@ export const DeliveryMapPicker: React.FC<DeliveryMapPickerProps> = ({
                 position={{ lat: ATLAS_STORE_ORIGIN.lat, lng: ATLAS_STORE_ORIGIN.lng }}
                 title={ATLAS_STORE_ORIGIN.name}
               >
-                <Pin background="#0F172A" borderColor="#FFFFFF" glyphColor="#F59E0B" />
+                <Pin background="#0F172A" borderColor="#FFFFFF" glyphColor="#DC2626" />
               </AdvancedMarker>
 
               {/* Draggable Delivery Pin */}
@@ -480,13 +480,13 @@ export const DeliveryMapPicker: React.FC<DeliveryMapPickerProps> = ({
                   }
                 }}
               >
-                <Pin background="#EA580C" borderColor="#FFFFFF" glyphColor="#FFFFFF" />
+                <Pin background="#DC2626" borderColor="#FFFFFF" glyphColor="#FFFFFF" />
               </AdvancedMarker>
             </Map>
 
             {geocoding && (
               <div className="absolute bottom-2 left-2 bg-white/95 backdrop-blur-xs px-2.5 py-1 rounded-lg border border-slate-200 text-[11px] font-semibold text-slate-800 flex items-center gap-1.5 shadow-sm">
-                <Loader2 className="w-3 h-3 animate-spin text-orange-600" />
+                <Loader2 className="w-3 h-3 animate-spin text-red-600" />
                 <span>Resolving Kigali address...</span>
               </div>
             )}
@@ -531,7 +531,7 @@ export const DeliveryMapPicker: React.FC<DeliveryMapPickerProps> = ({
               href={mapsLink}
               target="_blank"
               rel="noreferrer"
-              className="font-mono text-orange-600 hover:underline inline-flex items-center gap-1 min-w-0 max-w-full"
+              className="font-mono text-red-600 hover:underline inline-flex items-center gap-1 min-w-0 max-w-full"
             >
               <span className="truncate">{mapsLink}</span>
               <ExternalLink className="w-3 h-3 shrink-0" />

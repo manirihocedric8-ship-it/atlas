@@ -252,7 +252,7 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
               className={`w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 rounded-xl border text-base sm:text-xs text-slate-900 font-mono focus:outline-none ${
                 form.useSamePhoneForMomo
                   ? 'bg-slate-100 border-slate-300 text-slate-700'
-                  : 'bg-white border-slate-300 focus:border-orange-500'
+                  : 'bg-white border-slate-300 focus:border-red-500'
               }`}
             />
 
@@ -267,7 +267,7 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
                     momoPhone: checked ? form.phone : form.momoPhone
                   });
                 }}
-                className="rounded border-slate-300 text-orange-600 w-4 h-4 sm:w-3.5 sm:h-3.5"
+                className="rounded border-slate-300 text-red-600 w-4 h-4 sm:w-3.5 sm:h-3.5"
               />
               <span>Use same number as shipping phone</span>
             </label>
@@ -353,7 +353,7 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
           </div>
 
           {/* MANUAL MOBILE MONEY PAYMENT SECTION */}
-          <div className="rounded-xl border-2 border-dashed border-orange-300 bg-orange-50/40 p-3.5 space-y-2.5">
+          <div className="rounded-xl border-2 border-dashed border-red-300 bg-red-50/40 p-3.5 space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="font-extrabold text-slate-900 text-[14px] sm:text-xs">Or pay manually:</span>
               <button
@@ -361,7 +361,7 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
                 onClick={() => onChange({ mobilePayMode: 'manual' })}
                 className={`text-[11.5px] sm:text-[10px] font-bold px-2.5 py-1.5 sm:px-2 sm:py-0.5 min-h-[34px] sm:min-h-0 rounded-md cursor-pointer ${
                   form.mobilePayMode === 'manual'
-                    ? 'bg-orange-600 text-white'
+                    ? 'bg-red-600 text-white'
                     : 'bg-white border border-slate-300 text-slate-700'
                 }`}
               >
@@ -369,7 +369,7 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
               </button>
             </div>
 
-            <div className="bg-white rounded-lg border border-orange-200 p-2.5 space-y-1.5 text-[13px] sm:text-[11px]">
+            <div className="bg-white rounded-lg border border-red-200 p-2.5 space-y-1.5 text-[13px] sm:text-[11px]">
               <div className="flex flex-wrap items-center justify-between gap-1">
                 <span className="text-slate-600 font-semibold">Pay to:</span>
                 <span className="font-mono font-black text-slate-900 text-[15px] sm:text-sm">
@@ -392,7 +392,7 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
                     </button>
                     <a
                       href={`tel:${encodeURIComponent(manualUssdDynamic)}`}
-                      className="px-2.5 py-1.5 sm:px-2 sm:py-0.5 rounded bg-orange-600 hover:bg-orange-500 text-white text-[12px] sm:text-[10px] font-sans font-bold inline-flex items-center gap-1"
+                      className="px-2.5 py-1.5 sm:px-2 sm:py-0.5 rounded bg-red-600 hover:bg-red-500 text-white text-[12px] sm:text-[10px] font-sans font-bold inline-flex items-center gap-1"
                     >
                       <PhoneCall className="w-3 h-3" />
                       Dial
@@ -422,14 +422,14 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
                   })
                 }
                 placeholder="e.g. Jean Claude Habimana"
-                className="w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500"
+                className="w-full min-h-[44px] sm:min-h-0 px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-red-500"
               />
             </div>
 
             {/* Optional Payment Confirmation Message */}
-            <div className="pt-2 border-t border-orange-200/80 space-y-1.5">
+            <div className="pt-2 border-t border-red-200/80 space-y-1.5">
               <label className="flex items-center gap-1.5 font-bold text-slate-800 text-[13.5px] sm:text-xs">
-                <MessageSquareText className="w-4 h-4 text-orange-600 shrink-0" />
+                <MessageSquareText className="w-4 h-4 text-red-600 shrink-0" />
                 <span>Paste payment confirmation message</span>
                 <span className="text-[11px] font-semibold text-slate-500">(Optional)</span>
               </label>
@@ -443,14 +443,14 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
                   })
                 }
                 placeholder="Paste the MTN MoMo SMS confirmation message here (optional)..."
-                className="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-orange-500 resize-y"
+                className="w-full px-3 py-2.5 bg-white border border-slate-300 rounded-xl text-base sm:text-xs text-slate-900 placeholder-slate-400 focus:outline-none focus:border-red-500 resize-y"
               />
             </div>
 
             {/* Optional Payment Screenshot Upload */}
             <div className="space-y-2">
               <div className="flex items-center gap-1.5 font-bold text-slate-800 text-[13.5px] sm:text-xs">
-                <ImagePlus className="w-4 h-4 text-orange-600 shrink-0" />
+                <ImagePlus className="w-4 h-4 text-red-600 shrink-0" />
                 <span>Upload payment screenshot</span>
                 <span className="text-[11px] font-semibold text-slate-500">(Optional)</span>
               </div>
@@ -484,8 +484,8 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
                   </button>
                 </div>
               ) : (
-                <label className="flex items-center justify-center gap-2 min-h-[48px] px-3 py-2.5 bg-white border-2 border-dashed border-slate-300 hover:border-orange-400 rounded-xl text-[13.5px] sm:text-xs font-semibold text-slate-700 cursor-pointer transition-colors">
-                  <ImagePlus className="w-4 h-4 text-orange-600 shrink-0" />
+                <label className="flex items-center justify-center gap-2 min-h-[48px] px-3 py-2.5 bg-white border-2 border-dashed border-slate-300 hover:border-red-400 rounded-xl text-[13.5px] sm:text-xs font-semibold text-slate-700 cursor-pointer transition-colors">
+                  <ImagePlus className="w-4 h-4 text-red-600 shrink-0" />
                   <span>Choose screenshot image (Optional)</span>
                   <input
                     type="file"
@@ -527,7 +527,7 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
           type="button"
           disabled={!canProceedToSummary}
           onClick={onNextToSummary}
-          className="flex-1 py-3 min-h-[48px] sm:min-h-0 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-[14px] sm:text-xs flex items-center justify-center gap-2 disabled:opacity-45 cursor-pointer shadow-sm"
+          className="flex-1 py-3 min-h-[48px] sm:min-h-0 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-[14px] sm:text-xs flex items-center justify-center gap-2 disabled:opacity-45 cursor-pointer shadow-sm"
         >
           <span>Continue to Step 3: Order Summary</span>
           <ArrowRight className="w-4 h-4 shrink-0" />

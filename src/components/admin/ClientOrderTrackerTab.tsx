@@ -199,7 +199,7 @@ export const ClientOrderTrackerTab: React.FC<ClientOrderTrackerTabProps> = ({
   return (
     <div className="space-y-6">
       {/* Header & Notification Controls */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[#1E2E48]">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-[#262626]">
         <div>
           <h3 className="text-base font-bold text-white flex items-center gap-2">
             <Truck className="w-5 h-5 text-emerald-400" />
@@ -225,7 +225,7 @@ export const ClientOrderTrackerTab: React.FC<ClientOrderTrackerTabProps> = ({
             <button
               type="button"
               onClick={markOrderNotificationsRead}
-              className="px-3 py-2 rounded-xl bg-orange-950/80 hover:bg-orange-900 text-orange-200 border border-orange-700 text-xs font-bold cursor-pointer"
+              className="px-3 py-2 rounded-xl bg-red-950/80 hover:bg-red-900 text-red-200 border border-red-700 text-xs font-bold cursor-pointer"
             >
               Mark {unreadOrderNotifCount} New Alert{unreadOrderNotifCount > 1 ? 's' : ''} Read
             </button>
@@ -233,7 +233,7 @@ export const ClientOrderTrackerTab: React.FC<ClientOrderTrackerTabProps> = ({
           <button
             type="button"
             onClick={onRefreshOrders}
-            className="px-3 py-2 rounded-xl bg-[#142033] hover:bg-[#1E2E48] text-slate-200 border border-[#233554] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
+            className="px-3 py-2 rounded-xl bg-[#1A1A1A] hover:bg-[#262626] text-slate-200 border border-[#2A2A2A] text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5" />
             <span>Refresh</span>
@@ -243,23 +243,23 @@ export const ClientOrderTrackerTab: React.FC<ClientOrderTrackerTabProps> = ({
 
       {/* KPI Stage Breakdown */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
-        <div className="p-3.5 rounded-xl bg-[#0D1524] border border-[#1E2E48]">
+        <div className="p-3.5 rounded-xl bg-[#111111] border border-[#262626]">
           <span className="text-[11px] text-slate-400 block">All Client Orders</span>
           <span className="text-xl font-black text-white font-mono">{counts.total}</span>
         </div>
-        <div className="p-3.5 rounded-xl bg-[#0D1524] border border-amber-800/60">
+        <div className="p-3.5 rounded-xl bg-[#111111] border border-amber-800/60">
           <span className="text-[11px] text-amber-300 block">1. Order Placed</span>
           <span className="text-xl font-black text-amber-400 font-mono">{counts.placed}</span>
         </div>
-        <div className="p-3.5 rounded-xl bg-[#0D1524] border border-sky-800/60">
+        <div className="p-3.5 rounded-xl bg-[#111111] border border-sky-800/60">
           <span className="text-[11px] text-sky-300 block">2. Confirmed</span>
           <span className="text-xl font-black text-sky-400 font-mono">{counts.confirmed}</span>
         </div>
-        <div className="p-3.5 rounded-xl bg-[#0D1524] border border-orange-800/60">
-          <span className="text-[11px] text-orange-300 block">3. Out for Delivery</span>
-          <span className="text-xl font-black text-orange-400 font-mono">{counts.transit}</span>
+        <div className="p-3.5 rounded-xl bg-[#111111] border border-red-800/60">
+          <span className="text-[11px] text-red-300 block">3. Out for Delivery</span>
+          <span className="text-xl font-black text-red-400 font-mono">{counts.transit}</span>
         </div>
-        <div className="p-3.5 rounded-xl bg-[#0D1524] border border-emerald-800/60">
+        <div className="p-3.5 rounded-xl bg-[#111111] border border-emerald-800/60">
           <span className="text-[11px] text-emerald-300 block">4. Delivered</span>
           <span className="text-xl font-black text-emerald-400 font-mono">{counts.delivered}</span>
         </div>
@@ -274,13 +274,13 @@ export const ClientOrderTrackerTab: React.FC<ClientOrderTrackerTabProps> = ({
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Search by order #, client name, phone, email, address, or product..."
-            className="w-full pl-9 pr-3 py-2 bg-[#0D1524] border border-[#233554] rounded-xl text-xs text-white placeholder-slate-400 focus:outline-none focus:border-[#E5890A]"
+            className="w-full pl-9 pr-3 py-2 bg-[#111111] border border-[#2A2A2A] rounded-xl text-xs text-white placeholder-slate-400 focus:outline-none focus:border-[#DC2626]"
           />
         </div>
         <select
           value={stageFilter}
           onChange={(e) => setStageFilter(e.target.value)}
-          className="px-3.5 py-2 bg-[#0D1524] border border-[#233554] rounded-xl text-xs text-white cursor-pointer"
+          className="px-3.5 py-2 bg-[#111111] border border-[#2A2A2A] rounded-xl text-xs text-white cursor-pointer"
         >
           <option value="all">All Tracking Stages</option>
           <option value="order_placed">1. Order Placed</option>
@@ -293,7 +293,7 @@ export const ClientOrderTrackerTab: React.FC<ClientOrderTrackerTabProps> = ({
 
       {/* Orders List */}
       {filteredOrders.length === 0 ? (
-        <div className="p-12 rounded-2xl bg-[#0D1524] border border-[#1E2E48] text-center space-y-2">
+        <div className="p-12 rounded-2xl bg-[#111111] border border-[#262626] text-center space-y-2">
           <Package className="w-10 h-10 text-slate-500 mx-auto" />
           <div className="text-sm font-bold text-white">No matching client orders</div>
           <p className="text-xs text-slate-400">
@@ -340,7 +340,7 @@ export const ClientOrderTrackerTab: React.FC<ClientOrderTrackerTabProps> = ({
             return (
               <div
                 key={ord.id}
-                className="p-5 rounded-2xl bg-[#0D1524] border border-[#1E2E48] space-y-4 text-xs"
+                className="p-5 rounded-2xl bg-[#111111] border border-[#262626] space-y-4 text-xs"
               >
                 {/* Top Row: Order Meta + Total + Quick View/Print */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[#19273D]">
@@ -373,13 +373,13 @@ export const ClientOrderTrackerTab: React.FC<ClientOrderTrackerTabProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <span className="font-mono font-black text-base text-[#E5890A] mr-1">
+                    <span className="font-mono font-black text-base text-[#DC2626] mr-1">
                       {formatRWF(ord.total_amount)}
                     </span>
                     <button
                       type="button"
                       onClick={() => onViewOrderDetails(ord.id)}
-                      className="px-2.5 py-1.5 rounded-lg bg-[#142033] hover:bg-[#1E2E48] text-sky-300 border border-[#233554] flex items-center gap-1 cursor-pointer font-semibold"
+                      className="px-2.5 py-1.5 rounded-lg bg-[#1A1A1A] hover:bg-[#262626] text-sky-300 border border-[#2A2A2A] flex items-center gap-1 cursor-pointer font-semibold"
                     >
                       <Eye className="w-3.5 h-3.5" />
                       <span>Items</span>
@@ -387,7 +387,7 @@ export const ClientOrderTrackerTab: React.FC<ClientOrderTrackerTabProps> = ({
                     <button
                       type="button"
                       onClick={() => onPrintReceipt(ord.id)}
-                      className="px-2.5 py-1.5 rounded-lg bg-[#142033] hover:bg-[#1E2E48] text-slate-200 border border-[#233554] flex items-center gap-1 cursor-pointer font-semibold"
+                      className="px-2.5 py-1.5 rounded-lg bg-[#1A1A1A] hover:bg-[#262626] text-slate-200 border border-[#2A2A2A] flex items-center gap-1 cursor-pointer font-semibold"
                     >
                       <Printer className="w-3.5 h-3.5" />
                       <span>Receipt</span>
@@ -397,7 +397,7 @@ export const ClientOrderTrackerTab: React.FC<ClientOrderTrackerTabProps> = ({
 
                 {/* Middle Row: Customer Info + Ordered Products */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <div className="p-3.5 rounded-xl bg-[#080E1A] border border-[#19273D] space-y-1.5">
+                  <div className="p-3.5 rounded-xl bg-[#0A0A0A] border border-[#19273D] space-y-1.5">
                     <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">
                       Client Contact & Delivery Destination
                     </div>
@@ -421,7 +421,7 @@ export const ClientOrderTrackerTab: React.FC<ClientOrderTrackerTabProps> = ({
                       )}
                     </div>
                     <div className="text-slate-300 flex items-start gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-[#E5890A] shrink-0 mt-0.5" />
+                      <MapPin className="w-3.5 h-3.5 text-[#DC2626] shrink-0 mt-0.5" />
                       <span>
                         {ord.delivery_address || 'In-Store / Kigali'}
                         {ord.sector ? ` (${ord.district} · ${ord.sector})` : ''}
@@ -432,7 +432,7 @@ export const ClientOrderTrackerTab: React.FC<ClientOrderTrackerTabProps> = ({
                         href={ord.maps_link || buildGoogleMapsPinLink(ord.latitude ?? ord.delivery_lat, ord.longitude ?? ord.delivery_lng) || '#'}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#E5890A] hover:underline"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-[#DC2626] hover:underline"
                       >
                         <ExternalLink className="w-3 h-3" />
                         <span>View Google Maps Pin</span>
@@ -440,7 +440,7 @@ export const ClientOrderTrackerTab: React.FC<ClientOrderTrackerTabProps> = ({
                     )}
                   </div>
 
-                  <div className="p-3.5 rounded-xl bg-[#080E1A] border border-[#19273D] space-y-1.5">
+                  <div className="p-3.5 rounded-xl bg-[#0A0A0A] border border-[#19273D] space-y-1.5">
                     <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">
                       Ordered Products & Checkout Summary
                     </div>
@@ -560,7 +560,7 @@ export const ClientOrderTrackerTab: React.FC<ClientOrderTrackerTabProps> = ({
                               ? 'bg-emerald-600 text-white border-emerald-400 shadow-sm'
                               : isDone
                               ? 'bg-emerald-950/70 text-emerald-300 border-emerald-800'
-                              : 'bg-[#080E1A] text-slate-400 border-[#1E2E48] hover:border-slate-500 hover:text-white'
+                              : 'bg-[#0A0A0A] text-slate-400 border-[#262626] hover:border-slate-500 hover:text-white'
                           }`}
                         >
                           <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
@@ -576,7 +576,7 @@ export const ClientOrderTrackerTab: React.FC<ClientOrderTrackerTabProps> = ({
                       className={`px-3 py-2 rounded-xl text-[11px] font-bold border transition-all flex items-center justify-center gap-1.5 cursor-pointer ${
                         stage === 'cancelled'
                           ? 'bg-rose-700 text-white border-rose-500'
-                          : 'bg-[#080E1A] text-rose-300 border-rose-900/60 hover:bg-rose-950/70'
+                          : 'bg-[#0A0A0A] text-rose-300 border-rose-900/60 hover:bg-rose-950/70'
                       }`}
                     >
                       <XCircle className="w-3.5 h-3.5 shrink-0" />
@@ -595,15 +595,15 @@ export const ClientOrderTrackerTab: React.FC<ClientOrderTrackerTabProps> = ({
                         setNoteDrafts((prev) => ({ ...prev, [ord.id]: e.target.value }))
                       }
                       placeholder="Add delivery rider name, phone, or tracking update note..."
-                      className="flex-1 px-3 py-2 bg-[#080E1A] border border-[#233554] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#E5890A]"
+                      className="flex-1 px-3 py-2 bg-[#0A0A0A] border border-[#2A2A2A] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#DC2626]"
                     />
                     <button
                       type="button"
                       disabled={savingId === ord.id}
                       onClick={() => handleSaveNote(ord)}
-                      className="px-3.5 py-2 rounded-xl bg-[#16233B] hover:bg-[#1E2E48] text-white font-semibold border border-[#233554] flex items-center gap-1.5 cursor-pointer shrink-0"
+                      className="px-3.5 py-2 rounded-xl bg-[#1C1C1C] hover:bg-[#262626] text-white font-semibold border border-[#2A2A2A] flex items-center gap-1.5 cursor-pointer shrink-0"
                     >
-                      <Save className="w-3.5 h-3.5 text-[#E5890A]" />
+                      <Save className="w-3.5 h-3.5 text-[#DC2626]" />
                       <span>Save Note</span>
                     </button>
                   </div>
@@ -622,7 +622,7 @@ export const ClientOrderTrackerTab: React.FC<ClientOrderTrackerTabProps> = ({
                       href={waAdminUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="px-3 py-2 rounded-xl bg-[#142033] hover:bg-[#1E2E48] text-emerald-300 border border-emerald-800/70 font-semibold flex items-center gap-1.5"
+                      className="px-3 py-2 rounded-xl bg-[#1A1A1A] hover:bg-[#262626] text-emerald-300 border border-emerald-800/70 font-semibold flex items-center gap-1.5"
                     >
                       <MessageCircle className="w-3.5 h-3.5" />
                       <span>Forward to Store WhatsApp</span>

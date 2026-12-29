@@ -124,11 +124,11 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overflow-y-auto">
-      <div className="relative w-full max-w-2xl bg-[#0D1524] border border-[#233554] rounded-2xl shadow-2xl p-6 text-white space-y-5 my-8 text-xs">
-        <div className="flex items-center justify-between pb-3 border-b border-[#1E2E48]">
+      <div className="relative w-full max-w-2xl bg-[#111111] border border-[#2A2A2A] rounded-2xl shadow-2xl p-6 text-white space-y-5 my-8 text-xs">
+        <div className="flex items-center justify-between pb-3 border-b border-[#262626]">
           <div>
             <h3 className="font-bold text-base flex items-center gap-2">
-              <Package className="w-5 h-5 text-[#E5890A]" />
+              <Package className="w-5 h-5 text-[#DC2626]" />
               <span>Order Details {order ? `· ${order.order_number}` : ''}</span>
             </h3>
             {order && <p className="text-[11px] text-slate-400">{formatDate(order.created_at)}</p>}
@@ -148,7 +148,7 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
           <div className="space-y-4">
             {/* Customer & Delivery Info */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="p-3.5 rounded-xl bg-[#080E1A] border border-[#19273D] space-y-1">
+              <div className="p-3.5 rounded-xl bg-[#0A0A0A] border border-[#19273D] space-y-1">
                 <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Customer</div>
                 <div className="font-bold text-sm text-white">{order.customer_name}</div>
                 <div className="font-mono text-slate-300 flex items-center gap-1.5">
@@ -158,10 +158,10 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                 {order.customer_email && <div className="text-slate-400">{order.customer_email}</div>}
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#080E1A] border border-[#19273D] space-y-1">
+              <div className="p-3.5 rounded-xl bg-[#0A0A0A] border border-[#19273D] space-y-1">
                 <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Delivery & Channel</div>
                 <div className="font-semibold text-white flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-[#E5890A]" />
+                  <MapPin className="w-3.5 h-3.5 text-[#DC2626]" />
                   <span>{order.delivery_address}</span>
                 </div>
                 <div className="text-slate-400">
@@ -176,7 +176,7 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                     href={order.maps_link || buildGoogleMapsPinLink(order.latitude ?? order.delivery_lat, order.longitude ?? order.delivery_lng) || '#'}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[#E5890A] hover:underline"
+                    className="inline-flex items-center gap-1 text-[11px] font-bold text-[#DC2626] hover:underline"
                   >
                     <ExternalLink className="w-3 h-3" />
                     <span>Open Customer Pin on Google Maps</span>
@@ -199,9 +199,9 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
             </div>
 
             {/* Line Items */}
-            <div className="rounded-xl bg-[#080E1A] border border-[#19273D] overflow-hidden">
+            <div className="rounded-xl bg-[#0A0A0A] border border-[#19273D] overflow-hidden">
               <table className="w-full text-left">
-                <thead className="bg-[#0B1320] text-slate-400 uppercase text-[10px] border-b border-[#19273D]">
+                <thead className="bg-[#0A0A0A] text-slate-400 uppercase text-[10px] border-b border-[#19273D]">
                   <tr>
                     <th className="py-2.5 px-3">Product</th>
                     <th className="py-2.5 px-3 text-center">Qty</th>
@@ -218,7 +218,7 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                       </td>
                       <td className="py-2.5 px-3 text-center font-mono font-bold">{item.quantity}</td>
                       <td className="py-2.5 px-3 text-right font-mono">{formatRWF(item.unit_price)}</td>
-                      <td className="py-2.5 px-3 text-right font-mono font-bold text-[#E5890A]">
+                      <td className="py-2.5 px-3 text-right font-mono font-bold text-[#DC2626]">
                         {formatRWF(item.total_price)}
                       </td>
                     </tr>
@@ -228,10 +228,10 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
             </div>
 
             {/* Totals & Receive Controls */}
-            <div className="p-4 rounded-xl bg-[#080E1A] border border-[#19273D] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="p-4 rounded-xl bg-[#0A0A0A] border border-[#19273D] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="space-y-1">
                 <div className="text-slate-400">
-                  Order Total: <strong className="text-base font-mono text-[#E5890A] ml-1">{formatRWF(order.total_amount)}</strong>
+                  Order Total: <strong className="text-base font-mono text-[#DC2626] ml-1">{formatRWF(order.total_amount)}</strong>
                 </div>
                 <div className="text-[11px] text-slate-400">
                   Method: <strong className="uppercase text-slate-200">{order.payment_method}</strong> · Workflow:{' '}
@@ -349,7 +349,7 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                 <button
                   type="button"
                   onClick={() => onPrintReceipt(order)}
-                  className="px-3 py-1.5 rounded-lg bg-[#16233B] hover:bg-[#1E2E48] text-white font-semibold flex items-center gap-1.5 border border-[#233554] cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-[#1C1C1C] hover:bg-[#262626] text-white font-semibold flex items-center gap-1.5 border border-[#2A2A2A] cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Receipt</span>

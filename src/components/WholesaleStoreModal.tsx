@@ -72,9 +72,9 @@ export const WholesaleStoreModal: React.FC<WholesaleStoreModalProps> = ({ isOpen
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-xs overflow-y-auto">
       <div className="relative w-full max-w-xl bg-white rounded-2xl shadow-2xl border border-slate-200 overflow-hidden my-8">
         {/* Header */}
-        <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-orange-950 p-6 text-white flex items-center justify-between">
+        <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-red-950 p-6 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-orange-600/20 border border-orange-500/40 text-orange-400 flex items-center justify-center">
+            <div className="w-10 h-10 rounded-xl bg-red-600/20 border border-red-500/40 text-red-400 flex items-center justify-center">
               <Building2 className="w-5 h-5" />
             </div>
             <div>
@@ -109,7 +109,7 @@ export const WholesaleStoreModal: React.FC<WholesaleStoreModalProps> = ({ isOpen
                   onClose();
                   setIsAddProductModalOpen(true);
                 }}
-                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all"
+                className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all"
               >
                 <Plus className="w-4 h-4" />
                 <span>Add Products to Your Store Now</span>
@@ -136,7 +136,7 @@ export const WholesaleStoreModal: React.FC<WholesaleStoreModalProps> = ({ isOpen
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-slate-700 font-bold mb-1">
-                  Wholesale Store / Business Name <span className="text-orange-600">*</span>
+                  Wholesale Store / Business Name <span className="text-red-600">*</span>
                 </label>
                 <input
                   type="text"
@@ -144,13 +144,13 @@ export const WholesaleStoreModal: React.FC<WholesaleStoreModalProps> = ({ isOpen
                   value={storeName}
                   onChange={(e) => setStoreName(e.target.value)}
                   placeholder="e.g. Kigali Gas & Appliance Depot Ltd"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500 font-medium"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-red-500 font-medium"
                 />
               </div>
 
               <div>
                 <label className="block text-slate-700 font-bold mb-1">
-                  Owner / Representative Name <span className="text-orange-600">*</span>
+                  Owner / Representative Name <span className="text-red-600">*</span>
                 </label>
                 <input
                   type="text"
@@ -158,7 +158,7 @@ export const WholesaleStoreModal: React.FC<WholesaleStoreModalProps> = ({ isOpen
                   value={ownerName}
                   onChange={(e) => setOwnerName(e.target.value)}
                   placeholder="e.g. Mwizerwa Lambert"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-red-500"
                 />
               </div>
             </div>
@@ -166,7 +166,7 @@ export const WholesaleStoreModal: React.FC<WholesaleStoreModalProps> = ({ isOpen
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label className="block text-slate-700 font-bold mb-1">
-                  Phone (MTN/Airtel) <span className="text-orange-600">*</span>
+                  Phone (MTN/Airtel) <span className="text-red-600">*</span>
                 </label>
                 <input
                   type="text"
@@ -174,7 +174,7 @@ export const WholesaleStoreModal: React.FC<WholesaleStoreModalProps> = ({ isOpen
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="0784712373"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500 font-mono"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-red-500 font-mono"
                 />
               </div>
 
@@ -187,7 +187,7 @@ export const WholesaleStoreModal: React.FC<WholesaleStoreModalProps> = ({ isOpen
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="wholesale@example.com"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-red-500"
                 />
               </div>
 
@@ -200,7 +200,7 @@ export const WholesaleStoreModal: React.FC<WholesaleStoreModalProps> = ({ isOpen
                   value={tinNumber}
                   onChange={(e) => setTinNumber(e.target.value)}
                   placeholder="109876543"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500 font-mono"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-red-500 font-mono"
                 />
               </div>
             </div>
@@ -208,12 +208,12 @@ export const WholesaleStoreModal: React.FC<WholesaleStoreModalProps> = ({ isOpen
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block text-slate-700 font-bold mb-1">
-                  District in Rwanda <span className="text-orange-600">*</span>
+                  District in Rwanda <span className="text-red-600">*</span>
                 </label>
                 <select
                   value={district}
                   onChange={(e) => setDistrict(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500 bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-red-500 bg-white"
                 >
                   <option value="Nyarugenge">Nyarugenge (Kigali CBD / Cartier Mateus)</option>
                   <option value="Gasabo">Gasabo (Kimironko / Gisozi)</option>
@@ -232,7 +232,7 @@ export const WholesaleStoreModal: React.FC<WholesaleStoreModalProps> = ({ isOpen
                 <select
                   value={storeType}
                   onChange={(e) => setStoreType(e.target.value as any)}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500 bg-white"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-red-500 bg-white"
                 >
                   <option value="distributor">Wholesale Distributor</option>
                   <option value="importer">Direct Container Importer</option>
@@ -251,7 +251,7 @@ export const WholesaleStoreModal: React.FC<WholesaleStoreModalProps> = ({ isOpen
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="e.g. Cartier Mateus, Legacy Mateus Building F1 Room 04"
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-red-500"
               />
             </div>
 
@@ -264,7 +264,7 @@ export const WholesaleStoreModal: React.FC<WholesaleStoreModalProps> = ({ isOpen
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Describe equipment lines offered (e.g. Gas cylinders, commercial scales, blenders, espresso machines...)"
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                className="w-full px-3 py-2 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-red-500"
               />
             </div>
 
@@ -286,7 +286,7 @@ export const WholesaleStoreModal: React.FC<WholesaleStoreModalProps> = ({ isOpen
               <button
                 type="submit"
                 disabled={isSubmitting}
-                className="px-6 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold flex items-center gap-1.5 shadow-sm transition-all"
+                className="px-6 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold flex items-center gap-1.5 shadow-sm transition-all"
               >
                 <Store className="w-4 h-4" />
                 <span>{isSubmitting ? 'Registering...' : 'Register Wholesale Store'}</span>
