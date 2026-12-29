@@ -1,4 +1,4 @@
-import supabaseConfigDefaults from '../../supabase-config.json';
+import supabaseConfigDefaults from '../../supabase-config.json' with { type: 'json' };
 
 export function getSupabaseUrl(): string {
   return (

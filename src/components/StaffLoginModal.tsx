@@ -14,6 +14,8 @@ import {
 import { useApp } from '../context/AppContext.tsx';
 import {
   isAdminAuthorized,
+  isStaticGithubPagesHost,
+  getAdminApiBaseUrl,
   getServerAdminAuthStatus,
   setupServerAdminCredentials,
   loginWithServerAdminCredentials,
@@ -181,14 +183,39 @@ export const StaffLoginModal: React.FC<StaffLoginModalProps> = ({ onOpenDashboar
             {apiUnavailable ? (
               <div className="space-y-3">
                 <div className="p-4 rounded-xl bg-amber-950/50 border border-amber-700/70 text-amber-100 text-xs leading-relaxed space-y-1.5">
-                  <p>
-                    {authStatus?.reason === 'html_fallback' || authStatus?.reason === 'not_found'
-                      ? 'This link is serving the site without the Netlify admin login functions active yet.'
-                      : 'Could not connect to the admin login function (/api/admin/*). Please retry in a moment.'}
-                  </p>
-                  {(authStatus?.reason === 'html_fallback' || authStatus?.reason === 'not_found') && (
-                    <p className="text-amber-200/80">
-                      Deploy the latest code (including <span className="font-mono">netlify/functions</span> and <span className="font-mono">_redirects</span>) to Netlify, or open the live dev preview.
+                  {authStatus?.reason === 'html_fallback' || authStatus?.reason === 'not_found' ? (
+                    isStaticGithubPagesHost() && !getAdminApiBaseUrl() ? (
+                      <>
+                        <p>
+                          GitHub Pages hosts static storefront files only, so admin login (<span className="font-mono">/api/admin/*</span>) is not running on this address.
+                        </p>
+                        <p className="text-amber-200/80">
+                          Open the admin panel on your Vercel or Netlify deployment, or set <span className="font-mono">VITE_API_BASE_URL</span> in GitHub Actions secrets to connect this domain to it.
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p>
+                          This link is serving the site without the admin login API functions active yet.
+                        </p>
+                        <p className="text-amber-200/80">
+                          Deploy the latest code (including <span className="font-mono">api/handler.ts</span> for Vercel or <span className="font-mono">netlify/functions</span> for Netlify), or retry after the deploy finishes.
+                        </p>
+                      </>
+                    )
+                  ) : authStatus?.reason === 'server_error' ? (
+                    <>
+                      <p>
+                        The admin login function (<span className="font-mono">/api/admin/*</span>) returned a server error
+                        {authStatus.statusCode ? ` (HTTP ${authStatus.statusCode})` : ''}.
+                      </p>
+                      <p className="text-amber-200/80">
+                        Redeploy the latest code with your host&apos;s server functions updated, then press Retry Connection.
+                      </p>
+                    </>
+                  ) : (
+                    <p>
+                      Could not connect to the admin login function (<span className="font-mono">/api/admin/*</span>). Check your internet connection or host settings and retry.
                     </p>
                   )}
                 </div>

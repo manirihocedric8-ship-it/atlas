@@ -21,6 +21,25 @@ export interface ServerAdminAuthStatus {
   configured: boolean;
   source: 'env' | 'claimed' | 'none' | 'unavailable';
   reason?: 'html_fallback' | 'not_found' | 'network' | 'server_error';
+  statusCode?: number;
+}
+
+export function getAdminApiBaseUrl(): string {
+  const raw = String((import.meta as any)?.env?.VITE_API_BASE_URL || '').trim();
+  if (!raw) return '';
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return '';
+    return parsed.origin;
+  } catch {
+    return '';
+  }
+}
+
+export function isStaticGithubPagesHost(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname.toLowerCase();
+  return /\.github\.io$/i.test(host) || host === 'www.wamamaye.com' || host === 'wamamaye.com';
 }
 
 export function isAdminAuthorized(user: User | null | undefined): boolean {
@@ -47,23 +66,32 @@ function wait(ms: number): Promise<void> {
 async function fetchAdminEndpoint(
   endpointName: 'auth-status' | 'setup' | 'login' | 'session' | 'logout',
   init?: RequestInit
-): Promise<{ res: Response | null; reason?: ServerAdminAuthStatus['reason'] }> {
+): Promise<{
+  res: Response | null;
+  reason?: ServerAdminAuthStatus['reason'];
+  statusCode?: number;
+}> {
+  const base = getAdminApiBaseUrl();
   const candidates = [
-    `/api/admin/${endpointName}`,
-    `/.netlify/functions/admin-${endpointName}`
+    `${base}/api/admin/${endpointName}`,
+    `${base}/.netlify/functions/admin-${endpointName}`
   ];
   let lastReason: ServerAdminAuthStatus['reason'] = 'network';
+  let lastStatusCode: number | undefined;
+  let lastResponse: Response | null = null;
 
   for (const url of candidates) {
     try {
       const res = await fetch(url, {
         ...init,
-        credentials: 'same-origin',
+        credentials: base ? 'omit' : 'same-origin',
         cache: 'no-store'
       });
       if (isJsonResponse(res)) {
-        return { res };
+        return { res, statusCode: res.status };
       }
+      lastResponse = res;
+      lastStatusCode = res.status;
       if (res.status === 404) {
         lastReason = 'not_found';
         continue;
@@ -73,29 +101,36 @@ async function fetchAdminEndpoint(
         continue;
       }
       lastReason = res.status >= 500 ? 'server_error' : 'network';
-      return { res, reason: lastReason };
+      continue;
     } catch {
       lastReason = 'network';
     }
   }
 
-  return { res: null, reason: lastReason };
+  return { res: lastResponse, reason: lastReason, statusCode: lastStatusCode };
 }
 
 export async function getServerAdminAuthStatus(retries = 3): Promise<ServerAdminAuthStatus> {
   const delays = [300, 800, 1500];
   let lastReason: ServerAdminAuthStatus['reason'] = 'network';
+  let lastStatusCode: number | undefined;
 
   for (let attempt = 0; attempt <= retries; attempt++) {
-    const { res, reason } = await fetchAdminEndpoint('auth-status');
+    const { res, reason, statusCode } = await fetchAdminEndpoint('auth-status');
     if (reason) lastReason = reason;
+    if (statusCode !== undefined) lastStatusCode = statusCode;
 
     if (!res) {
-      if (attempt < retries) {
+      if (attempt < retries && lastReason !== 'not_found' && lastReason !== 'html_fallback') {
         await wait(delays[attempt] ?? 1500);
         continue;
       }
-      return { configured: false, source: 'unavailable', reason: lastReason };
+      return {
+        configured: false,
+        source: 'unavailable',
+        reason: lastReason,
+        statusCode: lastStatusCode
+      };
     }
 
     const retryable = res.status === 502 || res.status === 503 || res.status === 504;
@@ -112,14 +147,15 @@ export async function getServerAdminAuthStatus(retries = 3): Promise<ServerAdmin
       return {
         configured: false,
         source: 'unavailable',
-        reason: res.status === 404 ? 'not_found' : res.status >= 500 ? 'server_error' : lastReason
+        reason: res.status === 404 ? 'not_found' : res.status >= 500 ? 'server_error' : lastReason,
+        statusCode: res.status
       };
     }
 
     try {
       const data = await res.json();
       if (typeof data?.configured !== 'boolean') {
-        return { configured: false, source: 'unavailable', reason: 'server_error' };
+        return { configured: false, source: 'unavailable', reason: 'server_error', statusCode: res.status };
       }
       return {
         configured: data.configured,
@@ -131,10 +167,15 @@ export async function getServerAdminAuthStatus(retries = 3): Promise<ServerAdmin
             : 'none'
       };
     } catch {
-      return { configured: false, source: 'unavailable', reason: 'server_error' };
+      return { configured: false, source: 'unavailable', reason: 'server_error', statusCode: res.status };
     }
   }
-  return { configured: false, source: 'unavailable', reason: lastReason };
+  return {
+    configured: false,
+    source: 'unavailable',
+    reason: lastReason,
+    statusCode: lastStatusCode
+  };
 }
 
 export async function setupServerAdminCredentials(

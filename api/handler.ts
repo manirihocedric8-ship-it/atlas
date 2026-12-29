@@ -10,7 +10,12 @@ import { handler as momoCapabilitiesHandler } from '../netlify/functions/momo-ca
 import { handler as momoInitiateHandler } from '../netlify/functions/momo-initiate.ts';
 import { handler as momoStatusHandler } from '../netlify/functions/momo-status.ts';
 import { handler as momoWebhookHandler } from '../netlify/functions/momo-webhook.ts';
-import type { NetlifyEvent, NetlifyResponse } from '../netlify/lib/common.ts';
+import {
+  buildCorsHeaders,
+  preflightResponse,
+  type NetlifyEvent,
+  type NetlifyResponse
+} from '../netlify/lib/common.ts';
 
 type RouteHandler = (event: NetlifyEvent) => Promise<NetlifyResponse>;
 
@@ -67,6 +72,38 @@ export default async function handler(req: any, res: any) {
     pathname = pathname.replace(/\/+$/, '');
   }
 
+  const headers: Record<string, string | undefined> = {};
+  for (const [k, v] of Object.entries(req.headers || {})) {
+    headers[k] = Array.isArray(v) ? v.join(', ') : (v as string | undefined);
+  }
+  if (!headers['x-forwarded-for'] && req.socket?.remoteAddress) {
+    headers['x-forwarded-for'] = req.socket.remoteAddress;
+  }
+
+  const baseEvent: NetlifyEvent = {
+    httpMethod: req.method || 'GET',
+    path: pathname,
+    rawUrl,
+    headers,
+    queryStringParameters,
+    body: '',
+    isBase64Encoded: false
+  };
+
+  if (baseEvent.httpMethod === 'OPTIONS') {
+    const preflight = preflightResponse(baseEvent);
+    res.statusCode = preflight.statusCode;
+    if (preflight.headers) {
+      for (const [k, v] of Object.entries(preflight.headers)) {
+        res.setHeader(k, v);
+      }
+    }
+    res.end('');
+    return;
+  }
+
+  const corsHeaders = buildCorsHeaders(baseEvent);
+
   let target = ROUTE_MAP[pathname];
   if (!target && pathname.startsWith('/api/payments/momo/status/')) {
     target = momoStatusHandler;
@@ -78,42 +115,30 @@ export default async function handler(req: any, res: any) {
   if (!target) {
     res.statusCode = 404;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    for (const [k, v] of Object.entries(corsHeaders)) res.setHeader(k, v);
     res.end(JSON.stringify({ error: 'API endpoint not found' }));
     return;
   }
 
   try {
     const body = await readRequestBody(req);
-    const headers: Record<string, string | undefined> = {};
-    for (const [k, v] of Object.entries(req.headers || {})) {
-      headers[k] = Array.isArray(v) ? v.join(', ') : (v as string | undefined);
-    }
-    if (!headers['x-forwarded-for'] && req.socket?.remoteAddress) {
-      headers['x-forwarded-for'] = req.socket.remoteAddress;
-    }
-
     const result = await target({
-      httpMethod: req.method || 'GET',
-      path: pathname,
-      rawUrl,
-      headers,
-      queryStringParameters,
-      body,
-      isBase64Encoded: false
+      ...baseEvent,
+      body
     });
 
     res.statusCode = result.statusCode || 200;
-    if (result.headers) {
-      for (const [k, v] of Object.entries(result.headers)) {
-        if (v !== undefined) {
-          res.setHeader(k, v);
-        }
+    const mergedHeaders = { ...corsHeaders, ...(result.headers || {}) };
+    for (const [k, v] of Object.entries(mergedHeaders)) {
+      if (v !== undefined) {
+        res.setHeader(k, v);
       }
     }
     res.end(result.body || '');
   } catch (err: any) {
     res.statusCode = 500;
     res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    for (const [k, v] of Object.entries(corsHeaders)) res.setHeader(k, v);
     res.end(JSON.stringify({ error: err?.message || 'Function execution error' }));
   }
 }

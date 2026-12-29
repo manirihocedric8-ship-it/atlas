@@ -55,6 +55,60 @@ export function getHeader(event: NetlifyEvent, name: string): string {
   return '';
 }
 
+function parseOrigin(raw: string): string | null {
+  try {
+    const parsed = new URL(raw.trim());
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    return parsed.origin;
+  } catch {
+    return null;
+  }
+}
+
+export function getAllowedCorsOrigin(event: NetlifyEvent): string | null {
+  const requestOrigin = parseOrigin(getHeader(event, 'origin'));
+  if (!requestOrigin) return null;
+
+  const allowed = new Set<string>();
+  const rawList = [process.env.APP_URL || '', process.env.ALLOWED_ORIGINS || ''].join(',');
+  for (const item of rawList.split(',')) {
+    const normalized = parseOrigin(item);
+    if (normalized) allowed.add(normalized);
+  }
+
+  // Also allow same-host origin checks behind reverse proxies
+  const host = (getHeader(event, 'x-forwarded-host') || getHeader(event, 'host')).split(',')[0].trim();
+  const proto = (getHeader(event, 'x-forwarded-proto') || 'https').split(',')[0].trim();
+  if (host) {
+    const selfOrigin = parseOrigin(`${proto}://${host}`);
+    if (selfOrigin) allowed.add(selfOrigin);
+  }
+
+  return allowed.has(requestOrigin) ? requestOrigin : null;
+}
+
+export function buildCorsHeaders(event: NetlifyEvent): Record<string, string> {
+  const allowedOrigin = getAllowedCorsOrigin(event);
+  if (!allowedOrigin) return {};
+  return {
+    'Access-Control-Allow-Origin': allowedOrigin,
+    Vary: 'Origin',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Methods': 'GET, POST, OPTIONS'
+  };
+}
+
+export function preflightResponse(event: NetlifyEvent): NetlifyResponse {
+  return {
+    statusCode: 204,
+    headers: {
+      'Cache-Control': 'no-store',
+      ...buildCorsHeaders(event)
+    },
+    body: ''
+  };
+}
+
 export function parseJsonBody<T = Record<string, any>>(event: NetlifyEvent): T | null {
   if (!event.body) return {} as T;
   try {
