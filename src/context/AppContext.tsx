@@ -693,7 +693,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }
     try {
       const merged = { ...settings, ...newSettings, updated_at: new Date().toISOString() };
-      await saveSettingsToSupabase(merged);
+      await saveSettingsToSupabase(merged, authToken || undefined);
       saveAuditLogToSupabase({
         id: `aud-${Date.now()}`,
         user_id: currentUser.id,

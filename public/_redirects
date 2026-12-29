@@ -4,6 +4,7 @@
 /api/admin/login /.netlify/functions/admin-login 200!
 /api/admin/session /.netlify/functions/admin-session 200!
 /api/admin/logout /.netlify/functions/admin-logout 200!
+/api/admin/settings /.netlify/functions/admin-settings 200!
 /api/maps/reverse-geocode /.netlify/functions/maps-reverse-geocode 200!
 /api/maps/geocode /.netlify/functions/maps-geocode 200!
 /api/payments/momo/capabilities /.netlify/functions/momo-capabilities 200!

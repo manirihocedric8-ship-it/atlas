@@ -1,5 +1,6 @@
 import { supabase } from '../lib/supabase.ts';
 import { uploadDataUrlIfNeeded } from './supabaseStorage.ts';
+import { saveAdminSettingsViaServer } from './authService.ts';
 import {
   Product,
   Category,
@@ -1437,7 +1438,10 @@ export async function getSupabaseSettings(): Promise<BusinessSettings | null> {
   return map as BusinessSettings;
 }
 
-export async function saveSettingsToSupabase(settingsData: BusinessSettings): Promise<void> {
+export async function saveSettingsToSupabase(
+  settingsData: BusinessSettings,
+  adminToken?: string
+): Promise<void> {
   const entries = Object.entries(settingsData || {}).filter(([, v]) => v !== undefined);
   const rows: Array<{ key: string; value: string }> = [];
   for (const [k, v] of entries) {
@@ -1448,8 +1452,24 @@ export async function saveSettingsToSupabase(settingsData: BusinessSettings): Pr
     rows.push({ key: k, value: strVal });
   }
   if (rows.length === 0) return;
+
+  if (adminToken) {
+    const serverRes = await saveAdminSettingsViaServer(rows, adminToken);
+    if (serverRes.success) return;
+    if (!serverRes.apiUnavailable || (serverRes.reason !== 'not_found' && serverRes.reason !== 'html_fallback')) {
+      throw new Error(serverRes.error || 'Could not save settings.');
+    }
+  }
+
   const { error } = await supabase.from('business_settings').upsert(rows, { onConflict: 'key' });
-  if (error) throw new Error(error.message);
+  if (error) {
+    if (/row-level security/i.test(error.message)) {
+      throw new Error(
+        'Cannot save settings directly from the browser because database protection (RLS) is enabled. Open the admin panel on your Vercel or Netlify deployment with SUPABASE_SERVICE_ROLE_KEY configured.'
+      );
+    }
+    throw new Error(error.message);
+  }
 }
 
 export function subscribeToSupabaseSettings(onUpdate: (settings: BusinessSettings) => void): () => void {

@@ -64,7 +64,7 @@ function wait(ms: number): Promise<void> {
 }
 
 async function fetchAdminEndpoint(
-  endpointName: 'auth-status' | 'setup' | 'login' | 'session' | 'logout',
+  endpointName: 'auth-status' | 'setup' | 'login' | 'session' | 'logout' | 'settings',
   init?: RequestInit
 ): Promise<{
   res: Response | null;
@@ -254,6 +254,46 @@ export async function logoutServerAdminSession(token: string): Promise<void> {
   } catch {
     // Clear in-memory state even if network request fails
   }
+}
+
+export async function saveAdminSettingsViaServer(
+  rows: Array<{ key: string; value: string }>,
+  token: string
+): Promise<{
+  success: boolean;
+  error?: string;
+  apiUnavailable?: boolean;
+  reason?: ServerAdminAuthStatus['reason'];
+}> {
+  if (!token) {
+    return { success: false, error: 'Admin session missing. Please sign in again.' };
+  }
+  const { res, reason } = await fetchAdminEndpoint('settings', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`
+    },
+    body: JSON.stringify({ rows })
+  });
+
+  if (!res || !isJsonResponse(res)) {
+    return {
+      success: false,
+      apiUnavailable: true,
+      reason: reason || 'network',
+      error: 'Could not reach the admin settings API (/api/admin/settings).'
+    };
+  }
+
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data?.success) {
+    return {
+      success: false,
+      error: data?.error || `Failed to save settings (HTTP ${res.status}).`
+    };
+  }
+  return { success: true };
 }
 
 function normalizeRole(raw: unknown): Role | undefined {

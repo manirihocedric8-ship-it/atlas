@@ -46,6 +46,12 @@
   force = true
 
 [[redirects]]
+  from = "/api/admin/settings"
+  to = "/.netlify/functions/admin-settings"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/api/maps/reverse-geocode"
   to = "/.netlify/functions/maps-reverse-geocode"
   status = 200

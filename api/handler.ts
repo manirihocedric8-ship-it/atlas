@@ -4,6 +4,7 @@ import { handler as adminSetupHandler } from '../netlify/functions/admin-setup.t
 import { handler as adminLoginHandler } from '../netlify/functions/admin-login.ts';
 import { handler as adminSessionHandler } from '../netlify/functions/admin-session.ts';
 import { handler as adminLogoutHandler } from '../netlify/functions/admin-logout.ts';
+import { handler as adminSettingsHandler } from '../netlify/functions/admin-settings.ts';
 import { handler as mapsReverseGeocodeHandler } from '../netlify/functions/maps-reverse-geocode.ts';
 import { handler as mapsGeocodeHandler } from '../netlify/functions/maps-geocode.ts';
 import { handler as momoCapabilitiesHandler } from '../netlify/functions/momo-capabilities.ts';
@@ -26,6 +27,7 @@ const ROUTE_MAP: Record<string, RouteHandler> = {
   '/api/admin/login': adminLoginHandler,
   '/api/admin/session': adminSessionHandler,
   '/api/admin/logout': adminLogoutHandler,
+  '/api/admin/settings': adminSettingsHandler,
   '/api/maps/reverse-geocode': mapsReverseGeocodeHandler,
   '/api/maps/geocode': mapsGeocodeHandler,
   '/api/payments/momo/capabilities': momoCapabilitiesHandler,
