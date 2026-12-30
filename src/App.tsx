@@ -18,12 +18,20 @@ import {
   ChevronDown,
   Check,
   AlertTriangle,
-  X
+  X,
+  Shuffle
 } from 'lucide-react';
 import { APIProvider } from '@vis.gl/react-google-maps';
 import { getThemeTokens } from './utils/theme.ts';
 import { buildCategoryTree } from './utils/categoryTree.ts';
 import { isAdminAuthorized } from './services/authService.ts';
+import {
+  AUTO_RESHUFFLE_INTERVAL_MS,
+  createFreshShuffleSeed,
+  mixProductsAcrossCategories,
+  readPreviousTopProductIds,
+  rememberTopProductIds
+} from './utils/productShuffle.ts';
 
 function isAdminLocation(): boolean {
   if (typeof window === 'undefined') return false;
@@ -67,13 +75,44 @@ const MainAppContent: React.FC = () => {
   const [openCategoryMenuId, setOpenCategoryMenuId] = useState<string | null>(null);
   const categoryBarRef = useRef<HTMLDivElement>(null);
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [sortBy, setSortBy] = useState<string>('featured');
+  const [sortBy, setSortBy] = useState<string>('mixed');
+  const [shuffleSeed, setShuffleSeed] = useState<number>(() => createFreshShuffleSeed());
+  const [avoidLeadingIds, setAvoidLeadingIds] = useState<string[]>(() =>
+    readPreviousTopProductIds()
+  );
   const [visibleCount, setVisibleCount] = useState<number>(24);
   const [mapsQuotaExceeded, setMapsQuotaExceeded] = useState<boolean>(false);
+
+  const reshuffleCatalog = (currentVisibleTopIds?: string[]) => {
+    if (currentVisibleTopIds && currentVisibleTopIds.length > 0) {
+      setAvoidLeadingIds(currentVisibleTopIds);
+    } else {
+      setAvoidLeadingIds(readPreviousTopProductIds());
+    }
+    setShuffleSeed((prev) => createFreshShuffleSeed(prev));
+    setSortBy('mixed');
+  };
 
   useEffect(() => {
     setVisibleCount(24);
   }, [selectedCategory, searchQuery, sortBy]);
+
+  // Periodically remix homepage product order when user is idle near the top (never disrupts active browsing)
+  useEffect(() => {
+    if (currentView !== 'store' || activePage !== 'home' || sortBy !== 'mixed') return;
+    const timer = window.setInterval(() => {
+      if (
+        document.visibilityState === 'visible' &&
+        !viewingProduct &&
+        !searchQuery.trim() &&
+        window.scrollY < 200
+      ) {
+        setAvoidLeadingIds(readPreviousTopProductIds());
+        setShuffleSeed((prev) => createFreshShuffleSeed(prev));
+      }
+    }, AUTO_RESHUFFLE_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [currentView, activePage, sortBy, viewingProduct, searchQuery]);
 
   useEffect(() => {
     const onQuotaExceeded = () => setMapsQuotaExceeded(true);
@@ -143,37 +182,61 @@ const MainAppContent: React.FC = () => {
     }
   }, [currentView]);
 
-  // Filter and sort products (main category includes its nested subcategories)
+  // Filter and sort/mix products (main category includes its nested subcategories)
   const filteredProducts = useMemo(() => {
     const allowedCategoryIds =
       selectedCategory === 'all'
         ? null
         : new Set(categoryTree.memberIdsById.get(selectedCategory) || [selectedCategory]);
 
-    return products
-      .filter((p) => {
-        const query = searchQuery.toLowerCase().trim();
-        const matchesSearch =
-          !query ||
-          p.name.toLowerCase().includes(query) ||
-          p.brand.toLowerCase().includes(query) ||
-          p.description.toLowerCase().includes(query) ||
-          p.sku.toLowerCase().includes(query);
+    const query = searchQuery.toLowerCase().trim();
+    const matched = products.filter((p) => {
+      const matchesSearch =
+        !query ||
+        p.name.toLowerCase().includes(query) ||
+        p.brand.toLowerCase().includes(query) ||
+        p.description.toLowerCase().includes(query) ||
+        p.sku.toLowerCase().includes(query);
 
-        const matchesCategory =
-          !allowedCategoryIds || allowedCategoryIds.has(p.category_id);
+      const matchesCategory =
+        !allowedCategoryIds || allowedCategoryIds.has(p.category_id);
 
-        return matchesSearch && matchesCategory;
-      })
-      .sort((a, b) => {
-        if (sortBy === 'price_asc') return a.selling_price - b.selling_price;
-        if (sortBy === 'price_desc') return b.selling_price - a.selling_price;
-        if (sortBy === 'newest') {
-          return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
-        }
-        return (b.is_featured || 0) - (a.is_featured || 0);
-      });
-  }, [products, searchQuery, selectedCategory, sortBy, categoryTree]);
+      return matchesSearch && matchesCategory;
+    });
+
+    if (sortBy === 'price_asc') {
+      return [...matched].sort((a, b) => a.selling_price - b.selling_price);
+    }
+    if (sortBy === 'price_desc') {
+      return [...matched].sort((a, b) => b.selling_price - a.selling_price);
+    }
+    if (sortBy === 'newest') {
+      return [...matched].sort(
+        (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      );
+    }
+    if (sortBy === 'featured') {
+      return [...matched].sort((a, b) => (b.is_featured || 0) - (a.is_featured || 0));
+    }
+
+    // Default 'mixed' mode: interleave all available categories in a fair random order
+    return mixProductsAcrossCategories(
+      matched,
+      shuffleSeed,
+      (p) =>
+        selectedCategory === 'all'
+          ? categoryTree.parentIdBySubId.get(p.category_id) || p.category_id || 'uncategorized'
+          : p.category_id || 'uncategorized',
+      avoidLeadingIds
+    );
+  }, [products, searchQuery, selectedCategory, sortBy, categoryTree, shuffleSeed, avoidLeadingIds]);
+
+  // Remember leading homepage products so the next refresh surfaces a different opening mix
+  useEffect(() => {
+    if (sortBy === 'mixed' && selectedCategory === 'all' && !searchQuery.trim() && filteredProducts.length > 0) {
+      rememberTopProductIds(filteredProducts, 8);
+    }
+  }, [filteredProducts, sortBy, selectedCategory, searchQuery]);
 
   const activeParentId =
     selectedCategory === 'all'
@@ -245,8 +308,17 @@ const MainAppContent: React.FC = () => {
                   </h2>
                 </div>
 
-                {/* Sort dropdown */}
+                {/* Sort & Shuffle controls */}
                 <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+                  <button
+                    type="button"
+                    onClick={() => reshuffleCatalog(filteredProducts.slice(0, 8).map((p) => p.id))}
+                    className="inline-flex items-center gap-1.5 bg-neutral-950 hover:bg-[#DC2626] text-white px-3.5 py-2.5 sm:py-2 rounded-xl text-[13px] sm:text-xs font-bold shadow-2xs min-h-[42px] sm:min-h-0 transition-colors cursor-pointer"
+                    title={t.shuffleLabel}
+                  >
+                    <Shuffle className="w-3.5 h-3.5 shrink-0" />
+                    <span>{t.shuffleLabel}</span>
+                  </button>
                   <div className="flex items-center gap-2 bg-neutral-50 px-3 py-2.5 sm:py-2 rounded-xl border border-neutral-200 shadow-2xs min-h-[42px] sm:min-h-0">
                     <ArrowUpDown className="w-4 h-4 text-neutral-600 shrink-0" />
                     <span className="text-[13px] sm:text-xs text-neutral-600 font-medium">{t.sortLabel}</span>
@@ -255,6 +327,7 @@ const MainAppContent: React.FC = () => {
                       onChange={(e) => setSortBy(e.target.value)}
                       className="text-[14px] sm:text-xs font-bold text-neutral-950 bg-transparent focus:outline-none cursor-pointer"
                     >
+                      <option value="mixed">{t.sortMixed}</option>
                       <option value="featured">{t.sortFeatured}</option>
                       <option value="price_asc">{t.sortPriceAsc}</option>
                       <option value="price_desc">{t.sortPriceDesc}</option>

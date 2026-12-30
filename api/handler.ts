@@ -5,6 +5,9 @@ import { handler as adminLoginHandler } from '../netlify/functions/admin-login.t
 import { handler as adminSessionHandler } from '../netlify/functions/admin-session.ts';
 import { handler as adminLogoutHandler } from '../netlify/functions/admin-logout.ts';
 import { handler as adminSettingsHandler } from '../netlify/functions/admin-settings.ts';
+import { handler as adminWhatsAppStatusHandler } from '../netlify/functions/admin-whatsapp-status.ts';
+import { handler as adminWhatsAppRetryHandler } from '../netlify/functions/admin-whatsapp-retry.ts';
+import { handler as whatsappOrderNotifyHandler } from '../netlify/functions/whatsapp-order-notify.ts';
 import { handler as mapsReverseGeocodeHandler } from '../netlify/functions/maps-reverse-geocode.ts';
 import { handler as mapsGeocodeHandler } from '../netlify/functions/maps-geocode.ts';
 import { handler as momoCapabilitiesHandler } from '../netlify/functions/momo-capabilities.ts';
@@ -28,6 +31,9 @@ const ROUTE_MAP: Record<string, RouteHandler> = {
   '/api/admin/session': adminSessionHandler,
   '/api/admin/logout': adminLogoutHandler,
   '/api/admin/settings': adminSettingsHandler,
+  '/api/admin/whatsapp-status': adminWhatsAppStatusHandler,
+  '/api/admin/whatsapp-retry': adminWhatsAppRetryHandler,
+  '/api/notifications/whatsapp-order': whatsappOrderNotifyHandler,
   '/api/maps/reverse-geocode': mapsReverseGeocodeHandler,
   '/api/maps/geocode': mapsGeocodeHandler,
   '/api/payments/momo/capabilities': momoCapabilitiesHandler,

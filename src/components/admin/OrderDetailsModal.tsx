@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Package, MapPin, Phone, CheckCircle2, Printer, Truck, MessageCircle, ExternalLink, ShieldCheck, XCircle, Calendar } from 'lucide-react';
+import { X, Package, MapPin, Phone, CheckCircle2, Printer, Truck, MessageCircle, ExternalLink, ShieldCheck, XCircle, Calendar, RefreshCw, AlertTriangle } from 'lucide-react';
 import { Order } from '../../types/index.ts';
 import { formatRWF, formatDate } from '../../utils/formatters.ts';
 import { useApp } from '../../context/AppContext.tsx';
@@ -9,6 +9,11 @@ import {
   verifyManualPaymentInSupabase,
   confirmCodPaymentInSupabase
 } from '../../services/supabaseData.ts';
+import {
+  fetchOrderWhatsAppStatus,
+  retryOrderWhatsAppNotification,
+  type WhatsAppNotificationRow
+} from '../../services/whatsappApi.ts';
 import { buildGoogleMapsPinLink } from '../../data/rwandaLocations.ts';
 
 interface OrderDetailsModalProps {
@@ -29,6 +34,32 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
   const [loading, setLoading] = useState(true);
   const [updating, setUpdating] = useState(false);
   const [error, setError] = useState('');
+  const [waStatusLoading, setWaStatusLoading] = useState(false);
+  const [waRetrying, setWaRetrying] = useState<'admin' | 'customer' | 'both' | null>(null);
+  const [waConfigured, setWaConfigured] = useState<boolean | null>(null);
+  const [waTableAvailable, setWaTableAvailable] = useState<boolean>(true);
+  const [waRecords, setWaRecords] = useState<WhatsAppNotificationRow[]>([]);
+  const [waNotice, setWaNotice] = useState('');
+
+  const loadWhatsAppStatus = async () => {
+    if (!authToken) return;
+    setWaStatusLoading(true);
+    try {
+      const res = await fetchOrderWhatsAppStatus(orderId, authToken);
+      if (res.success) {
+        setWaConfigured(res.configured);
+        setWaTableAvailable(res.tableAvailable);
+        setWaRecords(res.notifications);
+        setWaNotice('');
+      } else {
+        setWaNotice(res.error || '');
+      }
+    } catch {
+      // Non-blocking status panel
+    } finally {
+      setWaStatusLoading(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -45,10 +76,32 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
         if (active) setLoading(false);
       }
     })();
+    if (authToken) {
+      loadWhatsAppStatus();
+    }
     return () => {
       active = false;
     };
-  }, [orderId]);
+  }, [orderId, authToken]);
+
+  const handleRetryWhatsApp = async (target: 'admin' | 'customer' | 'both') => {
+    if (!order || !authToken) return;
+    setWaRetrying(target);
+    setWaNotice('');
+    try {
+      const res = await retryOrderWhatsAppNotification(order.id, authToken, target, order.order_number);
+      if (!res.success && res.error) {
+        setWaNotice(res.error);
+      } else if (res.success) {
+        setWaNotice('WhatsApp notification updated.');
+      }
+      await loadWhatsAppStatus();
+    } catch (err: any) {
+      setWaNotice(err?.message || 'Failed to retry WhatsApp notification.');
+    } finally {
+      setWaRetrying(null);
+    }
+  };
 
   const handleStatusChange = async (order_status?: string, payment_status?: string, tracking_stage?: string) => {
     if (!order) return;
@@ -225,6 +278,112 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                   ))}
                 </tbody>
               </table>
+            </div>
+
+            {/* Automated WhatsApp Cloud API Status */}
+            <div className="p-3.5 rounded-xl bg-[#0A0A0A] border border-[#262626] space-y-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-bold text-white">
+                  <MessageCircle className="w-4 h-4 text-[#DC2626]" />
+                  <span>WhatsApp Order Notifications</span>
+                  {waConfigured === false && (
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-red-950/70 border border-red-800 text-red-200">
+                      Not configured
+                    </span>
+                  )}
+                  {waConfigured === true && !waTableAvailable && (
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-neutral-800 border border-neutral-600 text-neutral-200">
+                      Migration pending
+                    </span>
+                  )}
+                </div>
+                {authToken && (
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={waStatusLoading || waRetrying !== null}
+                      onClick={loadWhatsAppStatus}
+                      className="px-2.5 py-1 rounded-lg bg-[#1A1A1A] hover:bg-[#262626] border border-[#333333] text-neutral-200 font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${waStatusLoading ? 'animate-spin' : ''}`} />
+                      <span>Refresh</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={waRetrying !== null}
+                      onClick={() => handleRetryWhatsApp('both')}
+                      className="px-2.5 py-1 rounded-lg bg-[#DC2626] hover:bg-[#B91C1C] text-white font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw className={`w-3 h-3 ${waRetrying === 'both' ? 'animate-spin' : ''}`} />
+                      <span>{waRetrying === 'both' ? 'Sending...' : 'Send / Retry Both'}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {waNotice && (
+                <div className="text-[11px] text-neutral-300 bg-[#141414] border border-[#2F2F2F] rounded-lg px-2.5 py-1.5 flex items-start gap-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5 text-[#DC2626] shrink-0 mt-0.5" />
+                  <span>{waNotice}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {(['admin', 'customer'] as const).map((role) => {
+                  const rec = waRecords.find((r) => r.recipient_type === role);
+                  const statusLabel = rec ? rec.status.toUpperCase() : waConfigured === false ? 'NOT CONFIGURED' : 'NOT SENT';
+                  const badgeClass =
+                    rec?.status === 'sent'
+                      ? 'bg-emerald-950/70 border-emerald-700 text-emerald-300'
+                      : rec?.status === 'failed'
+                      ? 'bg-red-950/80 border-red-700 text-red-200'
+                      : rec?.status === 'pending'
+                      ? 'bg-neutral-800 border-neutral-600 text-neutral-200'
+                      : 'bg-[#141414] border-[#2A2A2A] text-neutral-400';
+
+                  return (
+                    <div
+                      key={role}
+                      className="p-2.5 rounded-lg bg-[#111111] border border-[#242424] flex flex-col gap-1"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-bold text-white capitalize">
+                          {role === 'admin' ? 'Store Admin Alert' : 'Customer Confirmation'}
+                        </span>
+                        <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${badgeClass}`}>
+                          {statusLabel}
+                        </span>
+                      </div>
+                      {rec?.recipient_phone && (
+                        <div className="text-[11px] font-mono text-neutral-300">
+                          To: +{rec.recipient_phone.replace(/^\+/, '')}
+                          {rec.attempts > 1 ? ` · ${rec.attempts} attempts` : ''}
+                        </div>
+                      )}
+                      {rec?.sent_at && rec.status === 'sent' && (
+                        <div className="text-[10px] text-neutral-400">
+                          Sent: {formatDate(rec.sent_at)}
+                        </div>
+                      )}
+                      {rec?.error_message && (
+                        <div className="text-[10px] text-red-300 break-words">
+                          {rec.error_message}
+                        </div>
+                      )}
+                      {authToken && (rec?.status === 'failed' || rec?.status === 'skipped') && (
+                        <button
+                          type="button"
+                          disabled={waRetrying !== null}
+                          onClick={() => handleRetryWhatsApp(role)}
+                          className="mt-1 self-start px-2 py-0.5 rounded bg-[#DC2626] hover:bg-[#B91C1C] text-white text-[10px] font-bold cursor-pointer disabled:opacity-50"
+                        >
+                          {waRetrying === role ? 'Retrying...' : `Retry ${role}`}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
 
             {/* Totals & Receive Controls */}

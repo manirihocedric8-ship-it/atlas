@@ -1,6 +1,7 @@
 import { supabase } from '../lib/supabase.ts';
 import { uploadDataUrlIfNeeded } from './supabaseStorage.ts';
 import { saveAdminSettingsViaServer } from './authService.ts';
+import { triggerOrderWhatsAppNotifications } from './whatsappApi.ts';
 import {
   Product,
   Category,
@@ -819,6 +820,7 @@ export interface CreateOrderPayload {
   notes?: string;
   created_by?: string;
   idempotency_key?: string;
+  notifyWhatsApp?: boolean;
   items: Array<{ product_id: string; product_name?: string; quantity: number }>;
 }
 
@@ -1055,6 +1057,12 @@ export async function createOrderInSupabase(
     created_at: now,
     is_read: 0
   }).catch(() => {});
+
+  // Trigger automated WhatsApp Business Cloud API alerts ONLY after order & items are saved to Supabase
+  const shouldNotifyWhatsApp = payload.notifyWhatsApp ?? !isPos;
+  if (shouldNotifyWhatsApp) {
+    triggerOrderWhatsAppNotifications(createdOrder.id, createdOrder.order_number).catch(() => {});
+  }
 
   return { success: true, order: createdOrder };
 }
