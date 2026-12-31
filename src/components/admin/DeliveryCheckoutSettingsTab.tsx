@@ -11,7 +11,8 @@ import {
   Plus,
   Trash2,
   ExternalLink,
-  ShieldCheck
+  ShieldCheck,
+  Store
 } from 'lucide-react';
 import {
   BusinessSettings,
@@ -26,7 +27,9 @@ import {
 } from '../../services/supabaseData.ts';
 import {
   DEFAULT_CHECKOUT_DELIVERY_CONFIG,
+  DEFAULT_PICKUP_ADDRESS,
   getCheckoutDeliveryConfig,
+  getConfiguredDeliveryDistricts,
   buildOutsideKigaliWhatsAppUrl
 } from '../../utils/deliveryCalculator.ts';
 import { DEFAULT_CHECKOUT_LOCATIONS } from '../../data/rwandaLocations.ts';
@@ -40,6 +43,8 @@ interface DeliveryCheckoutSettingsTabProps {
   onNotifyError: (msg: string) => void;
 }
 
+const DEFAULT_KIGALI_AREAS = ['Nyarugenge', 'Gasabo', 'Kicukiro'];
+
 export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabProps> = ({
   settings,
   orders,
@@ -51,15 +56,21 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
   const initialConfig = useMemo(() => getCheckoutDeliveryConfig(settings), [settings]);
 
   const [config, setConfig] = useState<CheckoutDeliveryConfig>(initialConfig);
-  const [selectedLocDistrict, setSelectedLocDistrict] = useState<
-    'Nyarugenge' | 'Gasabo' | 'Kicukiro' | 'Outside Kigali'
-  >('Nyarugenge');
+  const [selectedLocDistrict, setSelectedLocDistrict] = useState<string>('Nyarugenge');
   const [newSectorInput, setNewSectorInput] = useState('');
+  const [newAreaName, setNewAreaName] = useState('');
+  const [newAreaFee, setNewAreaFee] = useState('0');
   const [newBlockedDate, setNewBlockedDate] = useState('');
   const [newAvailDate, setNewAvailDate] = useState('');
   const [saving, setSaving] = useState(false);
   const [processingOrderId, setProcessingOrderId] = useState<string | null>(null);
   const [quoteFeeDrafts, setQuoteFeeDrafts] = useState<Record<string, string>>({});
+
+  const configuredDistricts = useMemo(() => getConfiguredDeliveryDistricts(config), [config]);
+  const locationTabs = useMemo(
+    () => [...configuredDistricts, 'Outside Kigali'],
+    [configuredDistricts]
+  );
 
   const pendingVerificationOrders = orders.filter(
     (o) => String(o.status || '').toUpperCase() === 'PENDING_VERIFICATION'
@@ -90,7 +101,44 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
       onNotifyError(res.error || 'Failed to save checkout delivery settings');
       return;
     }
-    onNotifySuccess('Saved Kigali delivery zones, vehicle tiers, dates & COD checkout rules!');
+    onNotifySuccess('Saved flexible delivery, shop pickup, areas, fees & checkout settings!');
+  };
+
+  const handleAddDeliveryArea = () => {
+    const clean = newAreaName.trim();
+    if (!clean) return;
+    if (clean.toLowerCase() === 'outside kigali' || clean.toLowerCase() === 'shop pickup') {
+      onNotifyError('Please enter a specific area or district name.');
+      return;
+    }
+    const exists = configuredDistricts.some((d) => d.toLowerCase() === clean.toLowerCase());
+    if (exists) {
+      onNotifyError(`Area "${clean}" is already in your delivery list.`);
+      return;
+    }
+    const fee = Math.max(0, Math.round(Number(newAreaFee) || 0));
+    setConfig((prev) => ({
+      ...prev,
+      baseFees: { ...prev.baseFees, [clean]: fee },
+      locations: { ...prev.locations, [clean]: prev.locations[clean] || [] }
+    }));
+    setSelectedLocDistrict(clean);
+    setNewAreaName('');
+    setNewAreaFee('0');
+  };
+
+  const handleRemoveDeliveryArea = (area: string) => {
+    if (DEFAULT_KIGALI_AREAS.includes(area)) return;
+    setConfig((prev) => {
+      const nextBaseFees = { ...prev.baseFees };
+      delete nextBaseFees[area];
+      const nextLocations = { ...prev.locations };
+      delete nextLocations[area];
+      return { ...prev, baseFees: nextBaseFees, locations: nextLocations };
+    });
+    if (selectedLocDistrict === area) {
+      setSelectedLocDistrict('Nyarugenge');
+    }
   };
 
   const handleVerifyManualMomo = async (orderId: string, action: 'approve' | 'reject') => {
@@ -170,6 +218,8 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
     }));
   };
 
+  const feesWaivedGlobally = Boolean(config.freeDeliveryEnabled) || config.chargeDeliveryFees === false;
+
   return (
     <div className="space-y-6 text-xs">
       {/* Header */}
@@ -177,10 +227,10 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
         <div>
           <h3 className="text-base font-bold text-white flex items-center gap-2">
             <Truck className="w-5 h-5 text-[#DC2626]" />
-            <span>Kigali Delivery Calculator, Payments &amp; Verification Queue</span>
+            <span>Flexible Delivery, Shop Pickup, Fees &amp; Verification Queue</span>
           </h3>
           <p className="text-xs text-slate-400 mt-0.5">
-            Verify manual MoMo payer names, confirm Cash on Delivery, price Outside-Kigali WhatsApp quotes, and configure Kigali zones/vehicles/dates.
+            Enable free delivery, manage Shop Pickup details, add or remove delivery areas, adjust/remove fees, and verify customer payments.
           </p>
         </div>
 
@@ -389,30 +439,198 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
         </div>
       </div>
 
-      {/* SECTION B: BASE FEES, COD TOGGLE & MOMO USSD */}
+      {/* SECTION A2: GLOBAL FREE DELIVERY & SHOP PICKUP CONTROLS */}
+      <div className="p-5 rounded-2xl bg-[#111111] border border-[#DC2626]/40 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h4 className="font-bold text-white flex items-center gap-2">
+            <Store className="w-4 h-4 text-[#DC2626]" />
+            <span>Global Free Delivery &amp; Shop Pickup Settings</span>
+          </h4>
+          {feesWaivedGlobally && (
+            <span className="px-2.5 py-1 rounded-lg bg-emerald-950/80 border border-emerald-700 text-emerald-300 font-bold text-[10.5px]">
+              All Checkout Delivery Fees Are Currently 0 RWF (FREE)
+            </span>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <label className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A] cursor-pointer">
+            <div>
+              <div className="font-bold text-white">Enable Free Delivery for All Orders</div>
+              <div className="text-[11px] text-slate-400">
+                Customers pay 0 RWF delivery fee regardless of area or weight.
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={Boolean(config.freeDeliveryEnabled)}
+              onChange={(e) =>
+                setConfig((prev) => ({ ...prev, freeDeliveryEnabled: e.target.checked }))
+              }
+              className="w-5 h-5 accent-emerald-500 shrink-0"
+            />
+          </label>
+
+          <label className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A] cursor-pointer">
+            <div>
+              <div className="font-bold text-white">Charge Delivery Fees</div>
+              <div className="text-[11px] text-slate-400">
+                Turn off to temporarily waive fees without deleting your area rates below.
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={config.chargeDeliveryFees !== false}
+              onChange={(e) =>
+                setConfig((prev) => ({ ...prev, chargeDeliveryFees: e.target.checked }))
+              }
+              className="w-5 h-5 accent-[#DC2626] shrink-0"
+            />
+          </label>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+          <div>
+            <label className="block text-slate-300 font-semibold mb-1">
+              Shop Pickup Address (Shown to Customers)
+            </label>
+            <input
+              type="text"
+              value={config.pickupAddress ?? ''}
+              onChange={(e) => setConfig((p) => ({ ...p, pickupAddress: e.target.value }))}
+              placeholder={DEFAULT_PICKUP_ADDRESS}
+              className="w-full px-3 py-2 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A] text-white"
+            />
+          </div>
+          <div>
+            <label className="block text-slate-300 font-semibold mb-1">
+              Shop Pickup Instructions (Hours / Collection Note)
+            </label>
+            <input
+              type="text"
+              value={config.pickupInstructions ?? ''}
+              onChange={(e) => setConfig((p) => ({ ...p, pickupInstructions: e.target.value }))}
+              placeholder="Open Monday – Saturday. Bring your order number when collecting."
+              className="w-full px-3 py-2 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A] text-white"
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* SECTION B: DELIVERY AREAS, BASE FEES, COD TOGGLE & MOMO USSD */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="p-5 rounded-2xl bg-[#111111] border border-[#262626] space-y-4">
-          <h4 className="font-bold text-white flex items-center gap-2">
-            <MapPin className="w-4 h-4 text-[#DC2626]" />
-            <span>Kigali District Base Delivery Fees (RWF)</span>
-          </h4>
-          <div className="grid grid-cols-3 gap-3">
-            {(['Nyarugenge', 'Gasabo', 'Kicukiro'] as const).map((dist) => (
-              <div key={dist}>
-                <label className="block text-slate-400 mb-1">{dist}</label>
-                <input
-                  type="number"
-                  value={config.baseFees[dist] ?? 0}
-                  onChange={(e) =>
-                    setConfig((prev) => ({
-                      ...prev,
-                      baseFees: { ...prev.baseFees, [dist]: Math.max(0, Number(e.target.value) || 0) }
-                    }))
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h4 className="font-bold text-white flex items-center gap-2">
+              <MapPin className="w-4 h-4 text-[#DC2626]" />
+              <span>Delivery Areas &amp; Base Fees (RWF)</span>
+            </h4>
+            <button
+              type="button"
+              onClick={() =>
+                setConfig((prev) => {
+                  const zeroFees: CheckoutDeliveryConfig['baseFees'] = {
+                    Nyarugenge: 0,
+                    Gasabo: 0,
+                    Kicukiro: 0
+                  };
+                  for (const key of Object.keys(prev.baseFees)) {
+                    zeroFees[key] = 0;
                   }
-                  className="w-full px-3 py-2 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A] text-white font-mono font-bold"
-                />
-              </div>
-            ))}
+                  return { ...prev, baseFees: zeroFees };
+                })
+              }
+              className="text-[11px] text-emerald-400 hover:underline font-semibold cursor-pointer"
+            >
+              Set All Areas Free (0)
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {configuredDistricts.map((dist) => {
+              const isCustom = !DEFAULT_KIGALI_AREAS.includes(dist);
+              return (
+                <div
+                  key={dist}
+                  className="p-2.5 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A] space-y-1.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="text-slate-200 font-semibold truncate">{dist}</label>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setConfig((prev) => ({
+                            ...prev,
+                            baseFees: { ...prev.baseFees, [dist]: 0 }
+                          }))
+                        }
+                        className="px-1.5 py-0.5 rounded bg-[#1A1A1A] hover:bg-emerald-900/70 text-emerald-300 border border-[#2F2F2F] text-[10px] font-bold cursor-pointer"
+                      >
+                        Free (0)
+                      </button>
+                      {isCustom && (
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveDeliveryArea(dist)}
+                          title={`Remove ${dist}`}
+                          className="p-1 text-slate-400 hover:text-rose-400 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <input
+                    type="number"
+                    min={0}
+                    value={config.baseFees[dist] ?? 0}
+                    onChange={(e) =>
+                      setConfig((prev) => ({
+                        ...prev,
+                        baseFees: { ...prev.baseFees, [dist]: Math.max(0, Number(e.target.value) || 0) }
+                      }))
+                    }
+                    className="w-full px-3 py-1.5 rounded-lg bg-[#111111] border border-[#2A2A2A] text-white font-mono font-bold"
+                  />
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Add Custom Delivery Area */}
+          <div className="pt-2 border-t border-[#262626] space-y-2">
+            <label className="block text-slate-300 font-semibold">Add Custom Delivery Area / Zone</label>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                value={newAreaName}
+                onChange={(e) => setNewAreaName(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddDeliveryArea();
+                  }
+                }}
+                placeholder="e.g. Bugesera, Rwamagana, Musanze"
+                className="flex-1 px-3 py-2 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A] text-white"
+              />
+              <input
+                type="number"
+                min={0}
+                value={newAreaFee}
+                onChange={(e) => setNewAreaFee(e.target.value)}
+                placeholder="Fee RWF"
+                className="sm:w-28 px-3 py-2 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A] text-white font-mono"
+              />
+              <button
+                type="button"
+                onClick={handleAddDeliveryArea}
+                className="px-3.5 py-2 rounded-xl bg-[#DC2626] hover:bg-[#B91C1C] text-white font-bold flex items-center justify-center gap-1 cursor-pointer shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" /> Add Area
+              </button>
+            </div>
           </div>
 
           <div className="pt-3 border-t border-[#262626] space-y-3">
@@ -420,7 +638,7 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
               <div>
                 <div className="font-bold text-white">Allow Cash on Delivery (COD)</div>
                 <div className="text-[11px] text-slate-400">
-                  Customers can select Cash on Delivery (recorded as COD_PENDING)
+                  Admin toggle for Cash on Delivery support (checkout currently uses MTN MoMo).
                 </div>
               </div>
               <input
@@ -463,7 +681,7 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
           </div>
         </div>
 
-        {/* SECTION C: EDITABLE KIGALI LOCATION LISTS */}
+        {/* SECTION C: EDITABLE DISTRICT & SECTOR LISTS */}
         <div className="p-5 rounded-2xl bg-[#111111] border border-[#262626] space-y-4">
           <div className="flex items-center justify-between gap-2">
             <h4 className="font-bold text-white">Editable District &amp; Sector Lists</h4>
@@ -473,6 +691,7 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
                 setConfig((p) => ({
                   ...p,
                   locations: {
+                    ...p.locations,
                     Nyarugenge: [...DEFAULT_CHECKOUT_LOCATIONS.Nyarugenge],
                     Gasabo: [...DEFAULT_CHECKOUT_LOCATIONS.Gasabo],
                     Kicukiro: [...DEFAULT_CHECKOUT_LOCATIONS.Kicukiro],
@@ -487,7 +706,7 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
           </div>
 
           <div className="flex flex-wrap gap-1.5">
-            {(['Nyarugenge', 'Gasabo', 'Kicukiro', 'Outside Kigali'] as const).map((dist) => (
+            {locationTabs.map((dist) => (
               <button
                 key={dist}
                 type="button"
@@ -503,22 +722,28 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
             ))}
           </div>
 
-          <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-2 rounded-xl bg-[#0A0A0A] border border-[#262626]">
-            {(config.locations[selectedLocDistrict] || []).map((sec) => (
-              <span
-                key={sec}
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#1A1A1A] text-slate-200 border border-[#2A2A2A]"
-              >
-                <span>{sec}</span>
-                <button
-                  type="button"
-                  onClick={() => handleRemoveSector(sec)}
-                  className="text-slate-400 hover:text-rose-400 cursor-pointer"
-                >
-                  <Trash2 className="w-3 h-3" />
-                </button>
+          <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto p-2 rounded-xl bg-[#0A0A0A] border border-[#262626]">
+            {(config.locations[selectedLocDistrict] || []).length === 0 ? (
+              <span className="text-[11px] text-slate-500 p-1">
+                No sectors added yet. Customers can still select {selectedLocDistrict} or enter a location manually.
               </span>
-            ))}
+            ) : (
+              (config.locations[selectedLocDistrict] || []).map((sec) => (
+                <span
+                  key={sec}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#1A1A1A] text-slate-200 border border-[#2A2A2A]"
+                >
+                  <span>{sec}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveSector(sec)}
+                    className="text-slate-400 hover:text-rose-400 cursor-pointer"
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </button>
+                </span>
+              ))
+            )}
           </div>
 
           <div className="flex gap-2">
@@ -549,17 +774,36 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
       {/* SECTION D: WEIGHT TIERS & DELIVERY CALENDAR DATES */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="p-5 rounded-2xl bg-[#111111] border border-[#262626] space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="font-bold text-white">Product Delivery Weight Tiers &amp; Vehicles</h4>
-            <button
-              type="button"
-              onClick={() =>
-                setConfig((p) => ({ ...p, tiers: DEFAULT_CHECKOUT_DELIVERY_CONFIG.tiers }))
-              }
-              className="text-[11px] text-[#DC2626] hover:underline cursor-pointer"
-            >
-              Reset Tiers
-            </button>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() =>
+                  setConfig((p) => ({
+                    ...p,
+                    tiers: {
+                      light: { ...p.tiers.light, additionalFee: 0 },
+                      medium: { ...p.tiers.medium, additionalFee: 0 },
+                      heavy: { ...p.tiers.heavy, additionalFee: 0 },
+                      very_heavy: { ...p.tiers.very_heavy, additionalFee: 0 }
+                    }
+                  }))
+                }
+                className="text-[11px] text-emerald-400 hover:underline font-semibold cursor-pointer"
+              >
+                Zero All Fees
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setConfig((p) => ({ ...p, tiers: DEFAULT_CHECKOUT_DELIVERY_CONFIG.tiers }))
+                }
+                className="text-[11px] text-[#DC2626] hover:underline cursor-pointer"
+              >
+                Reset Tiers
+              </button>
+            </div>
           </div>
 
           {(['light', 'medium', 'heavy', 'very_heavy'] as const).map((tierKey) => {
@@ -599,9 +843,27 @@ export const DeliveryCheckoutSettingsTab: React.FC<DeliveryCheckoutSettingsTabPr
                 </div>
 
                 <div>
-                  <label className="block text-[10px] text-slate-400">Add Fee (RWF)</label>
+                  <div className="flex items-center justify-between gap-1 mb-0.5">
+                    <label className="text-[10px] text-slate-400">Add Fee (RWF)</label>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setConfig((prev) => ({
+                          ...prev,
+                          tiers: {
+                            ...prev.tiers,
+                            [tierKey]: { ...prev.tiers[tierKey], additionalFee: 0 }
+                          }
+                        }))
+                      }
+                      className="text-[9.5px] font-bold text-emerald-400 hover:underline cursor-pointer"
+                    >
+                      Set 0
+                    </button>
+                  </div>
                   <input
                     type="number"
+                    min={0}
                     value={rule.additionalFee}
                     onChange={(e) =>
                       setConfig((prev) => ({

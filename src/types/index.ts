@@ -84,6 +84,8 @@ export interface Product {
 
 export type DeliveryCategoryKey = 'light' | 'medium' | 'heavy' | 'very_heavy';
 export type DeliveryCategoryMode = 'auto' | DeliveryCategoryKey;
+export type DeliveryMethod = 'pickup' | 'delivery';
+export type DeliveryFeeStatus = 'free_pickup' | 'free_delivery' | 'no_fee' | 'calculated' | 'to_confirm';
 
 export interface ShipmentPlanItem {
   shipmentIndex: number;
@@ -101,6 +103,10 @@ export interface ShipmentPlanItem {
 }
 
 export interface DeliveryCalculationResult {
+  deliveryMethod: DeliveryMethod;
+  deliveryFeeStatus: DeliveryFeeStatus;
+  freeDeliveryApplied?: boolean;
+  locationProvided?: boolean;
   isOutsideKigali: boolean;
   outsideKigaliReason?: string;
   district: string;
@@ -127,6 +133,10 @@ export interface DeliveryTierRule {
 }
 
 export interface CheckoutDeliveryConfig {
+  freeDeliveryEnabled?: boolean;
+  chargeDeliveryFees?: boolean;
+  pickupAddress?: string;
+  pickupInstructions?: string;
   baseFees: {
     Nyarugenge: number;
     Gasabo: number;
@@ -214,6 +224,8 @@ export interface Order {
   phone?: string;
   distance_km?: number;
   order_type: 'in_store' | 'online_delivery';
+  delivery_method?: DeliveryMethod;
+  delivery_fee_status?: DeliveryFeeStatus;
   payment_method: 'cash' | 'momo' | 'airtel' | 'bank_transfer' | 'card';
   payment_mode?: 'gateway' | 'manual' | 'cod' | 'whatsapp_quote' | string;
   payment_phone?: string | null;

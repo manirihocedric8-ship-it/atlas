@@ -180,6 +180,18 @@ function normalizeOrderRow(row: any, items?: OrderItem[]): Order {
     longitude: typeof row.longitude === 'number' ? row.longitude : row.delivery_lng ?? null,
     maps_link: row.maps_link || buildGoogleMapsPinLink(row.latitude ?? row.delivery_lat, row.longitude ?? row.delivery_lng),
     order_type: row.order_type || 'online',
+    delivery_method:
+      row.delivery_method === 'pickup' ||
+      (typeof row.notes === 'string' && /Delivery Method:\s*Shop Pickup/i.test(row.notes)) ||
+      String(row.district || '').toLowerCase() === 'shop pickup'
+        ? 'pickup'
+        : 'delivery',
+    delivery_fee_status:
+      row.delivery_fee_status ||
+      (typeof row.notes === 'string'
+        ? (row.notes.match(/(?:^|\|\s*)Fee Status:\s*([^|]+)/i)?.[1]?.trim() as any)
+        : undefined) ||
+      undefined,
     payment_method: row.payment_method || 'momo',
     payment_mode: row.payment_mode || 'manual',
     payment_phone: row.payment_phone || undefined,
@@ -207,7 +219,10 @@ function normalizeOrderRow(row: any, items?: OrderItem[]): Order {
     tax_amount: Number(row.tax_amount) || 0,
     total_amount: Number(row.total_amount) || 0,
     amount_paid: Number(row.amount_paid) || 0,
-    delivery_vehicle: row.delivery_vehicle || undefined,
+    delivery_vehicle:
+      row.delivery_vehicle ||
+      (typeof row.notes === 'string' ? row.notes.match(/(?:^|\|\s*)Vehicle:\s*([^|]+)/i)?.[1]?.trim() : undefined) ||
+      undefined,
     delivery_date: row.delivery_date || null,
     shipment_plan: Array.isArray(row.shipment_plan) ? row.shipment_plan : undefined,
     idempotency_key: row.idempotency_key || null,
@@ -799,6 +814,8 @@ export interface CreateOrderPayload {
   city?: string;
   district?: string;
   sector?: string;
+  custom_location?: string;
+  delivery_method?: 'pickup' | 'delivery';
   cell?: string;
   village?: string;
   delivery_lat?: number | null;
@@ -857,8 +874,19 @@ export async function createOrderInSupabase(
       ? payload.delivery_lng
       : null;
 
-  const resolvedDistrict = String(payload.district || (isPos ? 'Nyarugenge' : '')).trim() || 'Nyarugenge';
-  const resolvedSector = String(payload.sector || '').trim();
+  const deliveryMethod = isPos
+    ? 'pickup'
+    : payload.delivery_method === 'pickup'
+    ? 'pickup'
+    : 'delivery';
+
+  const resolvedDistrict = isPos
+    ? 'Nyarugenge'
+    : deliveryMethod === 'pickup'
+    ? 'Shop Pickup'
+    : String(payload.district || '').trim();
+  const resolvedSector = deliveryMethod === 'pickup' ? '' : String(payload.sector || '').trim();
+  const resolvedCustomLocation = deliveryMethod === 'pickup' ? '' : String(payload.custom_location || '').trim();
 
   const productIds = payload.items.map((i) => i.product_id);
   const { data: prodRows, error: prodErr } = await supabase
@@ -882,15 +910,18 @@ export async function createOrderInSupabase(
 
   let deliveryFee = 0;
   let heavyFee = 0;
-  let deliveryVehicle = isPos ? 'In-Store Pickup' : 'Motorcycle';
+  let deliveryVehicle = isPos ? 'In-Store Pickup' : deliveryMethod === 'pickup' ? 'Shop Pickup (Customer Collects)' : 'Motorcycle';
+  let deliveryFeeStatus: string = isPos || deliveryMethod === 'pickup' ? 'free_pickup' : 'no_fee';
   let shipmentPlan: any[] = [];
   let isOutsideKigali = false;
 
   if (!isPos) {
     const calc = calculateCartDelivery({
       items: resolvedItems.map((r) => ({ product: r.product, quantity: r.qty })),
-      district: resolvedDistrict,
+      deliveryMethod,
+      district: resolvedDistrict === 'Flexible' ? '' : resolvedDistrict,
       sector: resolvedSector,
+      customLocation: resolvedCustomLocation,
       latitude: resolvedLat,
       longitude: resolvedLng,
       config: checkoutConfig
@@ -899,6 +930,7 @@ export async function createOrderInSupabase(
     deliveryFee = calc.totalDeliveryFee;
     heavyFee = calc.weightFee;
     deliveryVehicle = calc.assignedVehicle;
+    deliveryFeeStatus = calc.deliveryFeeStatus;
     shipmentPlan = calc.shipments || [];
   }
 
@@ -913,16 +945,21 @@ export async function createOrderInSupabase(
   const resolvedPaymentMethod = String(payload.payment_method || (isPos ? 'cash' : 'momo')).toLowerCase();
   const resolvedPaymentMode =
     payload.payment_mode ||
-    (isOutsideKigali || payload.order_type === 'whatsapp_quote'
+    (payload.order_type === 'whatsapp_quote'
       ? 'whatsapp'
       : resolvedPaymentMethod === 'cod' || resolvedPaymentMethod === 'cash'
       ? 'cod'
       : 'manual');
 
-  const paymentStatus = isPos ? 'paid' : resolvedPaymentMode === 'gateway' ? 'pending' : 'pending';
-  const orderStatus = isOutsideKigali ? 'pending' : isPos ? 'completed' : 'pending';
+  const paymentStatus = isPos ? 'paid' : 'pending';
+  const orderStatus = isPos ? 'completed' : 'pending';
+  const fallbackAddr =
+    deliveryMethod === 'pickup'
+      ? `Shop Pickup — ${checkoutConfig.pickupAddress || 'Lambert Wamamaye Shop'}`
+      : [resolvedCustomLocation, resolvedSector, resolvedDistrict].filter(Boolean).join(', ') ||
+        'Home Delivery (Location to be confirmed)';
   const resolvedAddress = String(
-    payload.delivery_address || payload.address || payload.street || `${resolvedSector ? `${resolvedSector}, ` : ''}${resolvedDistrict}, Kigali`
+    payload.delivery_address || payload.address || payload.street || fallbackAddr
   ).trim();
 
   const orderItems: OrderItem[] = resolvedItems.map((r, idx) => ({
@@ -981,11 +1018,16 @@ export async function createOrderInSupabase(
     amount_paid: isPos ? totalAmount : 0,
     notes: [
       payload.notes || '',
+      `Delivery Method: ${deliveryMethod === 'pickup' ? 'Shop Pickup' : 'Home Delivery'}`,
+      `Fee Status: ${deliveryFeeStatus}`,
+      deliveryVehicle ? `Vehicle: ${deliveryVehicle}` : '',
+      resolvedCustomLocation ? `Custom Location: ${resolvedCustomLocation}` : '',
       resolvedPaymentMode === 'manual' && payload.transaction_id ? `Paid by: ${payload.transaction_id}` : '',
       resolvedPaymentMode === 'manual' && cleanPaymentMessage ? `Payment Msg: ${cleanPaymentMessage}` : '',
       resolvedPaymentMode === 'manual' && uploadedScreenshotUrl ? `Proof Screenshot: ${uploadedScreenshotUrl}` : '',
       resolvedLat && resolvedLng ? `Maps: ${buildGoogleMapsPinLink(resolvedLat, resolvedLng)}` : '',
-      resolvedSector ? `Sector: ${resolvedSector}` : ''
+      resolvedSector ? `Sector: ${resolvedSector}` : '',
+      isOutsideKigali ? 'Area: Outside Configured Zones' : ''
     ]
       .filter(Boolean)
       .join(' | '),
@@ -1010,7 +1052,7 @@ export async function createOrderInSupabase(
       phone: normalizedPhone,
       email: payload.customer_email || '',
       address: resolvedAddress,
-      district: resolvedDistrict,
+      district: resolvedDistrict || 'Flexible',
       created_at: now
     },
     { onConflict: 'id' }
@@ -1019,6 +1061,8 @@ export async function createOrderInSupabase(
   const createdOrder = normalizeOrderRow(
     {
       ...newOrderRow,
+      delivery_method: deliveryMethod,
+      delivery_fee_status: deliveryFeeStatus,
       sector: resolvedSector,
       street: payload.street,
       landmark: payload.landmark,

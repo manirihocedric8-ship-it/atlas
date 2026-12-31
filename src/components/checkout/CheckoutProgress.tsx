@@ -1,34 +1,37 @@
 import React from 'react';
-import { MapPin, CreditCard, ClipboardCheck, Check } from 'lucide-react';
+import { MapPin, CreditCard, ClipboardCheck, Check, Store } from 'lucide-react';
+import type { DeliveryMethod } from '../../types/index.ts';
 import { CheckoutStepNumber } from './types.ts';
 
 interface CheckoutProgressProps {
   currentStep: CheckoutStepNumber;
   maxReachedStep: CheckoutStepNumber;
+  deliveryMethod?: DeliveryMethod;
   onSelectStep: (step: CheckoutStepNumber) => void;
 }
-
-const STEPS: Array<{
-  step: CheckoutStepNumber;
-  shortLabel: string;
-  title: string;
-  icon: React.ComponentType<{ className?: string }>;
-}> = [
-  { step: 1, shortLabel: 'Address', title: '1. Shipping Address', icon: MapPin },
-  { step: 2, shortLabel: 'Payment', title: '2. Payment Method', icon: CreditCard },
-  { step: 3, shortLabel: 'Summary', title: '3. Order Summary', icon: ClipboardCheck }
-];
 
 export const CheckoutProgress: React.FC<CheckoutProgressProps> = ({
   currentStep,
   maxReachedStep,
+  deliveryMethod = 'delivery',
   onSelectStep
 }) => {
+  const isPickup = deliveryMethod === 'pickup';
+  const STEPS: Array<{
+    step: CheckoutStepNumber;
+    shortLabel: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }> = [
+    { step: 1, shortLabel: isPickup ? 'Pickup Info' : 'Delivery', icon: isPickup ? Store : MapPin },
+    { step: 2, shortLabel: 'Payment', icon: CreditCard },
+    { step: 3, shortLabel: 'Summary', icon: ClipboardCheck }
+  ];
+
   return (
     <div className="px-3.5 sm:px-6 py-3 bg-white border-b border-slate-200">
       <div className="flex flex-wrap items-center justify-between gap-1.5 mb-2">
         <span className="text-[12px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500">
-          3-Step Checkout · Kigali Delivery
+          {isPickup ? '3-Step Checkout · Shop Pickup (Free)' : '3-Step Checkout · Flexible Delivery'}
         </span>
         <span className="text-[12px] sm:text-[11px] font-mono font-bold text-red-700 bg-red-50 border border-red-200 px-2 py-0.5 rounded-md shrink-0">
           RWF (FRW)

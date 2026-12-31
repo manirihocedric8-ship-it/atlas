@@ -200,6 +200,17 @@ function formatDeliveryAddress(order: OrderRecordForWhatsApp): string {
   return parts.filter(Boolean).join(', ') || 'Kigali';
 }
 
+function isShopPickupOrder(order: OrderRecordForWhatsApp): boolean {
+  const district = String(order.district || '').trim().toLowerCase();
+  const address = String(order.delivery_address || '').trim().toLowerCase();
+  const notes = String(order.notes || '').toLowerCase();
+  return (
+    district === 'shop pickup' ||
+    address.startsWith('shop pickup') ||
+    notes.includes('delivery method: shop pickup')
+  );
+}
+
 export function formatAdminOrderMessage(
   order: OrderRecordForWhatsApp,
   items: OrderItemForWhatsApp[]
@@ -213,6 +224,7 @@ export function formatAdminOrderMessage(
         })
       : ['- See order details in admin dashboard'];
 
+  const pickup = isShopPickupOrder(order);
   const paymentLabel = cleanSingleLine(order.payment_method || 'MTN MoMo', 40).toUpperCase();
   const lines = [
     '*LAMBERT WAMAMAYE SHOP — NEW ORDER*',
@@ -220,7 +232,8 @@ export function formatAdminOrderMessage(
     `Order No: ${cleanSingleLine(order.order_number, 60)}`,
     `Customer: ${cleanSingleLine(order.customer_name, 120)}`,
     `Phone: ${cleanSingleLine(order.customer_phone, 40)}`,
-    `Delivery Address: ${formatDeliveryAddress(order)}`,
+    `Delivery Method: ${pickup ? 'Shop Pickup (Free)' : 'Home Delivery'}`,
+    `${pickup ? 'Pickup Location' : 'Delivery Address'}: ${formatDeliveryAddress(order)}`,
     `Payment: ${paymentLabel}`,
     '',
     'Products:',
@@ -228,7 +241,9 @@ export function formatAdminOrderMessage(
     '',
     `Total Amount: ${formatAmountRwf(order.total_amount)}`,
     '',
-    'Please verify payment and prepare dispatch in the admin dashboard.'
+    pickup
+      ? 'Please verify payment and prepare order for shop pickup in the admin dashboard.'
+      : 'Please verify payment and prepare dispatch in the admin dashboard.'
   ];
   return lines.join('\n').slice(0, 4000);
 }
@@ -246,6 +261,7 @@ export function formatCustomerOrderMessage(
         })
       : ['- Your selected items'];
 
+  const pickup = isShopPickupOrder(order);
   const lines = [
     `Hello ${cleanSingleLine(order.customer_name, 80)},`,
     '',
@@ -253,12 +269,15 @@ export function formatCustomerOrderMessage(
     '',
     `Order No: ${cleanSingleLine(order.order_number, 60)}`,
     `Phone: ${cleanSingleLine(order.customer_phone, 40)}`,
+    `Delivery Method: ${pickup ? 'Shop Pickup (Free)' : 'Home Delivery'}`,
     'Items:',
     ...itemLines,
     `Total Amount: ${formatAmountRwf(order.total_amount)}`,
-    `Delivery Address: ${formatDeliveryAddress(order)}`,
+    `${pickup ? 'Pickup Location' : 'Delivery Address'}: ${formatDeliveryAddress(order)}`,
     '',
-    'Our team is confirming your order and will contact you shortly for delivery.'
+    pickup
+      ? 'Our team is confirming your order and will notify you when it is ready for pickup at our shop.'
+      : 'Our team is confirming your order and will contact you shortly for delivery.'
   ];
   return lines.join('\n').slice(0, 4000);
 }

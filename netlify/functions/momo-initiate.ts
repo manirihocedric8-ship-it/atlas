@@ -37,8 +37,10 @@ export const handler = async (event: NetlifyEvent): Promise<NetlifyResponse> => 
     payment_method,
     phone,
     items,
+    delivery_method,
     district,
     sector,
+    custom_location,
     latitude,
     longitude,
     discount_amount
@@ -91,18 +93,14 @@ export const handler = async (event: NetlifyEvent): Promise<NetlifyResponse> => 
 
     const delivery = calculateCartDelivery({
       items: resolvedItems,
+      deliveryMethod: delivery_method === 'pickup' ? 'pickup' : 'delivery',
       district: String(district || ''),
       sector: String(sector || ''),
+      customLocation: String(custom_location || ''),
       latitude: typeof latitude === 'number' ? latitude : null,
       longitude: typeof longitude === 'number' ? longitude : null,
       config
     });
-
-    if (delivery.isOutsideKigali) {
-      return jsonResponse(400, {
-        error: 'Automatic payment is not available outside Kigali. Please use WhatsApp quotation.'
-      });
-    }
 
     const discount = Math.max(0, Math.round(Number(discount_amount) || 0));
     const amountRwf = Math.max(100, subtotal - discount + delivery.totalDeliveryFee);

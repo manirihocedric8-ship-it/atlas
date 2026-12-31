@@ -27,6 +27,7 @@ interface StepPaymentProps {
   cart: CartItem[];
   discountAmount: number;
   estimatedTotalRwf: number;
+  deliveryFeeLabel?: string;
   onChange: (patch: Partial<CheckoutFormState>) => void;
   onBackToAddress: () => void;
   onNextToSummary: () => void;
@@ -44,6 +45,7 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
   cart,
   discountAmount,
   estimatedTotalRwf,
+  deliveryFeeLabel,
   onChange,
   onBackToAddress,
   onNextToSummary
@@ -157,8 +159,10 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
         body: JSON.stringify({
           payment_method: 'momo',
           phone: momoPhoneCheck.local,
+          delivery_method: form.deliveryMethod,
           district: form.district,
           sector: form.sector,
+          custom_location: form.customLocation,
           latitude: form.latitude,
           longitude: form.longitude,
           discount_amount: discountAmount,
@@ -214,6 +218,11 @@ export const StepPayment: React.FC<StepPaymentProps> = ({
           <h3 className="text-[16px] sm:text-sm font-extrabold text-slate-900">Step 2: Payment Method</h3>
           <p className="text-[13px] sm:text-[11px] text-slate-600">
             Estimated total: <strong className="font-mono text-slate-900">{formatRWF(estimatedTotalRwf)}</strong>
+            {' · '}
+            <span className="font-semibold text-slate-700">
+              {form.deliveryMethod === 'pickup' ? 'Shop Pickup' : 'Home Delivery'}
+              {deliveryFeeLabel ? ` (${deliveryFeeLabel})` : ''}
+            </span>
           </p>
         </div>
         <span className="text-[11px] sm:text-[10px] font-bold px-2 py-1 rounded-md bg-slate-200 text-slate-700 shrink-0">

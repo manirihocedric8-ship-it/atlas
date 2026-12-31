@@ -16,6 +16,7 @@ import {
 } from '../services/supabaseData.ts';
 import {
   calculateCartDeliveryForItems,
+  DEFAULT_PICKUP_ADDRESS,
   getCheckoutDeliveryConfig,
   validateRwandanMobile
 } from '../utils/deliveryCalculator.ts';
@@ -96,18 +97,28 @@ export const CartDrawer: React.FC = () => {
 
   const discountAmount = appliedPromo ? Math.round((cartTotal * appliedPromo.percent) / 100) : 0;
 
-  // Live Kigali estimate for Step 1 & Step 2 displays
+  // Live delivery / pickup estimate for Step 1 & Step 2 displays
   const estimatedCalc = calculateCartDeliveryForItems(cart, {
+    deliveryMethod: form.deliveryMethod,
     district: form.district,
     sector: form.sector,
+    customLocation: form.customLocation,
     latitude: form.latitude,
     longitude: form.longitude,
     geocodeMetadata: form.geocodeMetadata,
     config: checkoutConfig
   });
-  const estimatedTotalRwf = estimatedCalc.isOutsideKigali
-    ? Math.max(0, cartTotal - discountAmount)
-    : Math.max(0, cartTotal - discountAmount + estimatedCalc.totalDeliveryFee);
+  const estimatedTotalRwf = Math.max(0, cartTotal - discountAmount + estimatedCalc.totalDeliveryFee);
+  const deliveryFeeLabel =
+    estimatedCalc.deliveryFeeStatus === 'free_pickup'
+      ? 'FREE'
+      : estimatedCalc.deliveryFeeStatus === 'free_delivery'
+      ? 'FREE'
+      : estimatedCalc.deliveryFeeStatus === 'to_confirm'
+      ? 'Fee to confirm'
+      : estimatedCalc.totalDeliveryFee === 0
+      ? '0 RWF'
+      : formatRWF(estimatedCalc.totalDeliveryFee);
 
   const productSummary = cart
     .map((c) => (c.quantity > 1 ? `${c.product.name} (x${c.quantity})` : c.product.name))
@@ -150,24 +161,8 @@ export const CartDrawer: React.FC = () => {
       return;
     }
 
-    if (!form.street.trim() || !form.landmark.trim()) {
-      setErrorMsg('Please provide both street address and neighborhood/landmark.');
-      goToStep(1);
-      return;
-    }
-
-    if (calculation.isOutsideKigali && !isOutsideWhatsappSave) {
-      setErrorMsg('Outside Kigali deliveries can only be saved for WhatsApp confirmation.');
-      return;
-    }
-
-    if (!calculation.isOutsideKigali && calculation.requiresDateBooking && !form.deliveryDate) {
-      setErrorMsg('Please select a delivery date for Very Heavy items.');
-      return;
-    }
-
+    const isPickup = calculation.deliveryMethod === 'pickup' || form.deliveryMethod === 'pickup';
     const chosenPaymentMethod = isOutsideWhatsappSave ? 'cash' : 'momo';
-
     const chosenPaymentMode = isOutsideWhatsappSave ? 'whatsapp_quote' : form.mobilePayMode;
 
     const effectiveMomoPhone = form.useSamePhoneForMomo ? form.phone : form.momoPhone;
@@ -184,13 +179,23 @@ export const CartDrawer: React.FC = () => {
       }
     }
 
-    const fullAddress = [form.street.trim(), form.landmark.trim(), form.sector, form.district, form.city]
+    const pickupAddr = checkoutConfig.pickupAddress || DEFAULT_PICKUP_ADDRESS;
+    const customerTypedAddress = [
+      form.customLocation.trim(),
+      form.street.trim(),
+      form.landmark.trim(),
+      form.sector,
+      form.district && form.district !== 'Outside Kigali' ? form.district : '',
+      form.district && form.district !== 'Outside Kigali' ? form.city : ''
+    ]
       .filter(Boolean)
       .join(', ');
 
-    const expectedTotal = calculation.isOutsideKigali
-      ? Math.max(0, cartTotal - discountAmount)
-      : Math.max(0, cartTotal - discountAmount + calculation.totalDeliveryFee);
+    const fullAddress = isPickup
+      ? `Shop Pickup — ${pickupAddr}`
+      : customerTypedAddress || 'Home Delivery (Location to be confirmed)';
+
+    const expectedTotal = Math.max(0, cartTotal - discountAmount + calculation.totalDeliveryFee);
 
     try {
       setIsSubmitting(true);
@@ -203,16 +208,24 @@ export const CartDrawer: React.FC = () => {
         customer_email: form.email.trim() || undefined,
         address: fullAddress,
         delivery_address: fullAddress,
-        street: form.street.trim(),
-        landmark: form.landmark.trim(),
-        city: calculation.isOutsideKigali ? 'Rwanda' : 'Kigali',
-        district: form.district,
-        sector: form.sector,
-        latitude: form.latitude,
-        longitude: form.longitude,
-        delivery_lat: form.latitude,
-        delivery_lng: form.longitude,
-        geocode_metadata: form.geocodeMetadata,
+        street: isPickup ? '' : form.street.trim(),
+        landmark: isPickup ? '' : form.landmark.trim(),
+        city: isPickup
+          ? 'Kigali'
+          : calculation.isOutsideKigali
+          ? 'Rwanda'
+          : form.district
+          ? form.city || 'Kigali'
+          : 'Flexible',
+        district: isPickup ? 'Shop Pickup' : form.district || (form.customLocation.trim() ? 'Outside Kigali' : 'Flexible'),
+        sector: isPickup ? '' : form.sector || form.customLocation.trim(),
+        custom_location: isPickup ? '' : form.customLocation.trim(),
+        delivery_method: isPickup ? 'pickup' : 'delivery',
+        latitude: isPickup ? null : form.latitude,
+        longitude: isPickup ? null : form.longitude,
+        delivery_lat: isPickup ? null : form.latitude,
+        delivery_lng: isPickup ? null : form.longitude,
+        geocode_metadata: isPickup ? null : form.geocodeMetadata,
         order_type: 'online_delivery',
         payment_method: chosenPaymentMethod,
         payment_mode: chosenPaymentMode,
@@ -221,7 +234,7 @@ export const CartDrawer: React.FC = () => {
         payment_message: chosenPaymentMode === 'manual' ? form.paymentMessage.trim() || undefined : undefined,
         payment_screenshot_data_url: chosenPaymentMode === 'manual' ? form.paymentScreenshotDataUrl || undefined : undefined,
         payment_reference: chosenPaymentMode === 'gateway' ? form.gatewayReference || undefined : undefined,
-        delivery_date: form.deliveryDate || undefined,
+        delivery_date: isPickup ? null : form.deliveryDate || undefined,
         discount_amount: discountAmount,
         delivery_fee: calculation.totalDeliveryFee,
         idempotency_key: idempotencyKeyRef.current,
@@ -231,7 +244,7 @@ export const CartDrawer: React.FC = () => {
           quantity: item.quantity
         })),
         created_by: currentUser?.fullName || 'Customer Self-Checkout',
-        notes: form.notes.trim() || `3-Step Checkout (${chosenPaymentMode})`
+        notes: form.notes.trim() || `3-Step Checkout (${isPickup ? 'Shop Pickup' : 'Home Delivery'})`
       });
 
       const createdOrder = res.order;
@@ -330,6 +343,7 @@ export const CartDrawer: React.FC = () => {
             <CheckoutProgress
               currentStep={checkoutStep}
               maxReachedStep={maxReachedStep}
+              deliveryMethod={form.deliveryMethod}
               onSelectStep={(s) => goToStep(s)}
             />
           )}
@@ -478,6 +492,7 @@ export const CartDrawer: React.FC = () => {
                 cart={cart}
                 discountAmount={discountAmount}
                 estimatedTotalRwf={estimatedTotalRwf}
+                deliveryFeeLabel={deliveryFeeLabel}
                 onChange={patchForm}
                 onBackToAddress={() => goToStep(1)}
                 onNextToSummary={() => goToStep(3)}

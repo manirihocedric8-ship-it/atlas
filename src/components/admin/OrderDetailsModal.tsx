@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, Package, MapPin, Phone, CheckCircle2, Printer, Truck, MessageCircle, ExternalLink, ShieldCheck, XCircle, Calendar, RefreshCw, AlertTriangle } from 'lucide-react';
+import { X, Package, MapPin, Phone, CheckCircle2, Printer, Truck, MessageCircle, ExternalLink, ShieldCheck, XCircle, Calendar, RefreshCw, AlertTriangle, Store } from 'lucide-react';
 import { Order } from '../../types/index.ts';
 import { formatRWF, formatDate } from '../../utils/formatters.ts';
 import { useApp } from '../../context/AppContext.tsx';
@@ -211,19 +211,43 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                 {order.customer_email && <div className="text-slate-400">{order.customer_email}</div>}
               </div>
 
-              <div className="p-3.5 rounded-xl bg-[#0A0A0A] border border-[#19273D] space-y-1">
-                <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">Delivery & Channel</div>
-                <div className="font-semibold text-white flex items-center gap-1.5">
-                  <MapPin className="w-3.5 h-3.5 text-[#DC2626]" />
-                  <span>{order.delivery_address}</span>
-                </div>
-                <div className="text-slate-400">
-                  District: <strong className="text-slate-200">{order.district}</strong>
-                  {order.sector ? (
-                    <> · Sector: <strong className="text-slate-200">{order.sector}</strong></>
-                  ) : null}
-                  {' '}· Type: <span className="capitalize">{order.order_type.replace('_', ' ')}</span>
-                </div>
+              {(() => {
+                const isPickup =
+                  order.delivery_method === 'pickup' ||
+                  String(order.district || '').trim().toLowerCase() === 'shop pickup' ||
+                  String(order.delivery_address || '').trim().toLowerCase().startsWith('shop pickup');
+                return (
+                  <div className="p-3.5 rounded-xl bg-[#0A0A0A] border border-[#19273D] space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-[10px] uppercase tracking-wider text-slate-400 font-bold">
+                        Delivery &amp; Channel
+                      </div>
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold border ${
+                          isPickup
+                            ? 'bg-emerald-950/70 border-emerald-700 text-emerald-300'
+                            : 'bg-[#1A1A1A] border-[#333333] text-white'
+                        }`}
+                      >
+                        {isPickup ? <Store className="w-3 h-3" /> : <Truck className="w-3 h-3 text-[#DC2626]" />}
+                        <span>{isPickup ? 'Shop Pickup (Free)' : 'Home Delivery'}</span>
+                      </span>
+                    </div>
+                    <div className="font-semibold text-white flex items-center gap-1.5">
+                      {isPickup ? (
+                        <Store className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      ) : (
+                        <MapPin className="w-3.5 h-3.5 text-[#DC2626] shrink-0" />
+                      )}
+                      <span>{order.delivery_address}</span>
+                    </div>
+                    <div className="text-slate-400">
+                      Area: <strong className="text-slate-200">{order.district || 'Optional / Not provided'}</strong>
+                      {order.sector ? (
+                        <> · Sector: <strong className="text-slate-200">{order.sector}</strong></>
+                      ) : null}
+                      {' '}· Type: <span className="capitalize">{order.order_type.replace('_', ' ')}</span>
+                    </div>
                 {(order.maps_link || buildGoogleMapsPinLink(order.latitude ?? order.delivery_lat, order.longitude ?? order.delivery_lng)) && (
                   <a
                     href={order.maps_link || buildGoogleMapsPinLink(order.latitude ?? order.delivery_lat, order.longitude ?? order.delivery_lng) || '#'}
@@ -248,7 +272,9 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                   </div>
                 )}
                 {order.notes && <div className="text-slate-400 italic">"{order.notes}"</div>}
-              </div>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* Line Items */}
@@ -394,7 +420,16 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                 </div>
                 <div className="text-[11px] text-slate-400">
                   Method: <strong className="uppercase text-slate-200">{order.payment_method}</strong> · Workflow:{' '}
-                  <strong className="text-white">{order.status || order.payment_status.toUpperCase()}</strong> · Delivery Fee: {formatRWF(order.delivery_fee)}
+                  <strong className="text-white">{order.status || order.payment_status.toUpperCase()}</strong> · Delivery Fee:{' '}
+                  <strong className="text-slate-200">
+                    {order.delivery_method === 'pickup' || String(order.district || '').trim().toLowerCase() === 'shop pickup'
+                      ? 'FREE (Shop Pickup)'
+                      : order.delivery_fee_status === 'to_confirm'
+                      ? '0 RWF (To confirm)'
+                      : order.delivery_fee_status === 'free_delivery' || Number(order.delivery_fee) === 0
+                      ? 'FREE (0 RWF)'
+                      : formatRWF(order.delivery_fee)}
+                  </strong>
                   {Number(order.heavy_fee) > 0 ? ` (incl. Heavy/Tier ${formatRWF(Number(order.heavy_fee))})` : ''}
                 </div>
                 {order.transaction_id && (
@@ -471,7 +506,11 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                     className="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold flex items-center gap-1.5 cursor-pointer"
                   >
                     <Truck className="w-3.5 h-3.5" />
-                    <span>Out for Delivery</span>
+                    <span>
+                      {order.delivery_method === 'pickup' || String(order.district || '').trim().toLowerCase() === 'shop pickup'
+                        ? 'Ready for Pickup'
+                        : 'Out for Delivery'}
+                    </span>
                   </button>
                 )}
 

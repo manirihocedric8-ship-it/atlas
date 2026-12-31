@@ -1,9 +1,12 @@
+import type { DeliveryMethod } from '../../types/index.ts';
+
 export type CheckoutStepNumber = 1 | 2 | 3;
-export type AddressTabMode = 'manual' | 'map';
+export type AddressTabMode = 'manual' | 'map' | 'skip';
 export type CheckoutPaymentChoice = 'momo' | 'airtel' | 'cod';
 export type MobileMoneyPayMode = 'gateway' | 'manual';
 
 export interface CheckoutFormState {
+  deliveryMethod: DeliveryMethod;
   addressTab: AddressTabMode;
   fullName: string;
   phone: string;
@@ -11,6 +14,7 @@ export interface CheckoutFormState {
   city: string;
   district: string;
   sector: string;
+  customLocation: string;
   street: string;
   landmark: string;
   latitude: number | null;
@@ -52,6 +56,7 @@ export function createInitialCheckoutState(defaults?: {
 }): CheckoutFormState {
   const defaultPhone = defaults?.phone || '';
   return {
+    deliveryMethod: 'delivery',
     addressTab: 'manual',
     fullName: defaults?.fullName || '',
     phone: defaultPhone,
@@ -59,6 +64,7 @@ export function createInitialCheckoutState(defaults?: {
     city: 'Kigali',
     district: 'Nyarugenge',
     sector: defaults?.defaultSectorNyarugenge || 'Nyarugenge',
+    customLocation: '',
     street: '',
     landmark: '',
     latitude: null,
