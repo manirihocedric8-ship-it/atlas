@@ -337,7 +337,7 @@ const MainAppContent: React.FC = () => {
                 </div>
               </div>
 
-              {/* Main Category Buttons (up to 6) with nested subcategory dropdowns */}
+              {/* Category Buttons (all main categories and subcategories) */}
               <div
                 ref={categoryBarRef}
                 className="flex flex-wrap items-center gap-1.5 sm:gap-2 pb-1"
