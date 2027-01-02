@@ -548,7 +548,7 @@ const MainAppContent: React.FC = () => {
                         onClick={() => setVisibleCount((prev) => prev + 24)}
                         className="px-6 py-3 min-h-[46px] sm:min-h-0 sm:py-2.5 rounded-xl bg-slate-900 hover:bg-[#DC2626] text-white text-[14px] sm:text-sm font-bold shadow-sm transition-colors cursor-pointer"
                       >
-                        Load More Products ({filteredProducts.length - visibleCount} remaining)
+                        Load More Products
                       </button>
                     </div>
                   )}
